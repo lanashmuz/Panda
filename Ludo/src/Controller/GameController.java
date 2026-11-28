@@ -5,7 +5,9 @@ import Model.StepsDie;
 import java.awt.event.WindowEvent;
 import java.util.List;
 
+import Model.BoardCreator;
 import Model.EasyBoard;
+import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.GameState;
 import Model.PieceMovement;
@@ -18,13 +20,14 @@ import View.GameSidebarPanel;
 import Model.GameTimer;
 import javax.swing.JFrame;
 import View.ExitConfirmation;
+
 public class GameController {
 
 	private final GameSetupFrame setupFrame;
 	private TurnManager turnManager;
 	private DicePanel dicePanel;
 	private GameSidebarPanel sidebarPanel;
-	private EasyBoard board;
+	private GameBoard board;
 	private GameState gameState;
 	private PieceMovement pieceMovement;
 	private GameTimer gameTimer;
@@ -39,11 +42,15 @@ public class GameController {
 		// Each new game has its own timer.
 		this.gameTimer = new GameTimer();
 
-		this.board = new EasyBoard(configuration);
+		// Create the selected board through Factory Method.
+		BoardCreator creator = BoardCreator.forDifficulty(
+				configuration.getDifficulty());
+
+		this.board = creator.createBoard(configuration);
 		this.gameState = new GameState(configuration, board.getCastles());
 		this.pieceMovement = new PieceMovement();
 
-		// Create the Easy board panel
+		// Display the board inside the shared game screen.
 		BoardPanel boardPanel = new BoardPanel(board);
 		boardPanel.setGameState(gameState);
 
@@ -55,14 +62,14 @@ public class GameController {
 
 		// Create the general game window
 		GameFrame gameFrame = new GameFrame(boardPanel, sidebarPanel);
-		
+
 		// Let the controller handle exit confirmation.
 		gameFrame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-		
+
 		// Refresh the clock display every second.
 		// GameTimer measures the actual duration independently.
 		javax.swing.Timer clockRefresh = new javax.swing.Timer(1000,
-		        e -> gameFrame.updateElapsedTime(gameTimer.getElapsedSeconds()));
+				e -> gameFrame.updateElapsedTime(gameTimer.getElapsedSeconds()));
 
 		gameState.clearPendingDiceResult();
 
@@ -104,23 +111,23 @@ public class GameController {
 
 		gameFrame.addWindowListener(new WindowAdapter() {
 
-		    @Override
-		    public void windowClosing(WindowEvent e) {
-		        // Confirm before exiting an active game.
-		        if (ExitConfirmation.confirmExit(gameFrame, true)) {
-		            clockRefresh.stop();
-		            gameTimer.stop();
-		            System.exit(0);
-		        }
-		    }
+			@Override
+			public void windowClosing(WindowEvent e) {
+				// Confirm before exiting an active game.
+				if (ExitConfirmation.confirmExit(gameFrame, true)) {
+					clockRefresh.stop();
+					gameTimer.stop();
+					System.exit(0);
+				}
+			}
 
-		    @Override
-		    public void windowClosed(WindowEvent e) {
-		        // The Back button disposes the frame and returns to Game Setup.
-		        clockRefresh.stop();
-		        gameTimer.stop();
-		        setupFrame.setVisible(true);
-		    }
+			@Override
+			public void windowClosed(WindowEvent e) {
+				// The Back button disposes the frame and returns to Game Setup.
+				clockRefresh.stop();
+				gameTimer.stop();
+				setupFrame.setVisible(true);
+			}
 		});
 
 		initializeGame(configuration.getPlayers());
