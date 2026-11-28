@@ -6,7 +6,6 @@ import java.awt.event.WindowEvent;
 import java.util.List;
 
 import Model.BoardCreator;
-import Model.EasyBoard;
 import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.GameState;
@@ -62,6 +61,8 @@ public class GameController {
 
 		// Create the general game window
 		GameFrame gameFrame = new GameFrame(boardPanel, sidebarPanel);
+
+		gameFrame.setDifficulty(configuration.getDifficulty());
 
 		// Let the controller handle exit confirmation.
 		gameFrame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
@@ -132,8 +133,17 @@ public class GameController {
 
 		initializeGame(configuration.getPlayers());
 
-		sidebarPanel.updateStatus("Game started! " + turnManager.getActivePlayer().getName() + ", roll the dice.");
+		boolean movementSupported = hasMovementSupport();
+		dicePanel.setRollEnabled(movementSupported);
 
+		if (movementSupported) {
+			sidebarPanel.updateStatus(
+					"Game started! "
+							+ turnManager.getActivePlayer().getName()
+							+ ", roll the dice.");
+		} else {
+			sidebarPanel.updateStatus("Medium board preview");
+		}
 		setupFrame.setVisible(false);
 
 		// Start the game timer and its visual refresh.
@@ -150,6 +160,9 @@ public class GameController {
 	}
 
 	public void attemptDiceRoll(Player playerRequestingRoll) {
+		if (!hasMovementSupport()) {
+			return;
+		}
 		if (turnManager != null && turnManager.canRollDice(playerRequestingRoll)) {
 			// Lock in the player who is rolling right now
 			Player rollingPlayer = turnManager.getActivePlayer();
@@ -225,6 +238,14 @@ public class GameController {
 		if (sidebarPanel != null) {
 			sidebarPanel.updateActivePlayer(activePlayer);
 		}
+	}
+
+	/** Keeps dice inactive for board previews until their movement is supported. */
+	private boolean hasMovementSupport() {
+		return gameState != null
+				&& "Easy".equalsIgnoreCase(
+						gameState.getConfiguration()
+								.getDifficulty().trim());
 	}
 
 	public TurnManager getTurnManager() {

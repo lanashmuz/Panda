@@ -49,7 +49,7 @@ import Model.Player;
  *
  * All inputs are real Swing components. This class changes only the View and
  * preserves setOnStartGame(...) / setOnBackToStart(...) used by Main and
- * GameController. Medium and Hard remain unavailable in iteration 1.
+ * GameController. Easy and Medium are selectable; Hard remains unavailable.
  */
 public class GameSetupFrame extends JFrame {
 
@@ -61,6 +61,7 @@ public class GameSetupFrame extends JFrame {
 	private Consumer<GameConfiguration> onStartGame;
 	private Runnable onBackToStart;
 	private int numberOfPlayers = 2;
+	private final ButtonGroup difficultyGroup = new ButtonGroup();
 
 	private final PlayerCard[] players = new PlayerCard[4];
 	private final CountButton[] countButtons = new CountButton[3];
@@ -120,20 +121,18 @@ public class GameSetupFrame extends JFrame {
 		for (int i = 0; i < numberOfPlayers; i++) {
 			if (players[i].nameField.getText().trim().isEmpty()) {
 				ExitConfirmation.showWarning(
-				        this,
-				        "Missing player name",
-				        "Please enter a name for every player."
-				);
+						this,
+						"Missing player name",
+						"Please enter a name for every player.");
 				players[i].nameField.requestFocusInWindow();
 				return;
 			}
 		}
 		if (!validateUniqueColors()) {
 			ExitConfirmation.showWarning(
-			        this,
-			        "Duplicate player colors",
-			        "Each player must have a unique color."
-			);
+					this,
+					"Duplicate player colors",
+					"Each player must have a unique color.");
 			return;
 		}
 		if (onStartGame == null) {
@@ -146,7 +145,10 @@ public class GameSetupFrame extends JFrame {
 			String color = (String) players[i].colorBox.getSelectedItem();
 			selected.add(new Player(name, color));
 		}
-		onStartGame.accept(new GameConfiguration(selected, "Easy"));
+		String difficulty = difficultyGroup.getSelection().getActionCommand();
+
+		onStartGame.accept(
+				new GameConfiguration(selected, difficulty));
 	}
 
 	/** Image-based layout with real, independently interactive controls. */
@@ -203,11 +205,17 @@ public class GameSetupFrame extends JFrame {
 			add(difficultyLabel);
 
 			difficultyButtons[0] = new DifficultyButton("Easy", true);
-			difficultyButtons[1] = new DifficultyButton("Medium", false);
+			difficultyButtons[1] = new DifficultyButton("Medium", true);
 			difficultyButtons[2] = new DifficultyButton("Hard", false);
-			for (DifficultyButton b : difficultyButtons) {
-				add(b);
+
+			// Keep exactly one supported difficulty selected.
+			for (DifficultyButton button : difficultyButtons) {
+				button.setActionCommand(button.getText());
+				difficultyGroup.add(button);
+				add(button);
 			}
+
+			difficultyButtons[0].setSelected(true);
 
 			warningLabel.setForeground(new Color(190, 49, 65));
 			add(warningLabel);
@@ -652,47 +660,90 @@ public class GameSetupFrame extends JFrame {
 		}
 	}
 
-	/** The Easy button is enabled; unavailable modes remain visibly locked. */
-	private static final class DifficultyButton extends JButton {
+	/** Selectable difficulty button using the existing Panda theme. */
+	private static final class DifficultyButton extends JToggleButton {
 		private static final long serialVersionUID = 1L;
 		private final boolean available;
 
 		DifficultyButton(String title, boolean available) {
 			super(title);
 			this.available = available;
+
 			setOpaque(false);
 			setContentAreaFilled(false);
 			setBorderPainted(false);
 			setFocusPainted(false);
 			setEnabled(available);
-			if (!available)
+
+			if (!available) {
 				setToolTipText("Coming Soon");
+			}
 		}
 
 		@Override
 		protected void paintComponent(Graphics graphics) {
 			Graphics2D g = (Graphics2D) graphics.create();
-			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-			int w = getWidth(), h = getHeight();
-			g.setPaint(available ? new GradientPaint(0, 0, new Color(177, 242, 182), 0, h, new Color(70, 189, 93))
-					: new GradientPaint(0, 0, new Color(247, 250, 254), 0, h, new Color(216, 228, 239)));
+			g.setRenderingHint(
+					RenderingHints.KEY_ANTIALIASING,
+					RenderingHints.VALUE_ANTIALIAS_ON);
+
+			int w = getWidth();
+			int h = getHeight();
+			boolean selected = available && isSelected();
+
+			g.setPaint(selected
+					? new GradientPaint(
+							0, 0, new Color(177, 242, 182),
+							0, h, new Color(70, 189, 93))
+					: available
+							? new GradientPaint(
+									0, 0, Color.WHITE,
+									0, h, new Color(220, 234, 247))
+							: new GradientPaint(
+									0, 0, new Color(247, 250, 254),
+									0, h, new Color(216, 228, 239)));
+
 			g.fillRoundRect(2, 2, w - 5, h - 8, h, h);
-			g.setColor(available ? new Color(73, 178, 92) : new Color(198, 214, 232));
+
+			g.setColor(selected
+					? new Color(73, 178, 92)
+					: available ? BLUE : new Color(198, 214, 232));
+
 			g.setStroke(new BasicStroke(2));
 			g.drawRoundRect(2, 2, w - 5, h - 8, h, h);
-			g.setColor(available ? new Color(16, 103, 46) : new Color(119, 141, 163));
+
+			g.setColor(selected
+					? new Color(16, 103, 46)
+					: available ? NAVY : new Color(119, 141, 163));
+
 			g.setFont(getFont());
 			FontMetrics fm = g.getFontMetrics();
-			String text = available ? "\u2713  Easy" : getText();
-			int baseline = available ? (h + fm.getAscent() - fm.getDescent()) / 2 - 3
+
+			String text = selected ? "\u2713  " + getText() : getText();
+
+			int baseline = available
+					? (h + fm.getAscent() - fm.getDescent()) / 2 - 3
 					: (h + fm.getAscent() - fm.getDescent()) / 2 - 9;
-			g.drawString(text, (w - fm.stringWidth(text)) / 2, baseline);
+
+			g.drawString(
+					text,
+					(w - fm.stringWidth(text)) / 2,
+					baseline);
+
 			if (!available) {
-				g.setFont(getFont().deriveFont(Font.PLAIN, Math.max(10f, getFont().getSize2D() * .60f)));
+				g.setFont(getFont().deriveFont(
+						Font.PLAIN,
+						Math.max(10f, getFont().getSize2D() * .60f)));
+
 				FontMetrics sm = g.getFontMetrics();
 				String caption = "Coming Soon";
-				g.drawString(caption, (w - sm.stringWidth(caption)) / 2, baseline + sm.getHeight() - 1);
+
+				g.drawString(
+						caption,
+						(w - sm.stringWidth(caption)) / 2,
+						baseline + sm.getHeight() - 1);
 			}
+
 			g.dispose();
 		}
 	}
