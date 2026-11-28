@@ -9,11 +9,12 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import javax.swing.JPanel;
-import Model.EasyBoard;
+import Model.GameBoard;
 import Model.Square;
 import Model.SquareType;
 import java.awt.Polygon;
 import Model.Castle;
+import Model.EasyBoard;
 import Model.HomePath;
 import Model.Piece;
 import java.awt.BasicStroke;
@@ -30,11 +31,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-// Draws the common path using data from the board model.
-public class EasyBoardPanel extends JPanel {
+/**
+ * Draws board data and forwards piece selections to the controller.
+ *
+ * <p>Uses the shared GameBoard type as the basis for rendering
+ * different board difficulties with the same drawing code.
+ */
+public class BoardPanel extends JPanel {
 
 	private static final int GRID_SIZE = 15;
-	private final EasyBoard board;
+	private final GameBoard board;
 	private GameState gameState;
 	private Consumer<Piece> onPieceSelected;
 
@@ -46,7 +52,7 @@ public class EasyBoardPanel extends JPanel {
 			{ 14, 7 }, { 14, 6 }, { 13, 6 }, { 12, 6 }, { 11, 6 }, { 10, 6 }, { 9, 6 }, { 8, 5 }, { 8, 4 }, { 8, 3 },
 			{ 8, 2 }, { 8, 1 }, { 8, 0 }, { 7, 0 }, { 6, 0 } };
 
-	public EasyBoardPanel(EasyBoard board) {
+	public BoardPanel(GameBoard board) {
 		this.board = board;
 
 		setPreferredSize(new Dimension(600, 600));

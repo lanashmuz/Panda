@@ -12,7 +12,7 @@ import Model.PieceMovement;
 import Model.Player;
 import View.DicePanel;
 import View.GameSetupFrame;
-import View.EasyBoardPanel;
+import View.BoardPanel;
 import View.GameFrame;
 import View.GameSidebarPanel;
 import Model.GameTimer;
@@ -44,7 +44,7 @@ public class GameController {
 		this.pieceMovement = new PieceMovement();
 
 		// Create the Easy board panel
-		EasyBoardPanel boardPanel = new EasyBoardPanel(board);
+		BoardPanel boardPanel = new BoardPanel(board);
 		boardPanel.setGameState(gameState);
 
 		// Create the dice panel
