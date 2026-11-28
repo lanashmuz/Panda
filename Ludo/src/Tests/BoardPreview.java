@@ -13,11 +13,10 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
-import Model.EasyBoard;
+import Model.BoardCreator;
 import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.GameState;
-import Model.MediumBoard;
 import Model.Player;
 import View.BoardPanel;
 
@@ -73,10 +72,8 @@ public class BoardPreview {
                 GameConfiguration configuration =
                         new GameConfiguration(players, difficulty);
 
-                GameBoard board = difficulty.equals("Easy")
-                        ? new EasyBoard(configuration)
-                        : new MediumBoard(configuration);
-
+                BoardCreator creator = BoardCreator.forDifficulty(difficulty);
+                GameBoard board = creator.createBoard(configuration);
                 BoardPanel panel = new BoardPanel(board);
 
                 panel.setGameState(

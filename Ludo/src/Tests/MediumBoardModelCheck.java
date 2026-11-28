@@ -9,6 +9,8 @@ import Model.Castle;
 import Model.GameConfiguration;
 import Model.GameState.BoardPathId;
 import Model.MediumBoard;
+import Model.BoardCreator;
+import Model.GameBoard;
 import Model.Player;
 import Model.Square;
 import Model.SquareType;
@@ -20,7 +22,7 @@ import Model.SquareType;
 public class MediumBoardModelCheck {
 
     public static void main(String[] args) {
-        String[] colors = {"Red", "Green", "Yellow", "Blue"};
+        String[] colors = { "Red", "Green", "Yellow", "Blue" };
 
         for (int playerCount = 2; playerCount <= 4; playerCount++) {
             List<Player> players = new ArrayList<>();
@@ -30,13 +32,16 @@ public class MediumBoardModelCheck {
                         new Player("Player " + (i + 1), colors[i]));
             }
 
-            GameConfiguration configuration =
-                    new GameConfiguration(players, "Medium");
+            GameConfiguration configuration = new GameConfiguration(players, "Medium");
+
+            // Select the creator once for this game configuration.
+            BoardCreator creator = BoardCreator.forDifficulty(
+                    configuration.getDifficulty());
 
             Set<List<SquareType>> layouts = new HashSet<>();
 
             for (int run = 0; run < 100; run++) {
-                MediumBoard board = new MediumBoard(configuration);
+                GameBoard board = creator.createBoard(configuration);
                 layouts.add(checkBoard(board, playerCount));
             }
 
@@ -45,7 +50,7 @@ public class MediumBoardModelCheck {
 
             System.out.println(
                     "PASS: Medium / " + playerCount
-                    + " players / 100 boards");
+                            + " players / 100 boards");
         }
 
         System.out.println("ALL MEDIUM MODEL CHECKS PASSED");
@@ -56,7 +61,7 @@ public class MediumBoardModelCheck {
      * The signature includes both paths in a fixed order.
      */
     private static List<SquareType> checkBoard(
-            MediumBoard board, int playerCount) {
+        GameBoard board, int playerCount) {
 
         List<Square> inner = board.getPath(BoardPathId.PATH_52);
         List<Square> outer = board.getPath(BoardPathId.PATH_64);
@@ -85,10 +90,10 @@ public class MediumBoardModelCheck {
         check(countType(outer, SquareType.ARROW) == 4,
                 "Expected four outer arrows");
 
-        String[] colors = {"Red", "Green", "Yellow", "Blue"};
-        int[] starts = {0, 16, 32, 48};
-        int[] outerArrows = {57, 9, 25, 41};
-        int[] innerArrows = {50, 11, 24, 37};
+        String[] colors = { "Red", "Green", "Yellow", "Blue" };
+        int[] starts = { 0, 16, 32, 48 };
+        int[] outerArrows = { 57, 9, 25, 41 };
+        int[] innerArrows = { 50, 11, 24, 37 };
 
         for (int i = 0; i < colors.length; i++) {
             checkFixed(
@@ -104,8 +109,7 @@ public class MediumBoardModelCheck {
                     SquareType.ARROW, colors[i]);
         }
 
-        List<Square> allSquares =
-                new ArrayList<>(inner.size() + outer.size());
+        List<Square> allSquares = new ArrayList<>(inner.size() + outer.size());
 
         allSquares.addAll(inner);
         allSquares.addAll(outer);
