@@ -6,8 +6,16 @@ package Model;
  */
 public enum SquareType {
 
-	REGULAR, START, ARROW, SAFE, HOME, QUESTION_EASY, QUESTION_MEDIUM, QUESTION_HARD;
+	REGULAR, START, ARROW, SAFE, HOME, QUESTION_EASY, QUESTION_MEDIUM, QUESTION_HARD, SURPRISE;
 
+	// Checks whether pieces on this square are protected from capture.
+	public boolean isProtected() {
+	    return this == SAFE
+	        || this == START
+	        || this == SURPRISE
+	        || this == HOME;
+	}
+	
 	/**
 	 * Checks whether this square triggers a question.
 	 *

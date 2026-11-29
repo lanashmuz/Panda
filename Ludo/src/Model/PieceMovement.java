@@ -2,6 +2,7 @@ package Model;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 
 // handles the basic movement rules 
 public class PieceMovement {
@@ -86,6 +87,24 @@ public class PieceMovement {
 		}
 
 		return false;
+	}
+	
+	// Resolves a capture after a legal move to a common path square.
+	private void resolveCapture(Piece movingPiece, Square landingSquare,
+	        GameState.BoardPathId path, GameState state) {
+
+	    if (landingSquare.getType().isProtected()) {
+	        return;
+	    }
+
+	    List<Piece> opponents = state.getPiecesAt(path, landingSquare.getIndex())
+	            .stream()
+	            .filter(other -> !other.getPlayerColor().equals(movingPiece.getPlayerColor()))
+	            .toList();
+
+	    if (opponents.size() == 1) {
+	        state.returnToCastle(opponents.get(0));
+	    }
 	}
 
 	private static class MoveTarget {
@@ -208,8 +227,10 @@ public class PieceMovement {
 		switch (target.zone) {
 
 		case BOARD_PATH:
-			state.setBoardPathPosition(piece, GameState.BoardPathId.PATH_52, target.index);
-			break;
+		    state.setBoardPathPosition(piece, GameState.BoardPathId.PATH_52, target.index);
+		    Square landingSquare = board.getCommonPath().get(target.index);
+		    resolveCapture(piece, landingSquare, GameState.BoardPathId.PATH_52, state);
+		    break;
 
 		case HOME_PATH:
 			state.setHomePathPosition(piece, target.index);
