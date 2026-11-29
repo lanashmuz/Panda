@@ -2,13 +2,13 @@ package Controller;
 
 import java.util.List;
 
-import Model.EasyBoard;
+import Model.GameBoard;
 import Model.GameState;
 import Model.PieceMovement;
 import Model.Player;
 
 public class TurnManager {
-	
+
     private List<Player> players;
     private int currentPlayerIndex;
     private int consecutiveSixes;
@@ -31,7 +31,8 @@ public class TurnManager {
 
     // Process the dice result and check consecutive sixes
     public boolean processDiceRoll(int stepsDieResult) {
-        if (!waitingForRoll) return false;
+        if (!waitingForRoll)
+            return false;
 
         if (stepsDieResult == 6) {
             consecutiveSixes++;
@@ -60,16 +61,23 @@ public class TurnManager {
     public void passTurn() {
         consecutiveSixes = 0;
         waitingForRoll = true;
-        
+
         do {
             currentPlayerIndex = (currentPlayerIndex + 1) % players.size();
         } while (getActivePlayer().hasFinishedGame());
-        
+
         System.out.println("Turn passed. Active player is now: " + getActivePlayer().getName());
     }
 
-    public boolean hasLegalMove(Player activePlayer, int diceResult, EasyBoard board, GameState gameState, PieceMovement pieceMovement) {
+    // Checks the pending roll for Easy and Medium.
+    public boolean hasLegalMove(
+            Player activePlayer,
+            GameBoard board,
+            GameState gameState,
+            PieceMovement pieceMovement) {
+
         return gameState.getPieces().stream()
-                .anyMatch(piece -> pieceMovement.canMoveEasy(piece, activePlayer, diceResult, board, gameState));
+                .anyMatch(piece -> pieceMovement.canMove(
+                        piece, activePlayer, board, gameState));
     }
 }

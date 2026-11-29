@@ -2,6 +2,8 @@ package Tests;
 
 import Model.Castle;
 import Model.EasyBoard;
+import Model.BoardCreator;
+import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.HomePath;
 import Model.Piece;
@@ -29,10 +31,14 @@ public class BoardModelCheck {
 
 			GameConfiguration configuration = new GameConfiguration(players, "Easy");
 
+			// Select the creator once for this game configuration.
+			BoardCreator creator = BoardCreator.forDifficulty(
+					configuration.getDifficulty());
+
 			Set<List<Integer>> safeLayouts = new HashSet<>();
 
 			for (int run = 0; run < 100; run++) {
-				EasyBoard board = new EasyBoard(configuration);
+				GameBoard board = creator.createBoard(configuration);
 				safeLayouts.add(checkBoard(board, expectedColors));
 			}
 
@@ -44,7 +50,7 @@ public class BoardModelCheck {
 		System.out.println("ALL MODEL CHECKS PASSED");
 	}
 
-	private static List<Integer> checkBoard(EasyBoard board, Set<String> expectedColors) {
+	private static List<Integer> checkBoard(GameBoard board, Set<String> expectedColors) {
 		List<Square> path = board.getCommonPath();
 
 		check(path.size() == 52, "Common path must contain 52 squares.");
