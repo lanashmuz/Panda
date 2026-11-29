@@ -25,6 +25,23 @@ public class PieceMovement {
 		return diceResult;
 	}
 
+	// Calculates shared-path movement in Medium mode.
+	public int calculateMediumSteps(
+			int stepsDieResult, int boostDieResult) {
+
+		if (!isValidDiceResult(stepsDieResult)) {
+			throw new IllegalArgumentException(
+					"Steps Die result must be between 1 and 6");
+		}
+
+		if (boostDieResult < 1 || boostDieResult > 3) {
+			throw new IllegalArgumentException(
+					"Boost Die result must be between 1 and 3");
+		}
+
+		return stepsDieResult * (boostDieResult - 1);
+	}
+
 	// checks if the selected piece belongs to the given player
 	public boolean belongsToPlayer(Piece piece, Player player) {
 		if (piece == null || player == null) {
