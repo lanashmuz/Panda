@@ -62,31 +62,26 @@ public class PieceMovement {
 		throw new IllegalStateException("Home arrow not found");
 	}
 
-	// Checks for an opponent's double block on a square.
-	private boolean hasOpposingDoubleBlock(Piece piece, int squareIndex, GameState state) {
+	// Checks for an opponent's double block on a given path square.
+	private boolean hasOpposingDoubleBlock(Piece piece,
+	        GameState.BoardPathId path, int squareIndex, GameState state) {
 
-		Map<String, Integer> counts = new HashMap<>();
+	    Map<String, Integer> counts = new HashMap<>();
 
-		for (Piece other : state.getPieces()) {
+	    for (Piece other : state.getPiecesAt(path, squareIndex)) {
 
-			if (other.getPlayerColor().equals(piece.getPlayerColor())) {
-				continue;
-			}
+	        if (other.getPlayerColor().equals(piece.getPlayerColor())) {
+	            continue;
+	        }
 
-			GameState.PiecePosition position = state.getPiecePosition(other);
+	        int count = counts.merge(other.getPlayerColor(), 1, Integer::sum);
 
-			if (position.getZone() == GameState.PieceZone.BOARD_PATH
-					&& position.getPath() == GameState.BoardPathId.PATH_52 && position.getIndex() == squareIndex) {
+	        if (count >= 2) {
+	            return true;
+	        }
+	    }
 
-				int count = counts.merge(other.getPlayerColor(), 1, Integer::sum);
-
-				if (count >= 2) {
-					return true;
-				}
-			}
-		}
-
-		return false;
+	    return false;
 	}
 	
 	// Resolves a capture after a legal move to a common path square.
@@ -118,8 +113,9 @@ public class PieceMovement {
 		}
 	}
 
-	private MoveTarget resolveEasyMove(Piece piece, Player currentPlayer, int diceResult, EasyBoard board,
-			GameState state) {
+	private MoveTarget resolveEasyMoveCandidate(Piece piece,
+	        Player currentPlayer, int diceResult,
+	        EasyBoard board, GameState state, boolean allowPartial) {
 
 		if (piece == null || currentPlayer == null || board == null || state == null) {
 			return null;
@@ -155,8 +151,9 @@ public class PieceMovement {
 
 			Square startSquare = findStartSquare(board, piece);
 
-			if (hasOpposingDoubleBlock(piece, startSquare.getIndex(), state)) {
-				return null;
+			if (hasOpposingDoubleBlock(piece, GameState.BoardPathId.PATH_52,
+			        startSquare.getIndex(), state)) {
+			    return null;
 			}
 
 			return new MoveTarget(GameState.PieceZone.BOARD_PATH, startSquare.getIndex());
@@ -171,7 +168,29 @@ public class PieceMovement {
 			Square homeArrow = findHomeArrow(board, piece);
 
 			int distanceToArrow = Math.floorMod(homeArrow.getIndex() - currentIndex, EasyBoard.PATH_LENGTH);
+			// Checks each common path square before reaching the destination.
+			int commonSteps = Math.min(steps, distanceToArrow);
 
+			for (int step = 1; step <= commonSteps; step++) {
+
+			    int nextIndex = (currentIndex + step) % EasyBoard.PATH_LENGTH;
+
+			    if (hasOpposingDoubleBlock(piece, position.getPath(),
+			            nextIndex, state)) {
+
+			        if (!allowPartial || step == 1) {
+			            return null;
+			        }
+
+			        int stopIndex = (currentIndex + step - 1)
+			                % EasyBoard.PATH_LENGTH;
+
+			        return new MoveTarget(GameState.PieceZone.BOARD_PATH,
+			                stopIndex);
+			    }
+			}
+			
+			
 			if (steps <= distanceToArrow) {
 				int newIndex = (currentIndex + steps) % EasyBoard.PATH_LENGTH;
 
@@ -208,6 +227,38 @@ public class PieceMovement {
 		default:
 			return null;
 		}
+	}
+	
+	// Resolves a legal move, prioritizing full moves over partial moves.
+	private MoveTarget resolveEasyMove(Piece piece,
+	        Player currentPlayer, int diceResult,
+	        EasyBoard board, GameState state) {
+
+	    MoveTarget fullMove = resolveEasyMoveCandidate(
+	            piece, currentPlayer, diceResult, board, state, false);
+
+	    if (fullMove != null) {
+	        return fullMove;
+	    }
+
+	    MoveTarget partialMove = resolveEasyMoveCandidate(
+	            piece, currentPlayer, diceResult, board, state, true);
+
+	    if (partialMove == null) {
+	        return null;
+	    }
+
+	    for (Piece other : state.getPieces()) {
+
+	        if (other != piece && belongsToPlayer(other, currentPlayer)
+	                && resolveEasyMoveCandidate(other, currentPlayer,
+	                        diceResult, board, state, false) != null) {
+
+	            return null;
+	        }
+	    }
+
+	    return partialMove;
 	}
 
 	//Checks whether the piece can move without changing its position.
