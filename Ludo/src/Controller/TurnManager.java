@@ -69,23 +69,15 @@ public class TurnManager {
         System.out.println("Turn passed. Active player is now: " + getActivePlayer().getName());
     }
 
-    /**
-     * Checks legal moves using the current Easy movement rules
-     * and the shared board model.
-     */
+    // Checks the pending roll for Easy and Medium.
     public boolean hasLegalMove(
             Player activePlayer,
-            int diceResult,
             GameBoard board,
             GameState gameState,
             PieceMovement pieceMovement) {
 
         return gameState.getPieces().stream()
-                .anyMatch(piece -> pieceMovement.canMoveEasy(
-                        piece,
-                        activePlayer,
-                        diceResult,
-                        board,
-                        gameState));
+                .anyMatch(piece -> pieceMovement.canMove(
+                        piece, activePlayer, board, gameState));
     }
 }

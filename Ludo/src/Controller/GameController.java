@@ -19,6 +19,8 @@ import View.GameSidebarPanel;
 import Model.GameTimer;
 import javax.swing.JFrame;
 import View.ExitConfirmation;
+import Model.BoostDie;
+import Model.Piece;
 
 public class GameController {
 
@@ -31,6 +33,7 @@ public class GameController {
 	private PieceMovement pieceMovement;
 	private GameTimer gameTimer;
 	private final StepsDie stepsDie = new StepsDie();
+	private final BoostDie boostDie = new BoostDie();
 
 	public GameController(GameSetupFrame setupFrame) {
 		this.setupFrame = setupFrame;
@@ -54,7 +57,9 @@ public class GameController {
 		boardPanel.setGameState(gameState);
 
 		// Create the dice panel
-		this.dicePanel = new DicePanel(this);
+		this.dicePanel = new DicePanel(this,
+				"Medium".equalsIgnoreCase(
+						configuration.getDifficulty().trim()));
 
 		// Create the sidebar with player information and dice
 		this.sidebarPanel = new GameSidebarPanel(configuration.getPlayers(), dicePanel);
@@ -74,39 +79,8 @@ public class GameController {
 
 		gameState.clearPendingDiceResult();
 
-		// Handle piece selection and attempt movement.
-		boardPanel.setOnPieceSelected(piece -> {
-			if (gameState.getPendingDiceResult() == null) {
-				return;
-			}
-
-			// Ensure the piece belongs to the active player trying to move
-			Player activePlayer = turnManager.getActivePlayer();
-
-			boolean moved = pieceMovement.movePieceEasy(piece, activePlayer, gameState.getPendingDiceResult(), board,
-					gameState);
-
-			if (moved) {
-				int usedDiceResult = gameState.getPendingDiceResult();
-				gameState.clearPendingDiceResult();
-
-				boardPanel.repaint();
-
-				// Finalize turn (grants extra roll on 6 or passes to next player)
-				turnManager.finalizeTurn(usedDiceResult);
-				refreshActivePlayerUI();
-
-				// Update game status after a successful move
-				if (usedDiceResult == 6) {
-					sidebarPanel.updateStatus(activePlayer.getName() + " rolled 6! Roll again.");
-				} else {
-					sidebarPanel.updateStatus(activePlayer.getName() + " moved a piece. "
-							+ turnManager.getActivePlayer().getName() + "'s turn.");
-				}
-
-				dicePanel.setRollEnabled(true);
-			}
-		});
+		boardPanel.setOnPieceSelected(
+				piece -> attemptPieceMove(piece, boardPanel));
 
 		gameFrame.setOnBackToMainMenu(gameFrame::dispose);
 
@@ -142,7 +116,7 @@ public class GameController {
 							+ turnManager.getActivePlayer().getName()
 							+ ", roll the dice.");
 		} else {
-			sidebarPanel.updateStatus("Medium board preview");
+			sidebarPanel.updateStatus("Movement is not available for this difficulty");
 		}
 		setupFrame.setVisible(false);
 
@@ -160,60 +134,101 @@ public class GameController {
 	}
 
 	public void attemptDiceRoll(Player playerRequestingRoll) {
-		if (!hasMovementSupport()) {
+		if (!hasMovementSupport() || turnManager == null
+				|| playerRequestingRoll == null
+				|| !turnManager.canRollDice(playerRequestingRoll)) {
 			return;
 		}
-		if (turnManager != null && turnManager.canRollDice(playerRequestingRoll)) {
-			// Lock in the player who is rolling right now
-			Player rollingPlayer = turnManager.getActivePlayer();
-			// Generate the standard die result through the Model.
-			int stepsResult = stepsDie.roll();
 
-			dicePanel.updateDiceResultDisplay(stepsResult);
+		dicePanel.setRollEnabled(false);
+		Player rollingPlayer = turnManager.getActivePlayer();
 
-			// Process roll through TurnManager
-			boolean isValidRoll = turnManager.processDiceRoll(stepsResult);
-			if (!isValidRoll) {
-				gameState.clearPendingDiceResult();
-				// Third consecutive six reached, turn passed automatically
-				refreshActivePlayerUI();
-				sidebarPanel.updateStatus(rollingPlayer.getName() + " rolled three 6s! Turn lost. "
-						+ turnManager.getActivePlayer().getName() + "'s turn.");
-				boardFrameSetDiceRollEnabled(true);
-				return;
-			}
+		int stepsResult = stepsDie.roll();
 
-			// Check if this specific player has any legal moves with this roll result
-			boolean hasLegalMove = turnManager.hasLegalMove(rollingPlayer, stepsResult, board, gameState,
-					pieceMovement);
+		boolean medium = "Medium".equalsIgnoreCase(
+				gameState.getConfiguration().getDifficulty().trim());
 
-			if (hasLegalMove) {
-				// Store the roll until the player completes a legal move.
-				gameState.setPendingDiceResult(stepsResult);
-				sidebarPanel
-						.updateStatus(rollingPlayer.getName() + " rolled " + stepsResult + ". Select a piece to move.");
-				System.out.println(rollingPlayer.getName() + " has legal moves. Select a piece.");
-			} else {
-				System.out.println(rollingPlayer.getName() + " has no legal moves for roll: " + stepsResult);
-				gameState.clearPendingDiceResult();
-				// No legal move: finalize turn (passes turn unless it's a valid 6 castle entry)
-				turnManager.finalizeTurn(stepsResult);
-				refreshActivePlayerUI();
+		Integer boostResult = medium ? boostDie.roll() : null;
 
-				// Show the consequence of having no legal move
-				if (stepsResult == 6) {
-					sidebarPanel.updateStatus(rollingPlayer.getName() + " has no legal move. Roll again!");
-				} else {
-					sidebarPanel.updateStatus(rollingPlayer.getName() + " has no legal move. "
-							+ turnManager.getActivePlayer().getName() + "'s turn.");
-				}
+		int sharedSteps = boostResult == null
+				? pieceMovement.calculateEasySteps(stepsResult)
+				: pieceMovement.calculateMediumSteps(
+						stepsResult, boostResult);
 
-				boardFrameSetDiceRollEnabled(true);
-			}
+		dicePanel.updateDiceResults(
+				stepsResult, boostResult, sharedSteps);
 
-		} else {
-			System.out.println("It is not " + playerRequestingRoll.getName() + "'s turn to roll.");
+		if (!turnManager.processDiceRoll(stepsResult)) {
+			gameState.clearPendingDiceResult();
+			dicePanel.showRollCancelled();
+			refreshActivePlayerUI();
+
+			sidebarPanel.updateStatus(
+					rollingPlayer.getName() + " rolled three 6s! Turn lost. "
+							+ turnManager.getActivePlayer().getName()
+							+ "'s turn.");
+
+			dicePanel.setRollEnabled(true);
+			return;
 		}
+
+		// Store both original results before checking legal moves.
+		if (boostResult == null) {
+			gameState.setPendingDiceResult(stepsResult);
+		} else {
+			gameState.setPendingDiceResults(stepsResult, boostResult);
+		}
+
+		if (turnManager.hasLegalMove(
+				rollingPlayer, board, gameState, pieceMovement)) {
+
+			sidebarPanel.updateStatus(
+					rollingPlayer.getName()
+							+ ", select an eligible piece to move.");
+			return;
+		}
+
+		gameState.clearPendingDiceResult();
+		turnManager.finalizeTurn(stepsResult);
+		refreshActivePlayerUI();
+
+		sidebarPanel.updateStatus(stepsResult == 6
+				? rollingPlayer.getName()
+						+ " has no legal move. Roll again!"
+				: rollingPlayer.getName() + " has no legal move. "
+						+ turnManager.getActivePlayer().getName()
+						+ "'s turn.");
+
+		dicePanel.setRollEnabled(true);
+	}
+
+	private void attemptPieceMove(Piece piece, BoardPanel boardPanel) {
+		if (gameState.getPendingDiceResult() == null) {
+			return;
+		}
+
+		Player activePlayer = turnManager.getActivePlayer();
+		int usedStepsResult = gameState.getPendingDiceResult();
+
+		if (!pieceMovement.movePiece(
+				piece, activePlayer, board, gameState)) {
+			return;
+		}
+
+		gameState.clearPendingDiceResult();
+		boardPanel.repaint();
+
+		// Extra rolls depend on Steps, not the calculated movement.
+		turnManager.finalizeTurn(usedStepsResult);
+		refreshActivePlayerUI();
+
+		sidebarPanel.updateStatus(usedStepsResult == 6
+				? activePlayer.getName() + " rolled 6! Roll again."
+				: activePlayer.getName() + " moved a piece. "
+						+ turnManager.getActivePlayer().getName()
+						+ "'s turn.");
+
+		dicePanel.setRollEnabled(true);
 	}
 
 	// Helper to safely re-enable dice from controller if needed
@@ -242,10 +257,15 @@ public class GameController {
 
 	/** Keeps dice inactive for board previews until their movement is supported. */
 	private boolean hasMovementSupport() {
-		return gameState != null
-				&& "Easy".equalsIgnoreCase(
-						gameState.getConfiguration()
-								.getDifficulty().trim());
+		if (gameState == null) {
+			return false;
+		}
+
+		String difficulty = gameState.getConfiguration().getDifficulty();
+
+		return difficulty != null
+				&& ("Easy".equalsIgnoreCase(difficulty.trim())
+						|| "Medium".equalsIgnoreCase(difficulty.trim()));
 	}
 
 	public TurnManager getTurnManager() {
