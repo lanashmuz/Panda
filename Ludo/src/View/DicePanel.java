@@ -29,64 +29,117 @@ public class DicePanel extends JPanel {
 	private final JButton rollButton;
 	private final JLabel activePlayerLabel;
 	private final JLabel diceResultLabel;
+	private final JLabel boostResultLabel;
+	private final JLabel movementLabel;
 	private final GameController gameController;
 	private IntConsumer onRoll;
 
 	public DicePanel(GameController controller) {
+		this(controller, false);
+	}
+
+	public DicePanel(GameController controller, boolean showBoost) {
 		this.gameController = controller;
 		setOpaque(false);
 		setLayout(new GridBagLayout());
 		setBorder(BorderFactory.createEmptyBorder(2, 7, 4, 7));
 
-		activePlayerLabel = new JLabel("Active Player: Waiting...", SwingConstants.CENTER);
-		activePlayerLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
+		activePlayerLabel = new JLabel(
+				"Active Player: Waiting...", SwingConstants.CENTER);
+		activePlayerLabel.setFont(
+				new Font(Font.SANS_SERIF, Font.BOLD, 18));
 		activePlayerLabel.setForeground(new Color(26, 58, 113));
 
-		JLabel title = new JLabel("ROLL RESULT", SwingConstants.CENTER);
+		JLabel title = new JLabel(
+				"ROLL RESULT", SwingConstants.CENTER);
 		title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
 		title.setForeground(new Color(72, 111, 158));
 
 		diceResultLabel = new JLabel("-", SwingConstants.CENTER);
-		diceResultLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 47));
-		diceResultLabel.setForeground(new Color(31, 61, 107));
-		JPanel diceBox = new RoundedDiceBox();
-		diceBox.setLayout(new java.awt.BorderLayout());
-		diceBox.add(diceResultLabel);
-		diceBox.setPreferredSize(new Dimension(118, 70));
+		boostResultLabel = new JLabel("-", SwingConstants.CENTER);
+
+		for (JLabel label : new JLabel[] {
+				diceResultLabel, boostResultLabel }) {
+			label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 40));
+			label.setForeground(new Color(31, 61, 107));
+		}
+
+		JPanel diceRow = new JPanel(
+				new java.awt.GridLayout(1, showBoost ? 2 : 1, 8, 0));
+		diceRow.setOpaque(false);
+		diceRow.add(createDiceBox("STEPS", diceResultLabel));
+
+		if (showBoost) {
+			diceRow.add(createDiceBox("BOOST", boostResultLabel));
+		}
+
+		movementLabel = new JLabel(
+				showBoost
+						? "<html><center>Shared path: -<br>Home path: -</center></html>"
+						: "Move: -",
+				SwingConstants.CENTER);
+		movementLabel.setFont(
+				new Font(Font.SANS_SERIF, Font.BOLD, 14));
+		movementLabel.setForeground(new Color(31, 61, 107));
 
 		rollButton = new BlueRollButton();
-		rollButton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 21));
+		rollButton.setFont(
+				new Font(Font.SANS_SERIF, Font.BOLD, 21));
 		rollButton.setPreferredSize(new Dimension(285, 54));
+
 		rollButton.addActionListener(e -> {
-			if (gameController == null || gameController.getTurnManager() == null)
+			if (gameController == null
+					|| gameController.getTurnManager() == null) {
 				return;
+			}
+
 			rollButton.setEnabled(false);
 			Player current = gameController.getTurnManager().getActivePlayer();
 			gameController.attemptDiceRoll(current);
 		});
 
 		GridBagConstraints c = new GridBagConstraints();
-
 		c.gridx = 0;
 		c.weightx = 1;
 		c.fill = GridBagConstraints.HORIZONTAL;
 		c.insets = new Insets(2, 0, 5, 0);
+
 		c.gridy = 0;
 		add(activePlayerLabel, c);
 
 		c.gridy = 1;
-		c.insets = new Insets(2, 0, 5, 0);
 		add(title, c);
 
 		c.gridy = 2;
-		c.fill = GridBagConstraints.NONE;
-		c.insets = new Insets(2, 0, 6, 0);
-		add(diceBox, c);
+		c.fill = showBoost
+				? GridBagConstraints.HORIZONTAL
+				: GridBagConstraints.NONE;
+		add(diceRow, c);
 
 		c.gridy = 3;
 		c.fill = GridBagConstraints.HORIZONTAL;
+		add(movementLabel, c);
+
+		c.gridy = 4;
 		c.insets = new Insets(3, 0, 0, 0);
 		add(rollButton, c);
+	}
+
+	private JPanel createDiceBox(String title, JLabel value) {
+		JPanel box = new RoundedDiceBox();
+		box.setLayout(new java.awt.BorderLayout());
+		box.setBorder(
+				BorderFactory.createEmptyBorder(5, 5, 10, 5));
+
+		JLabel caption = new JLabel(title, SwingConstants.CENTER);
+		caption.setFont(
+				new Font(Font.SANS_SERIF, Font.BOLD, 12));
+		caption.setForeground(new Color(72, 111, 158));
+
+		box.add(caption, java.awt.BorderLayout.NORTH);
+		box.add(value, java.awt.BorderLayout.CENTER);
+		box.setPreferredSize(new Dimension(118, 88));
+		return box;
 	}
 
 	public void updateActivePlayerDisplay(String playerName) {
@@ -94,9 +147,34 @@ public class DicePanel extends JPanel {
 	}
 
 	public void updateDiceResultDisplay(int result) {
-		diceResultLabel.setText(String.valueOf(result));
-		if (onRoll != null)
-			onRoll.accept(result);
+		updateDiceResults(result, null, result);
+	}
+
+	public void updateDiceResults(
+			int stepsResult, Integer boostResult, int sharedSteps) {
+
+		diceResultLabel.setText(String.valueOf(stepsResult));
+		boostResultLabel.setText(
+				boostResult == null ? "-" : String.valueOf(boostResult));
+
+		movementLabel.setText(boostResult == null
+				? "Move: " + sharedSteps + " steps"
+				: "<html><center>Shared path: " + sharedSteps
+						+ " steps<br>Home path: " + stepsResult
+						+ " steps</center></html>");
+
+		if (onRoll != null) {
+			onRoll.accept(stepsResult);
+		}
+
+		revalidate();
+		repaint();
+	}
+
+	public void showRollCancelled() {
+		movementLabel.setText("Roll cancelled");
+		revalidate();
+		repaint();
 	}
 
 	public void setOnRoll(IntConsumer callback) {

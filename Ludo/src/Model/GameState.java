@@ -30,10 +30,11 @@ public class GameState {
 	}
 
 	private final GameConfiguration configuration; // stores the game configuration
-	private Integer pendingDiceResult; // Stores the dice result awaiting a legal piece move. Null means no dice result is currently pending.
+	private Integer pendingDiceResult; // Stores the dice result awaiting a legal piece move. Null means no dice result
+										// is currently pending.
+	private Integer pendingBoostResult;
 	private final Map<Piece, PiecePosition> piecePositions = new HashMap<>(); // maps each piece to its current position
 
-	
 	// represents the current position of a piece
 	public static class PiecePosition {
 
@@ -61,7 +62,6 @@ public class GameState {
 		}
 	}
 
-	
 	// initializes the game state with all pieces in their castles
 	public GameState(GameConfiguration configuration, List<Castle> castles) {
 
@@ -89,23 +89,49 @@ public class GameState {
 		return configuration;
 	}
 
-	// Returns the dice result waiting to be used for movement.
+	// Returns the original Steps Die result.
 	public Integer getPendingDiceResult() {
 		return pendingDiceResult;
 	}
 
-	// Stores a valid dice result for the next piece movement.
+	// Returns the Boost face, or null when no Boost is stored.
+	public Integer getPendingBoostResult() {
+		return pendingBoostResult;
+	}
+
+	// Stores a Steps-only roll and removes any previous Boost.
 	public void setPendingDiceResult(int result) {
 		if (result < 1 || result > 6) {
-			throw new IllegalArgumentException("Dice result must be between 1 and 6");
+			throw new IllegalArgumentException(
+					"Steps Die result must be between 1 and 6");
 		}
 
 		this.pendingDiceResult = result;
+		this.pendingBoostResult = null;
 	}
 
-	// Clears the pending dice result after the move or turn ends.
+	// Stores both original results for a regular Medium roll.
+	public void setPendingDiceResults(
+			int stepsResult, int boostResult) {
+
+		if (stepsResult < 1 || stepsResult > 6) {
+			throw new IllegalArgumentException(
+					"Steps Die result must be between 1 and 6");
+		}
+
+		if (boostResult < 1 || boostResult > 3) {
+			throw new IllegalArgumentException(
+					"Boost Die result must be between 1 and 3");
+		}
+
+		this.pendingDiceResult = stepsResult;
+		this.pendingBoostResult = boostResult;
+	}
+
+	// Clears both results after the move or turn ends.
 	public void clearPendingDiceResult() {
 		this.pendingDiceResult = null;
+		this.pendingBoostResult = null;
 	}
 
 	// returns all pieces registered in the game
@@ -147,17 +173,17 @@ public class GameState {
 
 		switch (difficulty.trim().toLowerCase(Locale.ROOT)) {
 
-		case "easy":
-			return path == BoardPathId.PATH_52;
+			case "easy":
+				return path == BoardPathId.PATH_52;
 
-		case "medium":
-			return path == BoardPathId.PATH_52 || path == BoardPathId.PATH_64;
+			case "medium":
+				return path == BoardPathId.PATH_52 || path == BoardPathId.PATH_64;
 
-		case "hard":
-			return true;
+			case "hard":
+				return true;
 
-		default:
-			throw new IllegalStateException("Unknown difficulty: " + difficulty);
+			default:
+				throw new IllegalStateException("Unknown difficulty: " + difficulty);
 		}
 	}
 

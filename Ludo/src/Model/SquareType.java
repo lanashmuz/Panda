@@ -6,7 +6,9 @@ package Model;
  */
 public enum SquareType {
 
-	REGULAR, START, ARROW, SAFE, HOME, QUESTION_EASY, QUESTION_MEDIUM, QUESTION_HARD;
+	REGULAR, START, ARROW, SAFE, HOME,
+    QUESTION_EASY, QUESTION_MEDIUM, QUESTION_HARD,
+    SURPRISE;
 
 	/**
 	 * Checks whether this square triggers a question.

@@ -1,5 +1,6 @@
 package View;
 
+import java.util.Locale;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -132,6 +133,11 @@ public class GameFrame extends JFrame {
 		brandTitle.setElapsedSeconds(Math.max(0, elapsedSeconds));
 	}
 
+	/** Updates the mode badge while preserving the shared game layout. */
+	public void setDifficulty(String difficulty) {
+		brandTitle.setDifficulty(difficulty);
+	}
+
 	private static final class SkyBackground extends JPanel {
 		private static final long serialVersionUID = 1L;
 
@@ -179,6 +185,12 @@ public class GameFrame extends JFrame {
 	private static final class BrandTitle extends JComponent {
 		private static final long serialVersionUID = 1L;
 		private long elapsedSeconds;
+		private String modeText = "EASY MODE";
+
+		void setDifficulty(String difficulty) {
+			modeText = difficulty.toUpperCase(Locale.ROOT) + " MODE";
+			repaint();
+		}
 
 		void setElapsedSeconds(long seconds) {
 			elapsedSeconds = seconds;
@@ -214,7 +226,6 @@ public class GameFrame extends JFrame {
 			g.setFont(label);
 			FontMetrics sfm = g.getFontMetrics();
 
-			String modeText = "EASY MODE";
 
 			// Format the elapsed time as MM:SS, or HH:MM:SS for longer games.
 			long hours = elapsedSeconds / 3600;
@@ -232,7 +243,7 @@ public class GameFrame extends JFrame {
 			int gap = 12;
 			int left = (getWidth() - modeWidth - timerWidth - gap) / 2;
 
-			// Draw the Easy Mode badge.
+			//Draw the selected difficulty badge.
 			g.setColor(new Color(17, 107, 204));
 			g.fillRoundRect(left, 69, modeWidth, 29, 28, 28);
 
