@@ -169,6 +169,18 @@ public class GameState {
 		return List.copyOf(piecePositions.keySet());
 	}
 
+	// Returns all pieces on the given common board path and square.
+	public List<Piece> getPiecesAt(BoardPathId path, int index) {
+
+	    return piecePositions.entrySet().stream()
+	            .filter(entry ->
+	                entry.getValue().getZone() == PieceZone.BOARD_PATH
+	                && entry.getValue().getPath() == path
+	                && entry.getValue().getIndex() == index)
+	            .map(Map.Entry::getKey)
+	            .toList();
+	}
+	
 	// returns the current position of a piece
 	public PiecePosition getPiecePosition(Piece piece) {
 
