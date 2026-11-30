@@ -2,12 +2,13 @@ package Model;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 
 import Model.GameState.BoardPathId;
 import Model.GameState.PiecePosition;
 import Model.GameState.PieceZone;
 
-// Basic forward movement; captures and landing events are integrated separately.
+// Forward movement for Easy and Medium, including captures and double blocks.
 public class PieceMovement {
 
     public boolean canExitCastle(int diceResult) {
@@ -76,28 +77,35 @@ public class PieceMovement {
                 && expected.equalsIgnoreCase(actual.trim());
     }
 
+    // Checks for two or more pieces of the same opponent on a path square.
     private boolean hasOpposingDoubleBlock(
-            Piece piece, BoardPathId path,
-            int index, GameState state) {
+            Piece piece, BoardPathId path, int index, GameState state) {
         Map<String, Integer> counts = new HashMap<>();
-
-        for (Piece other : state.getPieces()) {
-            if (other.getPlayerColor().equals(
-                    piece.getPlayerColor())) {
+        for (Piece other : state.getPiecesAt(path, index)) {
+            if (other.getPlayerColor().equals(piece.getPlayerColor())) {
                 continue;
             }
-            PiecePosition position = state.getPiecePosition(other);
-            if (position.getZone() == PieceZone.BOARD_PATH
-                    && position.getPath() == path
-                    && position.getIndex() == index) {
-                int count = counts.merge(
-                        other.getPlayerColor(), 1, Integer::sum);
-                if (count >= 2) {
-                    return true;
-                }
+            int count = counts.merge(other.getPlayerColor(), 1, Integer::sum);
+            if (count >= 2) {
+                return true;
             }
         }
         return false;
+    }
+
+    // Captures a single opponent on an unprotected landing square.
+    private void resolveCapture(Piece movingPiece, Square landingSquare,
+            BoardPathId path, GameState state) {
+        if (landingSquare.getType().isProtected()) {
+            return;
+        }
+        List<Piece> opponents = state.getPiecesAt(path, landingSquare.getIndex())
+                .stream()
+                .filter(other -> !other.getPlayerColor().equals(movingPiece.getPlayerColor()))
+                .toList();
+        if (opponents.size() == 1) {
+            state.returnToCastle(opponents.get(0));
+        }
     }
 
     private static class MoveTarget {
@@ -126,10 +134,37 @@ public class PieceMovement {
                 state.getPendingBoostResult(), board, state);
     }
 
+    // Prioritizes full legal moves over partial moves caused by a block.
     private MoveTarget resolveMove(
             Piece piece, Player player,
             int stepsResult, Integer boostResult,
             GameBoard board, GameState state) {
+        MoveTarget fullMove = resolveMoveCandidate(
+                piece, player, stepsResult, boostResult, board, state, false);
+        if (fullMove != null) {
+            return fullMove;
+        }
+
+        MoveTarget partialMove = resolveMoveCandidate(
+                piece, player, stepsResult, boostResult, board, state, true);
+        if (partialMove == null) {
+            return null;
+        }
+
+        for (Piece other : state.getPieces()) {
+            if (other != piece && belongsToPlayer(other, player)
+                    && resolveMoveCandidate(other, player, stepsResult,
+                            boostResult, board, state, false) != null) {
+                return null;
+            }
+        }
+        return partialMove;
+    }
+
+    private MoveTarget resolveMoveCandidate(
+            Piece piece, Player player,
+            int stepsResult, Integer boostResult,
+            GameBoard board, GameState state, boolean allowPartial) {
 
         if (board == null || state == null
                 || !belongsToPlayer(piece, player)
@@ -190,10 +225,15 @@ public class PieceMovement {
 
         // Resolve the complete route before changing GameState.
         for (int step = 0; step < steps; step++) {
-            target = nextStep(target, piece, board);
-            if (target == null) {
+            MoveTarget next = nextStep(target, piece, board);
+            if (next == null) {
                 return null;
             }
+            if (next.zone == PieceZone.BOARD_PATH
+                    && hasOpposingDoubleBlock(piece, next.path, next.index, state)) {
+                return allowPartial && step > 0 ? target : null;
+            }
+            target = next;
         }
         return target;
     }
@@ -238,9 +278,120 @@ public class PieceMovement {
         return new MoveTarget(
                 PieceZone.BOARD_PATH, current.path, next);
     }
+    
+    // Resolves one backward step along the board paths.
+    private MoveTarget previousStep(
+            MoveTarget current, Piece piece, GameBoard board) {
 
+        if (current.zone != PieceZone.BOARD_PATH) {
+            return null;
+        }
+
+        Square square = board.getPath(current.path)
+                .get(current.index);
+
+        BoardPathId startPath = board.getPaths()
+                .containsKey(BoardPathId.PATH_64)
+                ? BoardPathId.PATH_64
+                : BoardPathId.PATH_52;
+
+        if (current.path == startPath
+                && square.getType() == SquareType.START
+                && piece.getPlayerColor().equals(
+                        square.getPlayerColor())) {
+
+            return null;
+        }
+        // Reverses the transition from the outer path
+        // to the inner path in Medium mode.
+        if (current.path == BoardPathId.PATH_52
+                && board.getPaths().containsKey(BoardPathId.PATH_64)) {
+
+            Square innerArrow = findSquare(
+                    board, BoardPathId.PATH_52,
+                    SquareType.ARROW, piece);
+
+            int entry = (innerArrow.getIndex() + 1)
+                    % board.getPath(BoardPathId.PATH_52).size();
+
+            if (current.index == entry) {
+
+                Square outerArrow = findSquare(
+                        board, BoardPathId.PATH_64,
+                        SquareType.ARROW, piece);
+
+                return new MoveTarget(
+                        PieceZone.BOARD_PATH,
+                        BoardPathId.PATH_64,
+                        outerArrow.getIndex());
+            }
+        }
+
+        int previous = Math.floorMod(
+                current.index - 1,
+                board.getPath(current.path).size());
+
+        return new MoveTarget(
+                PieceZone.BOARD_PATH,
+                current.path,
+                previous);
+    }
+    
+ // Moves a specific piece backward according to the game rules.
+    public boolean movePieceBackward(
+            Piece piece, int steps,
+            GameBoard board, GameState state) {
+
+        if (piece == null || board == null || state == null
+                || steps <= 0
+                || !state.getPieces().contains(piece)) {
+            return false;
+        }
+
+        PiecePosition position = state.getPiecePosition(piece);
+
+        if (position.getZone() != PieceZone.BOARD_PATH) {
+            return false;
+        }
+
+        MoveTarget target = new MoveTarget(
+                position.getZone(),
+                position.getPath(),
+                position.getIndex());
+
+        int movedSteps = 0;
+
+        for (int step = 0; step < steps; step++) {
+
+            MoveTarget previous = previousStep(
+                    target, piece, board);
+
+            // Stops when backward movement is not possible.
+            if (previous == null) {
+                break;
+            }
+
+            // Stops immediately before an opponent's double block.
+            if (hasOpposingDoubleBlock(
+                    piece, previous.path,
+                    previous.index, state)) {
+                break;
+            }
+
+            target = previous;
+            movedSteps++;
+        }
+
+        // No movement occurred.
+        if (movedSteps == 0) {
+            return false;
+        }
+
+        return applyMove(piece, target, board, state);
+    }
+    
     private boolean applyMove(
-            Piece piece, MoveTarget target, GameState state) {
+            Piece piece, MoveTarget target, GameBoard board, GameState state) {
         if (target == null) {
             return false;
         }
@@ -248,6 +399,8 @@ public class PieceMovement {
             case BOARD_PATH:
                 state.setBoardPathPosition(
                         piece, target.path, target.index);
+                Square landingSquare = board.getPath(target.path).get(target.index);
+                resolveCapture(piece, landingSquare, target.path, state);
                 break;
             case HOME_PATH:
                 state.setHomePathPosition(piece, target.index);
@@ -271,7 +424,7 @@ public class PieceMovement {
             Piece piece, Player player,
             GameBoard board, GameState state) {
         return applyMove(piece,
-                resolvePendingMove(piece, player, board, state), state);
+                resolvePendingMove(piece, player, board, state), board, state);
     }
 
     // Existing Easy callers and tests keep their current API.
@@ -289,6 +442,6 @@ public class PieceMovement {
         return isDifficulty(state, "Easy")
                 && applyMove(piece, resolveMove(
                         piece, player, diceResult,
-                        null, board, state), state);
+                        null, board, state), board, state);
     }
 }
