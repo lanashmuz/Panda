@@ -21,6 +21,13 @@ import javax.swing.JFrame;
 import View.ExitConfirmation;
 import Model.BoostDie;
 import Model.Piece;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import Model.ExcelQuestionAdapter;
+import Model.QuestionRepository;
+import Model.QuestionService;
 
 public class GameController {
 
@@ -32,6 +39,8 @@ public class GameController {
 	private GameState gameState;
 	private PieceMovement pieceMovement;
 	private GameTimer gameTimer;
+	// Coordinates educational questions during the game.
+	private QuestionController questionController;
 	private final StepsDie stepsDie = new StepsDie();
 	private final BoostDie boostDie = new BoostDie();
 
@@ -41,6 +50,33 @@ public class GameController {
 	}
 
 	private void startGame(GameConfiguration configuration) {
+
+	    // Reset the question controller for each new game.
+	    this.questionController = null;
+
+	    // Initialize questions only for supported games
+	    // that contain question squares.
+	    if ("Medium".equalsIgnoreCase(
+	            configuration.getDifficulty().trim())) {
+
+	        try {
+	            initializeQuestionSystem();
+
+	        } catch (IOException | RuntimeException e) {
+
+	            // Prevent starting a game without a valid question repository.
+	            ExitConfirmation.showWarning(
+	                    setupFrame,
+	                    "Question Repository Error",
+	                    "Failed to load the question repository.");
+
+	            return;
+	        }
+	    }
+
+	    // Each new game has its own timer.
+	    this.gameTimer = new GameTimer();
+		
 		// Each new game has its own timer.
 		this.gameTimer = new GameTimer();
 
@@ -127,7 +163,27 @@ public class GameController {
 
 		gameFrame.setVisible(true);
 	}
+	
+	/**
+	 * Initializes the question system using the Excel question repository.
+	 *
+	 * @throws IOException if the question file cannot be read
+	 */
+	private void initializeQuestionSystem() throws IOException {
 
+	    Path filePath = Path.of("..", "question_Panda.xlsx");
+
+	    // Load questions through the repository interface.
+	    QuestionRepository repository = new ExcelQuestionAdapter(
+	            Files.newInputStream(filePath));
+
+	    // Create the service responsible for question logic.
+	    QuestionService service = new QuestionService(repository);
+
+	    // Create the controller responsible for question presentation.
+	    this.questionController = new QuestionController(service);
+	}
+	
 	public void initializeGame(List<Player> players) {
 		this.turnManager = new TurnManager(players);
 		refreshActivePlayerUI();
