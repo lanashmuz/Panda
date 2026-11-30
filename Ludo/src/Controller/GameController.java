@@ -24,10 +24,13 @@ import Model.Piece;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
+import Model.Square;
+import Model.GameState.PiecePosition;
+import Model.GameState.PieceZone;
 import Model.ExcelQuestionAdapter;
 import Model.QuestionRepository;
 import Model.QuestionService;
+import javax.swing.SwingUtilities;
 
 public class GameController {
 
@@ -273,7 +276,19 @@ public class GameController {
 
 		gameState.clearPendingDiceResult();
 		boardPanel.repaint();
+		
+		// Check whether the moved piece landed on a question square.
+		Square questionSquare = getLandedQuestionSquare(piece);
 
+		// Present a question to the active player before ending the turn.
+		if (questionSquare != null && questionController != null) {
+
+		    questionController.askQuestion(
+		            SwingUtilities.getWindowAncestor(boardPanel),
+		            questionSquare,
+		            activePlayer.getName());
+		}
+		
 		// Extra rolls depend on Steps, not the calculated movement.
 		turnManager.finalizeTurn(usedStepsResult);
 		refreshActivePlayerUI();
@@ -286,7 +301,28 @@ public class GameController {
 
 		dicePanel.setRollEnabled(true);
 	}
+	
+	// Returns the question square the piece landed on, if one exists.
+	private Square getLandedQuestionSquare(Piece piece) {
 
+	    PiecePosition position = gameState.getPiecePosition(piece);
+
+	    // Question squares exist only on the shared board paths.
+	    if (position.getZone() != PieceZone.BOARD_PATH) {
+	        return null;
+	    }
+
+	    // Retrieve the square from the piece's current path and index.
+	    Square square = board.getPath(position.getPath())
+	            .get(position.getIndex());
+
+	    // Return the square only if it triggers a question.
+	    if (square.getType().isQuestionSquare()) {
+	        return square;
+	    }
+
+	    return null;
+	}
 	// Helper to safely re-enable dice from controller if needed
 	private void boardFrameSetDiceRollEnabled(boolean enabled) {
 		if (dicePanel != null) {
