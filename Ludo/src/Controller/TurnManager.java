@@ -1,6 +1,8 @@
 package Controller;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import Model.GameBoard;
 import Model.GameState;
@@ -9,12 +11,22 @@ import Model.Player;
 
 public class TurnManager {
 
-    private List<Player> players;
+    private final List<Player> players;
     private int currentPlayerIndex;
     private int consecutiveSixes;
     private boolean waitingForRoll;
 
+    // Special turn & penalty tracking
+    private final Map<Player, Integer> skippedTurnsRemaining = new HashMap<>();
+    private boolean immediateExtraTurnCanceled;
+    private boolean specialUltraBoostTurnPending;
+    private boolean specialUltraBoostTurnActive;
+    private String lastTurnNotice;
+
     public TurnManager(List<Player> players) {
+        if (players == null || players.isEmpty()) {
+            throw new IllegalArgumentException("Players list cannot be empty.");
+        }
         this.players = players;
         this.currentPlayerIndex = 0;
         this.consecutiveSixes = 0;
@@ -29,10 +41,61 @@ public class TurnManager {
         return waitingForRoll && player.equals(getActivePlayer());
     }
 
+    public int getConsecutiveSixes() {
+        return consecutiveSixes;
+    }
+
+    public boolean isSpecialUltraBoostTurnPending() {
+        return specialUltraBoostTurnPending;
+    }
+
+    public boolean isSpecialUltraBoostTurnActive() {
+        return specialUltraBoostTurnActive;
+    }
+
+    public int getPendingSkippedTurns(Player player) {
+        return skippedTurnsRemaining.getOrDefault(player, 0);
+    }
+
+    public String consumeLastTurnNotice() {
+        String notice = lastTurnNotice;
+        lastTurnNotice = null;
+        return notice;
+    }
+
+    /**
+     * Applies the "Lose Next Turn" surprise penalty.
+     * If the player was entitled to an immediate extra roll (from rolling 6),
+     * that immediate extra roll is canceled; otherwise, their next scheduled
+     * turn in rotation is marked to be skipped.
+     */
+    public void applyLoseNextTurn(Player player, boolean hasImmediateExtraTurn) {
+        if (hasImmediateExtraTurn && player.equals(getActivePlayer())) {
+            this.immediateExtraTurnCanceled = true;
+        } else {
+            skippedTurnsRemaining.merge(player, 1, Integer::sum);
+        }
+    }
+
+    /**
+     * Grants a special extra turn with Steps + UltraBoost dice (1-6).
+     */
+    public void grantSpecialUltraBoostTurn() {
+        this.specialUltraBoostTurnPending = true;
+        this.immediateExtraTurnCanceled = false;
+    }
+
     // Process the dice result and check consecutive sixes
     public boolean processDiceRoll(int stepsDieResult) {
-        if (!waitingForRoll)
+        if (!waitingForRoll) {
             return false;
+        }
+
+        // Special UltraBoost turn must NOT modify the consecutive regular 6s counter.
+        if (specialUltraBoostTurnActive) {
+            waitingForRoll = false;
+            return true;
+        }
 
         if (stepsDieResult == 6) {
             consecutiveSixes++;
@@ -50,7 +113,28 @@ public class TurnManager {
     }
 
     public void finalizeTurn(int stepsDieResult) {
-        if (stepsDieResult == 6 && consecutiveSixes < 3) {
+        if (specialUltraBoostTurnPending) {
+            specialUltraBoostTurnPending = false;
+            specialUltraBoostTurnActive = true;
+            waitingForRoll = true;
+            System.out.println("Special UltraBoost turn granted to " + getActivePlayer().getName());
+            return;
+        }
+
+        if (specialUltraBoostTurnActive) {
+            specialUltraBoostTurnActive = false;
+            passTurn();
+            return;
+        }
+
+        if (immediateExtraTurnCanceled) {
+            immediateExtraTurnCanceled = false;
+            System.out.println("Immediate extra turn canceled due to Surprise penalty.");
+            passTurn();
+            return;
+        }
+
+        if (stepsDieResult == 6 && consecutiveSixes < 3 && !getActivePlayer().hasFinishedGame()) {
             System.out.println("Rolled a 6! " + getActivePlayer().getName() + " gets another roll.");
             waitingForRoll = true;
         } else {
@@ -60,16 +144,47 @@ public class TurnManager {
 
     public void passTurn() {
         consecutiveSixes = 0;
+        immediateExtraTurnCanceled = false;
+        specialUltraBoostTurnPending = false;
+        specialUltraBoostTurnActive = false;
         waitingForRoll = true;
 
-        do {
-            currentPlayerIndex = (currentPlayerIndex + 1) % players.size();
-        } while (getActivePlayer().hasFinishedGame());
+        StringBuilder noticeBuilder = new StringBuilder();
+        int visited = 0;
+        int maxIterations = players.size() * 4;
 
+        while (visited < maxIterations) {
+            currentPlayerIndex = (currentPlayerIndex + 1) % players.size();
+            visited++;
+
+            Player candidate = getActivePlayer();
+            if (candidate.hasFinishedGame()) {
+                continue;
+            }
+
+            int skips = skippedTurnsRemaining.getOrDefault(candidate, 0);
+            if (skips > 0) {
+                if (skips == 1) {
+                    skippedTurnsRemaining.remove(candidate);
+                } else {
+                    skippedTurnsRemaining.put(candidate, skips - 1);
+                }
+                if (noticeBuilder.length() > 0) {
+                    noticeBuilder.append(" ");
+                }
+                noticeBuilder.append(candidate.getName()).append("'s turn was skipped!");
+                System.out.println(candidate.getName() + "'s turn skipped due to Surprise.");
+                continue;
+            }
+
+            break;
+        }
+
+        lastTurnNotice = noticeBuilder.length() > 0 ? noticeBuilder.toString() : null;
         System.out.println("Turn passed. Active player is now: " + getActivePlayer().getName());
     }
 
-    // Checks the pending roll for Easy and Medium.
+    // Checks the pending roll for Easy, Medium, and UltraBoost turns.
     public boolean hasLegalMove(
             Player activePlayer,
             GameBoard board,

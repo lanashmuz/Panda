@@ -30,8 +30,12 @@ public class DicePanel extends JPanel {
 	private final JLabel activePlayerLabel;
 	private final JLabel diceResultLabel;
 	private final JLabel boostResultLabel;
+	private final JLabel boostCaptionLabel;
+	private final JPanel boostBox;
+	private final JPanel diceRow;
 	private final JLabel movementLabel;
 	private final GameController gameController;
+	private final boolean defaultShowBoost;
 	private IntConsumer onRoll;
 
 	public DicePanel(GameController controller) {
@@ -40,6 +44,7 @@ public class DicePanel extends JPanel {
 
 	public DicePanel(GameController controller, boolean showBoost) {
 		this.gameController = controller;
+		this.defaultShowBoost = showBoost;
 		setOpaque(false);
 		setLayout(new GridBagLayout());
 		setBorder(BorderFactory.createEmptyBorder(2, 7, 4, 7));
@@ -64,13 +69,23 @@ public class DicePanel extends JPanel {
 			label.setForeground(new Color(31, 61, 107));
 		}
 
-		JPanel diceRow = new JPanel(
+		boostCaptionLabel = new JLabel("BOOST", SwingConstants.CENTER);
+		boostCaptionLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+		boostCaptionLabel.setForeground(new Color(72, 111, 158));
+
+		boostBox = createDiceBox(boostCaptionLabel, boostResultLabel);
+		boostBox.setVisible(showBoost);
+
+		diceRow = new JPanel(
 				new java.awt.GridLayout(1, showBoost ? 2 : 1, 8, 0));
 		diceRow.setOpaque(false);
-		diceRow.add(createDiceBox("STEPS", diceResultLabel));
+		JLabel stepsCaption = new JLabel("STEPS", SwingConstants.CENTER);
+		stepsCaption.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+		stepsCaption.setForeground(new Color(72, 111, 158));
+		diceRow.add(createDiceBox(stepsCaption, diceResultLabel));
 
 		if (showBoost) {
-			diceRow.add(createDiceBox("BOOST", boostResultLabel));
+			diceRow.add(boostBox);
 		}
 
 		movementLabel = new JLabel(
@@ -125,16 +140,11 @@ public class DicePanel extends JPanel {
 		add(rollButton, c);
 	}
 
-	private JPanel createDiceBox(String title, JLabel value) {
+	private JPanel createDiceBox(JLabel caption, JLabel value) {
 		JPanel box = new RoundedDiceBox();
 		box.setLayout(new java.awt.BorderLayout());
 		box.setBorder(
 				BorderFactory.createEmptyBorder(5, 5, 10, 5));
-
-		JLabel caption = new JLabel(title, SwingConstants.CENTER);
-		caption.setFont(
-				new Font(Font.SANS_SERIF, Font.BOLD, 12));
-		caption.setForeground(new Color(72, 111, 158));
 
 		box.add(caption, java.awt.BorderLayout.NORTH);
 		box.add(value, java.awt.BorderLayout.CENTER);
@@ -153,6 +163,14 @@ public class DicePanel extends JPanel {
 	public void updateDiceResults(
 			int stepsResult, Integer boostResult, int sharedSteps) {
 
+		boostCaptionLabel.setText("BOOST");
+		boostCaptionLabel.setForeground(new Color(72, 111, 158));
+
+		if (!defaultShowBoost && boostBox.getParent() == diceRow) {
+			diceRow.remove(boostBox);
+			diceRow.setLayout(new java.awt.GridLayout(1, 1, 8, 0));
+		}
+
 		diceResultLabel.setText(String.valueOf(stepsResult));
 		boostResultLabel.setText(
 				boostResult == null ? "-" : String.valueOf(boostResult));
@@ -160,6 +178,34 @@ public class DicePanel extends JPanel {
 		movementLabel.setText(boostResult == null
 				? "Move: " + sharedSteps + " steps"
 				: "<html><center>Shared path: " + sharedSteps
+						+ " steps<br>Home path: " + stepsResult
+						+ " steps</center></html>");
+
+		if (onRoll != null) {
+			onRoll.accept(stepsResult);
+		}
+
+		revalidate();
+		repaint();
+	}
+
+	public void updateUltraBoostResults(
+			int stepsResult, int ultraBoostResult, int sharedSteps) {
+
+		boostCaptionLabel.setText("ULTRABOOST");
+		boostCaptionLabel.setForeground(new Color(142, 45, 185));
+
+		if (boostBox.getParent() != diceRow) {
+			diceRow.setLayout(new java.awt.GridLayout(1, 2, 8, 0));
+			diceRow.add(boostBox);
+		}
+		boostBox.setVisible(true);
+
+		diceResultLabel.setText(String.valueOf(stepsResult));
+		boostResultLabel.setText(String.valueOf(ultraBoostResult));
+
+		movementLabel.setText(
+				"<html><center>UltraBoost Shared: " + sharedSteps
 						+ " steps<br>Home path: " + stepsResult
 						+ " steps</center></html>");
 
@@ -239,7 +285,6 @@ public class DicePanel extends JPanel {
 				g.setStroke(new BasicStroke(2));
 				g.drawRoundRect(5, 4, w - 12, h - 16, h, h);
 			}
-			// Draw the text manually so it stays readable when the button is disabled.
 			g.setFont(getFont());
 			g.setColor(isEnabled() ? Color.WHITE : new Color(26, 51, 93));
 
