@@ -185,14 +185,14 @@ public class SurpriseAndTurnManagerTest {
         state.setBoardPathPosition(blocker1, BoardPathId.PATH_64, 8);
         state.setBoardPathPosition(blocker2, BoardPathId.PATH_64, 8);
 
-        PieceMovement.MoveOutcome outcome = movement.movePieceBackward(redPiece, 3, board, state);
+        PieceMovement.MoveOutcome outcome = movement.movePieceBackwardWithOutcome(redPiece, 3, board, state);
         check(outcome.isMoved(), "Red should move 1 step before hitting the block");
         check(outcome.getActualStepsMoved() == 1, "Red should only move 1 step back");
         check(state.getPiecePosition(redPiece).getIndex() == 9,
                 "Red must stop on square 9 immediately preceding Double Block at 8");
 
         // Now place Double Block immediately behind Red at index 8 -> 0 steps moved
-        PieceMovement.MoveOutcome blockedImmediately = movement.movePieceBackward(redPiece, 3, board, state);
+        PieceMovement.MoveOutcome blockedImmediately = movement.movePieceBackwardWithOutcome(redPiece, 3, board, state);
         check(!blockedImmediately.isMoved(), "Piece immediately in front of Double Block cannot move back");
         check(state.getPiecePosition(redPiece).getIndex() == 9, "Piece must remain at square 9");
 

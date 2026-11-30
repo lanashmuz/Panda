@@ -27,7 +27,7 @@ public class MoveOpponentBackStrategy implements SurpriseStrategy {
                 .filter(p -> !p.getPlayerColor().equals(activePlayer.getColor()))
                 .filter(p -> {
                     PieceZone zone = state.getPiecePosition(p).getZone();
-                    return zone == PieceZone.BOARD_PATH || zone == PieceZone.HOME_PATH;
+                    return zone == PieceZone.BOARD_PATH;
                 })
                 .toList();
 
@@ -48,7 +48,8 @@ public class MoveOpponentBackStrategy implements SurpriseStrategy {
 
         PiecePosition before = state.getPiecePosition(targetPiece);
         PieceMovement.MoveOutcome outcome = context.getPieceMovement()
-                .movePieceBackward(targetPiece, backwardSteps, context.getBoard(), state);
+                .movePieceBackwardWithOutcome(targetPiece, backwardSteps,
+                        context.getBoard(), state);
         PiecePosition after = state.getPiecePosition(targetPiece);
 
         String opponentName = findPlayerName(state, targetPiece.getPlayerColor());
@@ -56,8 +57,8 @@ public class MoveOpponentBackStrategy implements SurpriseStrategy {
 
         String msg;
         if (!outcome.isMoved() || samePosition(before, after)) {
-            msg = "Rolled " + dieRoll + " (" + backwardSteps + " " + stepWord + " back) for "
-                    + opponentName + "'s piece, but a Double Block prevented it from moving.";
+        	msg = "Rolled " + dieRoll + " (" + backwardSteps + " " + stepWord + " back) for "
+        	        + opponentName + "'s piece, but the piece could not move backward.";
         } else {
             msg = "Rolled " + dieRoll + "! " + opponentName + "'s piece moved back "
                     + outcome.getActualStepsMoved() + " of " + backwardSteps + " " + stepWord + ".";

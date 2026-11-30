@@ -17,16 +17,16 @@ public class MoveBackwardThreeStrategy implements SurpriseStrategy {
     public SurpriseOutcome execute(SurpriseContext context) {
         Piece piece = context.getTriggeringPiece();
         PieceMovement.MoveOutcome outcome = context.getPieceMovement()
-                .movePieceBackward(piece, BACKWARD_STEPS, context.getBoard(), context.getGameState());
-
+                .movePieceBackwardWithOutcome(piece, BACKWARD_STEPS,
+                        context.getBoard(), context.getGameState());
         String msg;
         if (!outcome.isMoved()) {
             msg = context.getActivePlayer().getName()
-                    + "'s piece had to move back 3 steps, but was stopped immediately by a Double Block.";
+                    + "'s piece could not move backward.";
         } else if (outcome.getActualStepsMoved() < BACKWARD_STEPS) {
             msg = context.getActivePlayer().getName()
                     + "'s piece moved back " + outcome.getActualStepsMoved()
-                    + " step(s) and stopped before a Double Block.";
+                    + " out of " + BACKWARD_STEPS + " requested steps.";
         } else {
             msg = context.getActivePlayer().getName()
                     + "'s piece moved back 3 steps!";
