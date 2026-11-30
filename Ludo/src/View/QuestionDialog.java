@@ -48,8 +48,25 @@ public class QuestionDialog extends JDialog {
 
 	private int selectedAnswerIndex = -1;
 
+	/**
+	 * Creates a question dialog without a specific player.
+	 *
+	 * @param owner parent window
+	 * @param question question to display
+	 */
 	public QuestionDialog(Window owner, Question question) {
-		super(owner, "Panda Ludo - Question", Dialog.ModalityType.APPLICATION_MODAL);
+	    this(owner, question, null);
+	}
+
+	/**
+	 * Creates a question dialog for a specific player.
+	 *
+	 * @param owner parent window
+	 * @param question question to display
+	 * @param playerName name of the player answering the question
+	 */
+	public QuestionDialog(Window owner, Question question, String playerName) {
+	    super(owner, "Panda Ludo - Question", Dialog.ModalityType.APPLICATION_MODAL);
 
 		setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
@@ -61,7 +78,8 @@ public class QuestionDialog extends JDialog {
 			}
 		});
 
-		setSize(760, 570);
+		// Provide additional space when displaying the player's name.
+		setSize(760, playerName == null || playerName.isBlank() ? 570 : 630);
 		setLocationRelativeTo(owner);
 
 		URL icon = getClass().getResource("/View/Images/panda_app_icon.png");
@@ -100,7 +118,20 @@ public class QuestionDialog extends JDialog {
 
 		mainPanel.add(difficultyLabel);
 		mainPanel.add(Box.createVerticalStrut(12));
+		// Display the name of the player responsible for answering.
+		if (playerName != null && !playerName.isBlank()) {
 
+		    JLabel playerLabel = new JLabel(
+		            playerName + ", it's your turn to answer!");
+
+		    playerLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
+		    playerLabel.setForeground(NAVY);
+		    playerLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+		    mainPanel.add(playerLabel);
+		    mainPanel.add(Box.createVerticalStrut(12));
+		}
+		
 		// Center the question text and support multiple lines.
 		JTextPane questionText = new JTextPane();
 		questionText.setText(question.getQuestionText());
