@@ -449,11 +449,25 @@ public class GameSetupFrame extends JFrame {
 		private final String prompt;
 
 		PromptField(String prompt) {
-			this.prompt = prompt;
-			setOpaque(false);
-			setForeground(NAVY);
-			setCaretColor(BLUE);
-			setBorder(BorderFactory.createEmptyBorder(3, 14, 3, 12));
+		    this.prompt = prompt;
+		    setOpaque(false);
+		    setForeground(NAVY);
+		    setCaretColor(BLUE);
+		    setBorder(BorderFactory.createEmptyBorder(3, 14, 3, 12));
+
+		    // Refresh the placeholder when focus changes.
+		    addFocusListener(new java.awt.event.FocusAdapter() {
+
+		        @Override
+		        public void focusGained(java.awt.event.FocusEvent e) {
+		            repaint();
+		        }
+
+		        @Override
+		        public void focusLost(java.awt.event.FocusEvent e) {
+		            repaint();
+		        }
+		    });
 		}
 
 		@Override
