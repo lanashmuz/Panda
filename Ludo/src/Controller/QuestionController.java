@@ -69,14 +69,15 @@ public class QuestionController {
 			String message;
 
 			if (correct) {
-				message = "Your piece moves forward " + Math.abs(steps) + stepWord + ".";
+				message = "Your piece may move forward up to " + Math.abs(steps) + stepWord + ".";
 			} else {
 				String correctAnswer = question.getOptions().get(question.getCorrectAnswerIndex());
 
 				correctAnswer = correctAnswer.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 
-				message = "<html>Your piece moves back " + Math.abs(steps) + stepWord + "." + "<br>Correct answer: "
-						+ correctAnswer + "</html>";
+				// Display the possible movement before applying the game rules.
+				message = "<html>Your piece may move back up to " + Math.abs(steps) + stepWord + "."
+				        + "<br>Correct answer: " + correctAnswer + "</html>";
 			}
 
 			ExitConfirmation.showAnswerFeedback(dialog, correct, message);

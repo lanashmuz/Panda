@@ -300,13 +300,35 @@ public class GameController {
 		String surpriseStatusNote = "";
 		Square landedSquare = moveOutcome.getLandedSquare();
 
-		// Present a question to the active player after capture and before ending the turn.
+		// Present the question after capture and apply the resulting movement.
 		if (landedSquare != null && landedSquare.getType().isQuestionSquare()
-				&& questionController != null) {
-			questionController.askQuestion(
-					SwingUtilities.getWindowAncestor(boardPanel),
-					landedSquare,
-					activePlayer.getName());
+		        && questionController != null) {
+
+		    int questionSteps = questionController.askQuestion(
+		            SwingUtilities.getWindowAncestor(boardPanel),
+		            landedSquare,
+		            activePlayer.getName());
+
+		    // Apply the answer adjustment without using the dice results.
+		    PieceMovement.MoveOutcome questionOutcome = pieceMovement.movePieceSteps(
+		            piece, questionSteps, board, gameState);
+
+		    // Refresh the board and report movement restrictions.
+		    boardPanel.repaint();
+
+		    int actualSteps = questionOutcome.getActualStepsMoved();
+
+		    if (actualSteps < Math.abs(questionSteps)) {
+		        ExitConfirmation.showMessage(gameFrame, "Question Movement",
+		                actualSteps == 0 ? "Your piece could not move."
+		                        : "Your piece moved only " + actualSteps
+		                                + (actualSteps == 1 ? " step." : " steps."));
+		    }
+
+		    // Stop the turn if the question movement ends the game.
+		    if (checkAndHandleGameEnd(boardPanel)) {
+		        return;
+		    }
 		}
 
 		if (landedSquare != null && landedSquare.getType() == SquareType.SURPRISE) {
