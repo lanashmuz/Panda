@@ -27,18 +27,31 @@ public class QuestionController {
 	}
 
 	/**
-	 * Presents a question and returns the resulting movement adjustment.
+	 * Presents a question without a specific player.
 	 *
-	 * @param owner      parent window of the question dialog
+	 * @param owner parent window of the question dialog
 	 * @param difficulty difficulty of the question tile
 	 * @return positive steps for a correct answer, negative for an incorrect answer
 	 */
 	public int askQuestion(Window owner, String difficulty) {
+	    return askQuestion(owner, difficulty, null);
+	}
 
-		Question question = questionService.getRandomQuestion(difficulty);
+	/**
+	 * Presents a question to a specific player and returns
+	 * the resulting movement adjustment.
+	 *
+	 * @param owner parent window of the question dialog
+	 * @param difficulty difficulty of the question tile
+	 * @param playerName name of the player answering the question
+	 * @return positive steps for a correct answer, negative for an incorrect answer
+	 */
+	public int askQuestion(Window owner, String difficulty, String playerName) {
 
-		QuestionDialog dialog = new QuestionDialog(owner, question);
-		dialog.setVisible(true);
+	    Question question = questionService.getRandomQuestion(difficulty);
+
+	    QuestionDialog dialog = new QuestionDialog(owner, question, playerName);
+	    dialog.setVisible(true);
 
 		try {
 			int selectedIndex = dialog.getSelectedAnswerIndex();
@@ -56,14 +69,15 @@ public class QuestionController {
 			String message;
 
 			if (correct) {
-				message = "Your piece moves forward " + Math.abs(steps) + stepWord + ".";
+				message = "Your piece may move forward up to " + Math.abs(steps) + stepWord + ".";
 			} else {
 				String correctAnswer = question.getOptions().get(question.getCorrectAnswerIndex());
 
 				correctAnswer = correctAnswer.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 
-				message = "<html>Your piece moves back " + Math.abs(steps) + stepWord + "." + "<br>Correct answer: "
-						+ correctAnswer + "</html>";
+				// Display the possible movement before applying the game rules.
+				message = "<html>Your piece may move back up to " + Math.abs(steps) + stepWord + "."
+				        + "<br>Correct answer: " + correctAnswer + "</html>";
 			}
 
 			ExitConfirmation.showAnswerFeedback(dialog, correct, message);
@@ -78,17 +92,31 @@ public class QuestionController {
 	/**
 	 * Handles a question triggered by a board square.
 	 *
-	 * @param owner  parent window of the question dialog
-	 * @param the question square
+	 * @param owner parent window of the question dialog
+	 * @param square the question square
 	 * @return the resulting movement adjustment
 	 * @throws IllegalArgumentException if the square is not a question square
 	 */
 	public int askQuestion(Window owner, Square square) {
+	    return askQuestion(owner, square, null);
+	}
 
-		if (square == null || !square.getType().isQuestionSquare()) {
-			throw new IllegalArgumentException("Square must be a question square.");
-		}
+	/**
+	 * Handles a question triggered by a board square
+	 * for a specific player.
+	 *
+	 * @param owner parent window of the question dialog
+	 * @param square the question square
+	 * @param playerName name of the player answering the question
+	 * @return the resulting movement adjustment
+	 * @throws IllegalArgumentException if the square is not a question square
+	 */
+	public int askQuestion(Window owner, Square square, String playerName) {
 
-		return askQuestion(owner, square.getType().getQuestionDifficulty());
+	    if (square == null || !square.getType().isQuestionSquare()) {
+	        throw new IllegalArgumentException("Square must be a question square.");
+	    }
+
+	    return askQuestion(owner, square.getType().getQuestionDifficulty(), playerName);
 	}
 }

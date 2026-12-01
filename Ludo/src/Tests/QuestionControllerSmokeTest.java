@@ -36,8 +36,8 @@ public class QuestionControllerSmokeTest {
 
 			Square square = new Square(10, SquareType.QUESTION_EASY, null);
 
-			int steps = controller.askQuestion(null, square);
-			if (Math.abs(steps) != 1) {
+			// Verify question presentation for a specific player.
+			int steps = controller.askQuestion(null, square, "Test Player");			if (Math.abs(steps) != 1) {
 				throw new AssertionError("Expected movement of 1 step, got: " + steps);
 			}
 
