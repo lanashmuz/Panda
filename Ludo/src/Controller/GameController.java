@@ -96,8 +96,10 @@ public class GameController {
 
 		BoardCreator creator = BoardCreator.forDifficulty(configuration.getDifficulty());
 
+		this.board = creator.createBoard(configuration);
 		this.gameState = new GameState(configuration, board.getCastles());
 		this.pieceMovement = new PieceMovement();
+		;
 
 		BoardPanel boardPanel = new BoardPanel(board);
 		boardPanel.setGameState(gameState);
@@ -443,6 +445,10 @@ public class GameController {
 	}
 
 	private boolean checkAndHandleGameEnd(BoardPanel boardPanel) {
+		// Prevent processing and saving an already completed game.
+		if (gameEnded) {
+			return true;
+		}
 		List<Player> allPlayers = gameState.getConfiguration().getPlayers();
 		List<Player> finished = gameState.getFinishedRanking();
 
@@ -458,12 +464,19 @@ public class GameController {
 			dicePanel.setRollEnabled(false);
 		}
 
+		// Add players according to their finishing order.
 		List<String> rankedNames = new ArrayList<>();
+
 		for (Player p : finished) {
 			rankedNames.add(p.getName());
 		}
+
+		// Add the remaining player using their unique color.
 		for (Player p : allPlayers) {
-			if (!rankedNames.contains(p.getName())) {
+
+			boolean alreadyRanked = finished.stream().anyMatch(f -> f.getColor().equals(p.getColor()));
+
+			if (!alreadyRanked) {
 				p.setFinishedGame(true);
 				rankedNames.add(p.getName());
 			}
@@ -529,4 +542,5 @@ public class GameController {
 	public TurnManager getTurnManager() {
 		return turnManager;
 	}
+
 }

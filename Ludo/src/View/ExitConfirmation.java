@@ -75,7 +75,9 @@ public final class ExitConfirmation {
 
 	private static boolean showDialog(Component parent, String titleText, String messageText, String warningText,
 			boolean exitConfirmation, Color titleColor, boolean answerFeedback) {
-		Window owner = SwingUtilities.getWindowAncestor(parent);
+		Window owner = parent instanceof Window
+		        ? (Window) parent
+		        : SwingUtilities.getWindowAncestor(parent);
 		JDialog dialog = new JDialog(owner, Dialog.ModalityType.APPLICATION_MODAL);
 
 		// Remove the native Windows frame for a consistent game theme.
@@ -143,11 +145,14 @@ public final class ExitConfirmation {
 		message.setOpaque(false);
 		message.setLayout(new BoxLayout(message, BoxLayout.Y_AXIS));
 
-		JLabel question = new JLabel(messageText);
-		question.setForeground(NAVY);
-		question.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 16));
-		question.setAlignmentX(Component.LEFT_ALIGNMENT);
-		message.add(question);
+		// Display each message line separately.
+		for (String line : messageText.split("\\R")) {
+		    JLabel question = new JLabel(line);
+		    question.setForeground(NAVY);
+		    question.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 16));
+		    question.setAlignmentX(Component.LEFT_ALIGNMENT);
+		    message.add(question);
+		}
 
 		if (warningText != null) {
 			message.add(Box.createVerticalStrut(10));
@@ -193,9 +198,18 @@ public final class ExitConfirmation {
 		content.add(actions, BorderLayout.SOUTH);
 
 		dialog.setContentPane(content);
-		dialog.setSize(new Dimension(
-		        answerFeedback ? 560 : 520,
-		        answerFeedback ? 245 : (warningText != null ? 238 : 213)));
+
+		// Calculate the required size based on the content.
+		dialog.pack();
+
+		// Preserve the minimum dialog size.
+		int minWidth = answerFeedback ? 560 : 520;
+		int minHeight = answerFeedback ? 245
+		        : (warningText != null ? 238 : 213);
+
+		dialog.setSize(
+		        Math.max(minWidth, dialog.getWidth()),
+		        Math.max(minHeight, dialog.getHeight()));
 		
 		// Round the dialog window without making it transparent.
 		try {
