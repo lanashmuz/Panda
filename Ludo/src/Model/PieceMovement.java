@@ -3,7 +3,7 @@ package Model;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
+import java.util.ArrayList;
 import Model.GameState.BoardPathId;
 import Model.GameState.PiecePosition;
 import Model.GameState.PieceZone;
@@ -11,43 +11,69 @@ import Model.GameState.PieceZone;
 // Shared movement engine for forward, backward, captures, double blocks, and special square effects.
 public class PieceMovement {
 
-    public static final class MoveOutcome {
-        private final boolean moved;
-        private final int actualStepsMoved;
-        private final Square landedSquare;
-        private final List<Piece> capturedPieces;
+	// Stores one position along the movement path.
+	public record MovementStep(
+	        PieceZone zone, BoardPathId path, int index) {}
 
-        public MoveOutcome(
-                boolean moved,
-                int actualStepsMoved,
-                Square landedSquare,
-                List<Piece> capturedPieces) {
-            this.moved = moved;
-            this.actualStepsMoved = actualStepsMoved;
-            this.landedSquare = landedSquare;
-            this.capturedPieces = capturedPieces == null ? List.of() : List.copyOf(capturedPieces);
-        }
+	public static final class MoveOutcome {
 
-        public static MoveOutcome notMoved() {
-            return new MoveOutcome(false, 0, null, List.of());
-        }
+	    private final boolean moved;
+	    private final int actualStepsMoved;
+	    private final Square landedSquare;
+	    private final List<Piece> capturedPieces;
+	    private final List<MovementStep> movementPath;
 
-        public boolean isMoved() {
-            return moved;
-        }
+	    public MoveOutcome(
+	            boolean moved,
+	            int actualStepsMoved,
+	            Square landedSquare,
+	            List<Piece> capturedPieces) {
 
-        public int getActualStepsMoved() {
-            return actualStepsMoved;
-        }
+	        this(moved, actualStepsMoved, landedSquare,
+	                capturedPieces, List.of());
+	    }
 
-        public Square getLandedSquare() {
-            return landedSquare;
-        }
+	    public MoveOutcome(
+	            boolean moved,
+	            int actualStepsMoved,
+	            Square landedSquare,
+	            List<Piece> capturedPieces,
+	            List<MovementStep> movementPath) {
 
-        public List<Piece> getCapturedPieces() {
-            return capturedPieces;
-        }
-    }
+	        this.moved = moved;
+	        this.actualStepsMoved = actualStepsMoved;
+	        this.landedSquare = landedSquare;
+
+	        this.capturedPieces = capturedPieces == null
+	                ? List.of() : List.copyOf(capturedPieces);
+
+	        this.movementPath = List.copyOf(movementPath);
+	    }
+
+	    public static MoveOutcome notMoved() {
+	        return new MoveOutcome(false, 0, null, List.of());
+	    }
+
+	    public boolean isMoved() {
+	        return moved;
+	    }
+
+	    public int getActualStepsMoved() {
+	        return actualStepsMoved;
+	    }
+
+	    public Square getLandedSquare() {
+	        return landedSquare;
+	    }
+
+	    public List<Piece> getCapturedPieces() {
+	        return capturedPieces;
+	    }
+
+	    public List<MovementStep> getMovementPath() {
+	        return movementPath;
+	    }
+	}
 
     public boolean canExitCastle(int diceResult) {
         return diceResult == 6;
@@ -412,16 +438,61 @@ public class PieceMovement {
 
         return List.of();
     }
+    
+ // Rebuilds the accepted route using the existing step rules.
+    private List<MovementStep> buildMovementPath(
+            Piece piece,
+            PiecePosition before,
+            MoveTarget target,
+            int stepsMoved,
+            boolean backward,
+            GameBoard board) {
 
+        if (before.getZone() == PieceZone.CASTLE) {
+            return List.of(new MovementStep(
+                    target.zone, target.path, target.index));
+        }
+
+        List<MovementStep> path = new ArrayList<>();
+
+        MoveTarget current = new MoveTarget(
+                before.getZone(),
+                before.getPath(),
+                before.getIndex());
+
+        for (int i = 0; i < stepsMoved; i++) {
+
+            current = backward
+                    ? previousStep(current, piece, board)
+                    : nextStep(current, piece, board);
+
+            path.add(new MovementStep(
+                    current.zone,
+                    current.path,
+                    current.index));
+        }
+
+        return path;
+    }
+    
     private MoveOutcome applyMoveWithOutcome(
             Piece piece, MoveTarget target, int stepsMoved,
             GameBoard board, GameState state) {
+
+        return applyMoveWithOutcome(
+                piece, target, stepsMoved, board, state, false);
+    }
+
+    private MoveOutcome applyMoveWithOutcome(
+            Piece piece, MoveTarget target, int stepsMoved,
+            GameBoard board, GameState state, boolean backward) {
 
         if (target == null) {
             return MoveOutcome.notMoved();
         }
 
         PiecePosition before = state.getPiecePosition(piece);
+
         boolean positionChanged = before.getZone() != target.zone
                 || before.getPath() != target.path
                 || before.getIndex() != target.index;
@@ -430,29 +501,41 @@ public class PieceMovement {
             return MoveOutcome.notMoved();
         }
 
+        // Store the route before changing the piece position.
+        List<MovementStep> movementPath = buildMovementPath(
+                piece, before, target, stepsMoved, backward, board);
+
         Square landedSquare = null;
         List<Piece> captured = List.of();
 
         switch (target.zone) {
+
             case BOARD_PATH:
-                state.setBoardPathPosition(piece, target.path, target.index);
-                landedSquare = board.getPath(target.path).get(target.index);
+                state.setBoardPathPosition(
+                        piece, target.path, target.index);
+
+                landedSquare = board.getPath(target.path)
+                        .get(target.index);
+
                 captured = captureOpponentsIfApplicable(
                         piece, target.path, target.index, board, state);
                 break;
+
             case HOME_PATH:
                 state.setHomePathPosition(piece, target.index);
                 break;
+
             case FINISHED:
                 state.markPieceFinished(piece);
                 break;
+
             default:
                 return MoveOutcome.notMoved();
         }
 
-        return new MoveOutcome(true, stepsMoved, landedSquare, captured);
+        return new MoveOutcome(
+                true, stepsMoved, landedSquare, captured, movementPath);
     }
-
     public boolean canMove(
             Piece piece, Player player,
             GameBoard board, GameState state) {
@@ -574,7 +657,8 @@ public class PieceMovement {
             return MoveOutcome.notMoved();
         }
 
-        return applyMoveWithOutcome(piece, current, actualSteps, board, state);
+        return applyMoveWithOutcome(
+                piece, current, actualSteps, board, state, true);
     }
 
     // Moves a specific piece backward according to the game rules.

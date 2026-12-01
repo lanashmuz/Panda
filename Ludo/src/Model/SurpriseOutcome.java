@@ -2,27 +2,46 @@ package Model;
 
 import java.util.Objects;
 
-/**
- * Immutable result produced when a {@link SurpriseStrategy} executes.
- */
 public final class SurpriseOutcome {
 
     private final String surpriseName;
     private final String message;
     private final boolean pieceMoved;
+
     private final Piece movedOpponentPiece;
     private final PieceMovement.MoveOutcome opponentMoveOutcome;
+
+    private final PieceMovement.MoveOutcome triggeringMoveOutcome;
 
     public SurpriseOutcome(String surpriseName, String message,
             boolean pieceMoved) {
 
-        this(surpriseName, message, pieceMoved, null, null);
+        this(surpriseName, message, pieceMoved,
+                null, null, null);
     }
 
-    // Stores the opponent's movement without changing the original result.
+    // Stores the movement of the triggering piece.
+    public SurpriseOutcome(String surpriseName, String message,
+            boolean pieceMoved,
+            PieceMovement.MoveOutcome triggeringMoveOutcome) {
+
+        this(surpriseName, message, pieceMoved,
+                null, null, triggeringMoveOutcome);
+    }
+
+    // Stores the movement of an opponent piece.
     public SurpriseOutcome(String surpriseName, String message,
             boolean pieceMoved, Piece movedOpponentPiece,
             PieceMovement.MoveOutcome opponentMoveOutcome) {
+
+        this(surpriseName, message, pieceMoved,
+                movedOpponentPiece, opponentMoveOutcome, null);
+    }
+
+    private SurpriseOutcome(String surpriseName, String message,
+            boolean pieceMoved, Piece movedOpponentPiece,
+            PieceMovement.MoveOutcome opponentMoveOutcome,
+            PieceMovement.MoveOutcome triggeringMoveOutcome) {
 
         this.surpriseName = Objects.requireNonNull(
                 surpriseName, "Surprise name cannot be null");
@@ -33,6 +52,7 @@ public final class SurpriseOutcome {
         this.pieceMoved = pieceMoved;
         this.movedOpponentPiece = movedOpponentPiece;
         this.opponentMoveOutcome = opponentMoveOutcome;
+        this.triggeringMoveOutcome = triggeringMoveOutcome;
     }
 
     public String getSurpriseName() {
@@ -46,14 +66,16 @@ public final class SurpriseOutcome {
     public boolean isPieceMoved() {
         return pieceMoved;
     }
-    
- // Returns the opponent piece that moved, or null if none moved.
+
     public Piece getMovedOpponentPiece() {
         return movedOpponentPiece;
     }
 
-    // Returns the movement outcome of the opponent piece.
     public PieceMovement.MoveOutcome getOpponentMoveOutcome() {
         return opponentMoveOutcome;
+    }
+
+    public PieceMovement.MoveOutcome getTriggeringMoveOutcome() {
+        return triggeringMoveOutcome;
     }
 }
