@@ -19,7 +19,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.io.IOException;
 import java.net.URL;
-
+import java.awt.GraphicsEnvironment;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -49,7 +49,8 @@ public class StartScreenFrame extends JFrame {
 
         pack();
         setMinimumSize(new Dimension(800, 520));
-        setLocationRelativeTo(null);
+        setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds());
         setExtendedState(JFrame.MAXIMIZED_BOTH);
     }
 

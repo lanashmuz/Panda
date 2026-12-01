@@ -22,7 +22,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import javax.swing.Timer;
+import java.util.Iterator;
 
+import Model.GameState.PieceZone;
+import Model.PieceMovement.MovementStep;
 import javax.swing.JPanel;
 
 import Model.Castle;
@@ -46,7 +50,12 @@ public class BoardPanel extends JPanel {
     private final GameBoard board;
     private GameState gameState;
     private Consumer<Piece> onPieceSelected;
+    private List<Piece> selectableOpponentPieces = List.of();
+    private Consumer<Piece> onOpponentPieceSelected;
 
+    private static final int MOVEMENT_DELAY_MS = 180;
+
+    private Map<Piece, MovementStep> animationPositions;
     private final int gridSize;
     private final int innerOffset;
 
@@ -133,9 +142,22 @@ public class BoardPanel extends JPanel {
                 Piece selectedPiece = findClickedPiece(
                         event.getX(), event.getY());
 
-                if (selectedPiece != null
-                        && onPieceSelected != null) {
+                if (selectedPiece == null) {
+                    return;
+                }
 
+                // Handle opponent selection during a surprise.
+                if (onOpponentPieceSelected != null) {
+
+                    if (selectableOpponentPieces.contains(selectedPiece)) {
+                        onOpponentPieceSelected.accept(selectedPiece);
+                    }
+
+                    return;
+                }
+
+                // Handle normal piece selection.
+                if (onPieceSelected != null) {
                     onPieceSelected.accept(selectedPiece);
                 }
             }
@@ -284,7 +306,97 @@ public class BoardPanel extends JPanel {
         this.gameState = gameState;
         repaint();
     }
+    
+ // Captures piece positions before a move.
+    public Map<Piece, MovementStep> capturePiecePositions() {
+        Map<Piece, MovementStep> positions = new LinkedHashMap<>();
 
+        for (Piece piece : gameState.getPieces()) {
+            GameState.PiecePosition position =
+                    gameState.getPiecePosition(piece);
+
+            positions.put(piece, new MovementStep(
+                    position.getZone(),
+                    position.getPath(),
+                    position.getIndex()));
+        }
+
+        return positions;
+    }
+
+    // Checks whether a movement animation is active.
+    public boolean isAnimating() {
+        return animationPositions != null;
+    }
+
+    // Returns the visual position during an animation.
+    private MovementStep getDisplayedPosition(Piece piece) {
+
+        if (isAnimating() && animationPositions.containsKey(piece)) {
+            return animationPositions.get(piece);
+        }
+
+        GameState.PiecePosition position =
+                gameState.getPiecePosition(piece);
+
+        return new MovementStep(
+                position.getZone(),
+                position.getPath(),
+                position.getIndex());
+    }
+
+    // Displays each movement step before continuing the game.
+    public void animateMovement(
+            Piece piece,
+            List<MovementStep> movementPath,
+            Map<Piece, MovementStep> previousPositions,
+            Runnable onFinished) {
+
+        if (isAnimating()) {
+            throw new IllegalStateException(
+                    "A movement animation is already active");
+        }
+
+        if (movementPath.isEmpty()) {
+            repaint();
+            onFinished.run();
+            return;
+        }
+
+        animationPositions = new LinkedHashMap<>(previousPositions);
+
+        setCursor(Cursor.getDefaultCursor());
+        repaint();
+
+        Iterator<MovementStep> steps = movementPath.iterator();
+
+        Timer timer = new Timer(MOVEMENT_DELAY_MS, null);
+
+        timer.addActionListener(event -> {
+
+            MovementStep step = steps.next();
+
+            if (steps.hasNext()) {
+                animationPositions.put(piece, step);
+                repaint();
+            } else {
+                timer.stop();
+
+                animationPositions = null;
+
+                repaint();
+
+                if (isShowing()) {
+                    paintImmediately(0, 0, getWidth(), getHeight());
+                }
+
+                onFinished.run();
+            }
+        });
+
+        timer.start();
+    }
+    
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
@@ -444,10 +556,10 @@ public class BoardPanel extends JPanel {
                     castleCell(castle.getPlayerColor());
 
             for (Piece piece : castle.getPieces()) {
-                if (gameState != null
-                        && !gameState.isInCastle(piece)) {
-                    continue;
-                }
+            	if (gameState != null
+            	        && getDisplayedPosition(piece).zone() != PieceZone.CASTLE) {
+            	    continue;
+            	}
 
                 int id = piece.getId();
 
@@ -634,6 +746,24 @@ public class BoardPanel extends JPanel {
                     bounds.x,
                     bounds.y,
                     bounds.width);
+         // Highlights opponent pieces available for selection.
+            if (onOpponentPieceSelected != null
+                    && selectableOpponentPieces.contains(piece)) {
+
+                Graphics2D highlight = (Graphics2D) g2.create();
+
+                highlight.setColor(new Color(255, 193, 7));
+                highlight.setStroke(new BasicStroke(3f));
+
+                highlight.drawRoundRect(
+                        bounds.x + 1,
+                        bounds.y + 1,
+                        Math.max(1, bounds.width - 2),
+                        Math.max(1, bounds.height - 2),
+                        10, 10);
+
+                highlight.dispose();
+            }
         }
     }
 
@@ -647,12 +777,33 @@ public class BoardPanel extends JPanel {
 
         this.onPieceSelected = onPieceSelected;
     }
+    
+ // Enables opponent piece selection.
+    public void beginOpponentSelection(
+            List<Piece> eligiblePieces,
+            Consumer<Piece> onSelected) {
+
+        selectableOpponentPieces = List.copyOf(eligiblePieces);
+        onOpponentPieceSelected = onSelected;
+
+        repaint();
+    }
+
+    // Restores normal piece selection.
+    public void endOpponentSelection() {
+
+        selectableOpponentPieces = List.of();
+        onOpponentPieceSelected = null;
+
+        setCursor(Cursor.getDefaultCursor());
+        repaint();
+    }
 
     /** Finds a piece using the same geometry used for drawing. */
     private Piece findClickedPiece(int mouseX, int mouseY) {
-        if (gameState == null) {
-            return null;
-        }
+    	if (gameState == null || isAnimating()) {
+    	    return null;
+    	}
 
         int cellSize =
                 Math.min(getWidth(), getHeight()) / gridSize;
@@ -676,9 +827,10 @@ public class BoardPanel extends JPanel {
                     castleCell(castle.getPlayerColor());
 
             for (Piece piece : castle.getPieces()) {
-                if (!gameState.isInCastle(piece)) {
-                    continue;
-                }
+            	if (onOpponentPieceSelected != null
+            	        || !gameState.isInCastle(piece)) {
+            	    continue;
+            	}
 
                 int id = piece.getId();
 
@@ -707,6 +859,11 @@ public class BoardPanel extends JPanel {
         for (Map.Entry<Piece, Rectangle> entry
                 : pieceBounds.entrySet()) {
 
+            if (onOpponentPieceSelected != null
+                    && !selectableOpponentPieces.contains(entry.getKey())) {
+                continue;
+            }
+
             Rectangle bounds = entry.getValue();
 
             if (isInsidePiece(
@@ -731,24 +888,24 @@ public class BoardPanel extends JPanel {
                 && y < pieceY + size;
     }
 
-    /** Resolves a stored piece position to a displayed cell. */
+ // Resolves the displayed piece position to a board cell.
     private int[] cellForMovedPiece(Piece piece) {
-        GameState.PiecePosition position =
-                gameState.getPiecePosition(piece);
 
-        switch (position.getZone()) {
+        MovementStep position = getDisplayedPosition(piece);
+
+        switch (position.zone()) {
+
             case BOARD_PATH:
-                int[][] cells =
-                        pathCells.get(position.getPath());
+                int[][] cells = pathCells.get(position.path());
 
                 return cells == null
                         ? null
-                        : cells[position.getIndex()];
+                        : cells[position.index()];
 
             case HOME_PATH:
                 return homeCell(
                         piece.getPlayerColor(),
-                        position.getIndex());
+                        position.index());
 
             case FINISHED:
                 return finishCell(piece.getPlayerColor());
@@ -758,7 +915,7 @@ public class BoardPanel extends JPanel {
                 return null;
         }
     }
-
+    
     /**
      * Gives each piece a separate drawing and selection area,
      * including when several pieces occupy the same cell.

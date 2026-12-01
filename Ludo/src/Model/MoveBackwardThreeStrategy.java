@@ -32,6 +32,7 @@ public class MoveBackwardThreeStrategy implements SurpriseStrategy {
                     + "'s piece moved back 3 steps!";
         }
 
-        return new SurpriseOutcome(getName(), msg, outcome.isMoved());
+        return new SurpriseOutcome(
+                getName(), msg, outcome.isMoved(), outcome);
     }
 }

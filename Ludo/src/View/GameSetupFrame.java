@@ -21,7 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
-
+import java.awt.GraphicsEnvironment;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultListCellRenderer;
@@ -79,7 +79,8 @@ public class GameSetupFrame extends JFrame {
 		setContentPane(new SetupPanel());
 		pack();
 		setMinimumSize(new Dimension(800, 500));
-		setLocationRelativeTo(null);
+		setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment()
+		        .getMaximumWindowBounds());
 		setExtendedState(JFrame.MAXIMIZED_BOTH);
 	}
 
@@ -342,7 +343,7 @@ public class GameSetupFrame extends JFrame {
 					String selected = value == null ? "Red" : value.toString();
 
 					label.setIcon(new ColorDotIcon(playerColor(selected)));
-					label.setIconTextGap(12);
+					label.setIconTextGap(8);
 					label.setForeground(NAVY);
 					label.setOpaque(false);
 
@@ -398,9 +399,9 @@ public class GameSetupFrame extends JFrame {
 			playerIcon.setBounds((int) (20 * s), (int) (29 * s), (int) (68 * s), (int) (80 * s));
 			playerLabel.setBounds((int) (100 * s), (int) (25 * s), (int) (135 * s), (int) (86 * s));
 			playerLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, labelSize));
-			nameField.setBounds((int) (239 * s), (int) (36 * s), (int) (222 * s), (int) (63 * s));
+			nameField.setBounds((int) (239 * s), (int) (36 * s), (int) (182 * s), (int) (63 * s));
 			nameField.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, textSize));
-			colorBox.setBounds((int) (476 * s), (int) (36 * s), (int) (203 * s), (int) (63 * s));
+			colorBox.setBounds((int) (436 * s), (int) (36 * s), (int) (243 * s), (int) (63 * s));
 			colorBox.setFont(new Font(Font.SANS_SERIF, Font.BOLD, textSize));
 		}
 
@@ -448,11 +449,25 @@ public class GameSetupFrame extends JFrame {
 		private final String prompt;
 
 		PromptField(String prompt) {
-			this.prompt = prompt;
-			setOpaque(false);
-			setForeground(NAVY);
-			setCaretColor(BLUE);
-			setBorder(BorderFactory.createEmptyBorder(3, 14, 3, 12));
+		    this.prompt = prompt;
+		    setOpaque(false);
+		    setForeground(NAVY);
+		    setCaretColor(BLUE);
+		    setBorder(BorderFactory.createEmptyBorder(3, 14, 3, 12));
+
+		    // Refresh the placeholder when focus changes.
+		    addFocusListener(new java.awt.event.FocusAdapter() {
+
+		        @Override
+		        public void focusGained(java.awt.event.FocusEvent e) {
+		            repaint();
+		        }
+
+		        @Override
+		        public void focusLost(java.awt.event.FocusEvent e) {
+		            repaint();
+		        }
+		    });
 		}
 
 		@Override
