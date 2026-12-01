@@ -17,7 +17,7 @@ import java.awt.event.ComponentEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.net.URL;
-
+import java.awt.GraphicsEnvironment;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -81,9 +81,9 @@ public class GameFrame extends JFrame {
 			}
 		});
 
-		setSize(1260, 815);
 		setMinimumSize(new Dimension(980, 650));
-		setLocationRelativeTo(null);
+		setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment()
+		        .getMaximumWindowBounds());
 		setExtendedState(JFrame.MAXIMIZED_BOTH);
 	}
 

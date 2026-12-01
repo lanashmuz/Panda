@@ -21,7 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
-
+import java.awt.GraphicsEnvironment;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultListCellRenderer;
@@ -79,7 +79,8 @@ public class GameSetupFrame extends JFrame {
 		setContentPane(new SetupPanel());
 		pack();
 		setMinimumSize(new Dimension(800, 500));
-		setLocationRelativeTo(null);
+		setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment()
+		        .getMaximumWindowBounds());
 		setExtendedState(JFrame.MAXIMIZED_BOTH);
 	}
 
