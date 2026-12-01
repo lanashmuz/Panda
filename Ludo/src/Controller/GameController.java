@@ -75,8 +75,7 @@ public class GameController {
 
 		// Initialize questions only for supported games
 		// that contain question squares.
-		if ("Medium".equalsIgnoreCase(
-				configuration.getDifficulty().trim())) {
+		if ("Medium".equalsIgnoreCase(configuration.getDifficulty().trim())) {
 
 			try {
 				initializeQuestionSystem();
@@ -84,9 +83,7 @@ public class GameController {
 			} catch (IOException | RuntimeException e) {
 
 				// Prevent starting a game without a valid question repository.
-				ExitConfirmation.showWarning(
-						setupFrame,
-						"Question Repository Error",
+				ExitConfirmation.showWarning(setupFrame, "Question Repository Error",
 						"Failed to load the question repository.");
 
 				return;
@@ -97,19 +94,15 @@ public class GameController {
 		this.gameTimer = new GameTimer();
 		this.gameEnded = false;
 
-		BoardCreator creator = BoardCreator.forDifficulty(
-				configuration.getDifficulty());
+		BoardCreator creator = BoardCreator.forDifficulty(configuration.getDifficulty());
 
-		this.board = creator.createBoard(configuration);
 		this.gameState = new GameState(configuration, board.getCastles());
 		this.pieceMovement = new PieceMovement();
 
 		BoardPanel boardPanel = new BoardPanel(board);
 		boardPanel.setGameState(gameState);
 
-		this.dicePanel = new DicePanel(this,
-				"Medium".equalsIgnoreCase(
-						configuration.getDifficulty().trim()));
+		this.dicePanel = new DicePanel(this, "Medium".equalsIgnoreCase(configuration.getDifficulty().trim()));
 
 		this.sidebarPanel = new GameSidebarPanel(configuration.getPlayers(), dicePanel);
 
@@ -122,8 +115,7 @@ public class GameController {
 
 		gameState.clearPendingDiceResult();
 
-		boardPanel.setOnPieceSelected(
-				piece -> attemptPieceMove(piece, boardPanel));
+		boardPanel.setOnPieceSelected(piece -> attemptPieceMove(piece, boardPanel));
 
 		gameFrame.setOnBackToMainMenu(gameFrame::dispose);
 
@@ -152,10 +144,7 @@ public class GameController {
 		dicePanel.setRollEnabled(movementSupported);
 
 		if (movementSupported) {
-			sidebarPanel.updateStatus(
-					"Game started! "
-							+ turnManager.getActivePlayer().getName()
-							+ ", roll the dice.");
+			sidebarPanel.updateStatus("Game started! " + turnManager.getActivePlayer().getName() + ", roll the dice.");
 		} else {
 			sidebarPanel.updateStatus("Movement is not available for this difficulty");
 		}
@@ -174,8 +163,7 @@ public class GameController {
 		Path filePath = Path.of("..", "question_Panda.xlsx");
 
 		// Load questions through the repository interface.
-		QuestionRepository repository = new ExcelQuestionAdapter(
-				Files.newInputStream(filePath));
+		QuestionRepository repository = new ExcelQuestionAdapter(Files.newInputStream(filePath));
 
 		// Create the service responsible for question logic.
 		QuestionService service = new QuestionService(repository);
@@ -190,8 +178,7 @@ public class GameController {
 	}
 
 	public void attemptDiceRoll(Player playerRequestingRoll) {
-		if (gameEnded || !hasMovementSupport() || turnManager == null
-				|| playerRequestingRoll == null
+		if (gameEnded || !hasMovementSupport() || turnManager == null || playerRequestingRoll == null
 				|| !turnManager.canRollDice(playerRequestingRoll)) {
 			return;
 		}
@@ -202,8 +189,7 @@ public class GameController {
 		int stepsResult = stepsDie.roll();
 		boolean isUltraBoostTurn = turnManager.isSpecialUltraBoostTurnActive();
 
-		boolean medium = "Medium".equalsIgnoreCase(
-				gameState.getConfiguration().getDifficulty().trim());
+		boolean medium = "Medium".equalsIgnoreCase(gameState.getConfiguration().getDifficulty().trim());
 
 		Integer boostResult;
 		int sharedSteps;
@@ -228,10 +214,8 @@ public class GameController {
 			refreshActivePlayerUI();
 
 			String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
-			sidebarPanel.updateStatus(
-					rollingPlayer.getName() + " rolled three 6s! Turn lost." + skipNote + " "
-							+ turnManager.getActivePlayer().getName()
-							+ "'s turn.");
+			sidebarPanel.updateStatus(rollingPlayer.getName() + " rolled three 6s! Turn lost." + skipNote + " "
+					+ turnManager.getActivePlayer().getName() + "'s turn.");
 
 			dicePanel.setRollEnabled(true);
 			return;
@@ -245,12 +229,9 @@ public class GameController {
 			gameState.setPendingDiceResults(stepsResult, boostResult);
 		}
 
-		if (turnManager.hasLegalMove(
-				rollingPlayer, board, gameState, pieceMovement)) {
+		if (turnManager.hasLegalMove(rollingPlayer, board, gameState, pieceMovement)) {
 
-			sidebarPanel.updateStatus(
-					rollingPlayer.getName()
-							+ ", select an eligible piece to move.");
+			sidebarPanel.updateStatus(rollingPlayer.getName() + ", select an eligible piece to move.");
 			return;
 		}
 
@@ -259,21 +240,18 @@ public class GameController {
 		refreshActivePlayerUI();
 
 		String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
-		boolean rollsAgain = !isUltraBoostTurn
-				&& stepsResult == 6
+		boolean rollsAgain = !isUltraBoostTurn && stepsResult == 6
 				&& turnManager.getActivePlayer().equals(rollingPlayer);
 
-		sidebarPanel.updateStatus(rollsAgain
-				? rollingPlayer.getName()
-						+ " has no legal move. Roll again!"
+		sidebarPanel.updateStatus(rollsAgain ? rollingPlayer.getName() + " has no legal move. Roll again!"
 				: rollingPlayer.getName() + " has no legal move." + skipNote + " "
-						+ turnManager.getActivePlayer().getName()
-						+ "'s turn.");
+						+ turnManager.getActivePlayer().getName() + "'s turn.");
 
 		dicePanel.setRollEnabled(true);
 	}
 
 	private void attemptPieceMove(Piece piece, BoardPanel boardPanel) {
+
 		if (gameEnded || gameState.getPendingDiceResult() == null) {
 			return;
 		}
@@ -282,10 +260,10 @@ public class GameController {
 		int usedStepsResult = gameState.getPendingDiceResult();
 		boolean wasSpecialUltraBoost = turnManager.isSpecialUltraBoostTurnActive();
 
-		PieceMovement.MoveOutcome moveOutcome = pieceMovement.movePieceWithOutcome(
-				piece, activePlayer, board, gameState);
+		PieceMovement.MoveOutcome moveOutcome = pieceMovement.movePieceWithOutcome(piece, activePlayer, board,
+				gameState);
 
-		// Do not trigger any square effects if the piece did not actually move.
+		// Do not trigger any square effects if the piece did not move.
 		if (!moveOutcome.isMoved()) {
 			return;
 		}
@@ -300,67 +278,112 @@ public class GameController {
 		String surpriseStatusNote = "";
 		Square landedSquare = moveOutcome.getLandedSquare();
 
-		// Present the question after capture and apply the resulting movement.
-		if (landedSquare != null && landedSquare.getType().isQuestionSquare()
-		        && questionController != null) {
+		// Track the piece and player involved in each landing.
+		Piece landingPiece = piece;
+		Player landingPlayer = activePlayer;
 
-		    int questionSteps = questionController.askQuestion(
-		            SwingUtilities.getWindowAncestor(boardPanel),
-		            landedSquare,
-		            activePlayer.getName());
+		// Process special squares until no further movement occurs.
+		while (landedSquare != null) {
 
-		    // Apply the answer adjustment without using the dice results.
-		    PieceMovement.MoveOutcome questionOutcome = pieceMovement.movePieceSteps(
-		            piece, questionSteps, board, gameState);
+			if (landedSquare.getType().isQuestionSquare() && questionController != null) {
 
-		    // Refresh the board and report movement restrictions.
-		    boardPanel.repaint();
+				// Present a question and apply the answer movement.
+				int questionSteps = questionController.askQuestion(SwingUtilities.getWindowAncestor(boardPanel),
+						landedSquare, landingPlayer.getName());
 
-		    int actualSteps = questionOutcome.getActualStepsMoved();
+				PieceMovement.MoveOutcome questionOutcome = pieceMovement.movePieceSteps(landingPiece, questionSteps,
+						board, gameState);
 
-		    if (actualSteps < Math.abs(questionSteps)) {
-		        ExitConfirmation.showMessage(gameFrame, "Question Movement",
-		                actualSteps == 0 ? "Your piece could not move."
-		                        : "Your piece moved only " + actualSteps
-		                                + (actualSteps == 1 ? " step." : " steps."));
-		    }
+				boardPanel.repaint();
 
-		    // Stop the turn if the question movement ends the game.
-		    if (checkAndHandleGameEnd(boardPanel)) {
-		        return;
-		    }
-		}
+				// Report movement restrictions.
+				int actualSteps = questionOutcome.getActualStepsMoved();
 
-		if (landedSquare != null && landedSquare.getType() == SquareType.SURPRISE) {
-			boolean hasImmediateExtraTurn = !wasSpecialUltraBoost
-					&& usedStepsResult == 6
-					&& turnManager.getConsecutiveSixes() < 3
-					&& !activePlayer.hasFinishedGame();
+				if (actualSteps < Math.abs(questionSteps)) {
+					ExitConfirmation.showMessage(gameFrame, "Question Movement", actualSteps == 0
+							? "Your piece could not move."
+							: "Your piece moved only " + actualSteps + (actualSteps == 1 ? " step." : " steps."));
+				}
 
-			SurpriseContext context = new SurpriseContext(
-					board,
-					gameState,
-					pieceMovement,
-					turnManager,
-					activePlayer,
-					piece,
-					hasImmediateExtraTurn,
-					stepsDie,
-					this::promptOpponentPieceSelection);
+				// Stop processing if the game has ended.
+				if (checkAndHandleGameEnd(boardPanel)) {
+					return;
+				}
 
-			SurpriseOutcome surpriseOutcome = surpriseManager.triggerRandomSurprise(context);
-			boardPanel.repaint();
+				// Stop the chain if the piece did not move.
+				if (!questionOutcome.isMoved()) {
+					break;
+				}
 
-			ExitConfirmation.showMessage(
-					gameFrame,
-					"Surprise! " + surpriseOutcome.getSurpriseName(),
-					surpriseOutcome.getMessage());
+				// Process the new landing square.
+				landedSquare = questionOutcome.getLandedSquare();
 
-			surpriseStatusNote = " [" + surpriseOutcome.getSurpriseName() + ": "
-					+ surpriseOutcome.getMessage() + "]";
+			} else if (landedSquare.getType() == SquareType.SURPRISE) {
 
-			if (checkAndHandleGameEnd(boardPanel)) {
-				return;
+				// Temporarily stop opponent surprise chains until turn rules are agreed.
+				if (landingPlayer != activePlayer) {
+					break;
+				}
+
+				boolean hasImmediateExtraTurn = !wasSpecialUltraBoost && usedStepsResult == 6
+						&& turnManager.getConsecutiveSixes() < 3 && !activePlayer.hasFinishedGame();
+
+				SurpriseContext context = new SurpriseContext(board, gameState, pieceMovement, turnManager,
+						landingPlayer, landingPiece, hasImmediateExtraTurn, stepsDie,
+						this::promptOpponentPieceSelection);
+
+				SurpriseOutcome surpriseOutcome = surpriseManager.triggerRandomSurprise(context);
+
+				boardPanel.repaint();
+
+				ExitConfirmation.showMessage(gameFrame, "Surprise! " + surpriseOutcome.getSurpriseName(),
+						surpriseOutcome.getMessage());
+
+				surpriseStatusNote += " [" + surpriseOutcome.getSurpriseName() + ": " + surpriseOutcome.getMessage()
+						+ "]";
+
+				// Stop processing if the game has ended.
+				if (checkAndHandleGameEnd(boardPanel)) {
+					return;
+				}
+
+				// Continue processing if an opponent piece moved.
+				Piece opponentPiece = surpriseOutcome.getMovedOpponentPiece();
+
+				PieceMovement.MoveOutcome opponentOutcome = surpriseOutcome.getOpponentMoveOutcome();
+
+				if (opponentPiece != null && opponentOutcome != null && opponentOutcome.isMoved()) {
+
+					landingPiece = opponentPiece;
+
+					// Find the owner of the moved piece by its color.
+					landingPlayer = gameState.getConfiguration().getPlayers().stream()
+							.filter(p -> p.getColor().equals(opponentPiece.getPlayerColor())).findFirst().orElseThrow();
+
+					landedSquare = opponentOutcome.getLandedSquare();
+
+					continue;
+				}
+
+				// Stop the chain if the triggering piece did not move.
+				if (!surpriseOutcome.isPieceMoved()) {
+					break;
+				}
+
+				// Retrieve the new position after the surprise.
+				PiecePosition position = gameState.getPiecePosition(landingPiece);
+
+				// Special squares exist only on shared board paths.
+				if (position.getZone() != GameState.PieceZone.BOARD_PATH) {
+					break;
+				}
+
+				landedSquare = board.getPath(position.getPath()).get(position.getIndex());
+
+			} else {
+
+				// Regular squares do not trigger additional events.
+				break;
 			}
 		}
 
@@ -368,25 +391,25 @@ public class GameController {
 		refreshActivePlayerUI();
 
 		String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
+
 		Player nextPlayer = turnManager.getActivePlayer();
 
 		if (turnManager.isSpecialUltraBoostTurnActive()) {
 			sidebarPanel.updateStatus(
 					activePlayer.getName() + " triggered a Special UltraBoost Turn! Roll Steps + UltraBoost dice!");
+
 		} else if (nextPlayer.equals(activePlayer)) {
-			sidebarPanel.updateStatus(
-					activePlayer.getName() + " rolled 6! Roll again." + surpriseStatusNote);
+			sidebarPanel.updateStatus(activePlayer.getName() + " rolled 6! Roll again." + surpriseStatusNote);
+
 		} else {
-			sidebarPanel.updateStatus(
-					activePlayer.getName() + " moved a piece." + surpriseStatusNote + skipNote + " "
-							+ nextPlayer.getName() + "'s turn.");
+			sidebarPanel.updateStatus(activePlayer.getName() + " moved a piece." + surpriseStatusNote + skipNote + " "
+					+ nextPlayer.getName() + "'s turn.");
 		}
 
 		dicePanel.setRollEnabled(true);
 	}
 
-	private Optional<Piece> promptOpponentPieceSelection(
-			Player activePlayer, List<Piece> eligiblePieces) {
+	private Optional<Piece> promptOpponentPieceSelection(Player activePlayer, List<Piece> eligiblePieces) {
 
 		if (eligiblePieces.isEmpty()) {
 			return Optional.empty();
@@ -397,23 +420,16 @@ public class GameController {
 			Piece candidate = eligiblePieces.get(i);
 			PiecePosition pos = gameState.getPiecePosition(candidate);
 			String ownerName = gameState.getConfiguration().getPlayers().stream()
-					.filter(p -> p.getColor().equals(candidate.getPlayerColor()))
-					.map(Player::getName)
-					.findFirst()
+					.filter(p -> p.getColor().equals(candidate.getPlayerColor())).map(Player::getName).findFirst()
 					.orElse(candidate.getPlayerColor());
 
-			labels[i] = ownerName + " (" + candidate.getPlayerColor() + ") - Panda #"
-					+ (candidate.getId() + 1) + " [" + pos.getZone() + " #" + pos.getIndex() + "]";
+			labels[i] = ownerName + " (" + candidate.getPlayerColor() + ") - Panda #" + (candidate.getId() + 1) + " ["
+					+ pos.getZone() + " #" + pos.getIndex() + "]";
 		}
 
-		Object choice = JOptionPane.showInputDialog(
-				gameFrame,
+		Object choice = JOptionPane.showInputDialog(gameFrame,
 				activePlayer.getName() + ", select an opponent's piece to push backward:",
-				"Surprise: Push Opponent Back",
-				JOptionPane.QUESTION_MESSAGE,
-				null,
-				labels,
-				labels[0]);
+				"Surprise: Push Opponent Back", JOptionPane.QUESTION_MESSAGE, null, labels, labels[0]);
 
 		if (choice != null) {
 			for (int i = 0; i < labels.length; i++) {
@@ -470,12 +486,8 @@ public class GameController {
 		try {
 			GameResultCsvWriter writer = new GameResultCsvWriter(Path.of("game-history.csv"));
 			long nextId = writer.getNextGameId();
-			GameResult result = new GameResult(
-					nextId,
-					gameState.getConfiguration().getDifficulty(),
-					LocalDateTime.now(),
-					rankedNames,
-					gameTimer != null ? gameTimer.getElapsedSeconds() : 0);
+			GameResult result = new GameResult(nextId, gameState.getConfiguration().getDifficulty(),
+					LocalDateTime.now(), rankedNames, gameTimer != null ? gameTimer.getElapsedSeconds() : 0);
 			writer.append(result);
 		} catch (IOException ex) {
 			System.err.println("Could not save game history: " + ex.getMessage());
@@ -511,8 +523,7 @@ public class GameController {
 		String difficulty = gameState.getConfiguration().getDifficulty();
 
 		return difficulty != null
-				&& ("Easy".equalsIgnoreCase(difficulty.trim())
-						|| "Medium".equalsIgnoreCase(difficulty.trim()));
+				&& ("Easy".equalsIgnoreCase(difficulty.trim()) || "Medium".equalsIgnoreCase(difficulty.trim()));
 	}
 
 	public TurnManager getTurnManager() {

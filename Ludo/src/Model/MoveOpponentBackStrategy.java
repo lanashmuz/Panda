@@ -64,6 +64,12 @@ public class MoveOpponentBackStrategy implements SurpriseStrategy {
                     + outcome.getActualStepsMoved() + " of " + backwardSteps + " " + stepWord + ".";
         }
 
+     // Report the opponent's new landing only after actual movement.
+        if (outcome.isMoved() && !samePosition(before, after)) {
+            return new SurpriseOutcome(
+                    getName(), msg, false, targetPiece, outcome);
+        }
+
         return new SurpriseOutcome(getName(), msg, false);
     }
 
