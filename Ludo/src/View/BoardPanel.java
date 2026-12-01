@@ -50,6 +50,8 @@ public class BoardPanel extends JPanel {
     private final GameBoard board;
     private GameState gameState;
     private Consumer<Piece> onPieceSelected;
+    private List<Piece> selectableOpponentPieces = List.of();
+    private Consumer<Piece> onOpponentPieceSelected;
 
     private static final int MOVEMENT_DELAY_MS = 180;
 
@@ -140,9 +142,22 @@ public class BoardPanel extends JPanel {
                 Piece selectedPiece = findClickedPiece(
                         event.getX(), event.getY());
 
-                if (selectedPiece != null
-                        && onPieceSelected != null) {
+                if (selectedPiece == null) {
+                    return;
+                }
 
+                // Handle opponent selection during a surprise.
+                if (onOpponentPieceSelected != null) {
+
+                    if (selectableOpponentPieces.contains(selectedPiece)) {
+                        onOpponentPieceSelected.accept(selectedPiece);
+                    }
+
+                    return;
+                }
+
+                // Handle normal piece selection.
+                if (onPieceSelected != null) {
                     onPieceSelected.accept(selectedPiece);
                 }
             }
@@ -731,6 +746,24 @@ public class BoardPanel extends JPanel {
                     bounds.x,
                     bounds.y,
                     bounds.width);
+         // Highlights opponent pieces available for selection.
+            if (onOpponentPieceSelected != null
+                    && selectableOpponentPieces.contains(piece)) {
+
+                Graphics2D highlight = (Graphics2D) g2.create();
+
+                highlight.setColor(new Color(255, 193, 7));
+                highlight.setStroke(new BasicStroke(3f));
+
+                highlight.drawRoundRect(
+                        bounds.x + 1,
+                        bounds.y + 1,
+                        Math.max(1, bounds.width - 2),
+                        Math.max(1, bounds.height - 2),
+                        10, 10);
+
+                highlight.dispose();
+            }
         }
     }
 
@@ -743,6 +776,27 @@ public class BoardPanel extends JPanel {
             Consumer<Piece> onPieceSelected) {
 
         this.onPieceSelected = onPieceSelected;
+    }
+    
+ // Enables opponent piece selection.
+    public void beginOpponentSelection(
+            List<Piece> eligiblePieces,
+            Consumer<Piece> onSelected) {
+
+        selectableOpponentPieces = List.copyOf(eligiblePieces);
+        onOpponentPieceSelected = onSelected;
+
+        repaint();
+    }
+
+    // Restores normal piece selection.
+    public void endOpponentSelection() {
+
+        selectableOpponentPieces = List.of();
+        onOpponentPieceSelected = null;
+
+        setCursor(Cursor.getDefaultCursor());
+        repaint();
     }
 
     /** Finds a piece using the same geometry used for drawing. */
@@ -773,9 +827,10 @@ public class BoardPanel extends JPanel {
                     castleCell(castle.getPlayerColor());
 
             for (Piece piece : castle.getPieces()) {
-                if (!gameState.isInCastle(piece)) {
-                    continue;
-                }
+            	if (onOpponentPieceSelected != null
+            	        || !gameState.isInCastle(piece)) {
+            	    continue;
+            	}
 
                 int id = piece.getId();
 
@@ -803,6 +858,11 @@ public class BoardPanel extends JPanel {
 
         for (Map.Entry<Piece, Rectangle> entry
                 : pieceBounds.entrySet()) {
+
+            if (onOpponentPieceSelected != null
+                    && !selectableOpponentPieces.contains(entry.getKey())) {
+                continue;
+            }
 
             Rectangle bounds = entry.getValue();
 

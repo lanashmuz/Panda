@@ -9,9 +9,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.util.Map;
 import Model.PieceMovement.MovementStep;
@@ -43,6 +41,8 @@ import View.ExitConfirmation;
 import View.GameFrame;
 import View.GameSetupFrame;
 import View.GameSidebarPanel;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 
 public class GameController {
 
@@ -404,7 +404,9 @@ public class GameController {
 	                board, gameState, pieceMovement, turnManager,
 	                landingPlayer, landingPiece,
 	                hasImmediateExtraTurn, stepsDie,
-	                this::promptOpponentPieceSelection);
+	                (player, pieces) ->
+	                promptOpponentPieceSelection(
+	                        player, pieces, boardPanel));
 
 	        // Save positions before executing the surprise.
 	        Map<Piece, MovementStep> previousPositions =
@@ -525,37 +527,52 @@ public class GameController {
 	    dicePanel.setRollEnabled(true);
 	}
 	
-	private Optional<Piece> promptOpponentPieceSelection(Player activePlayer, List<Piece> eligiblePieces) {
+	private Optional<Piece> promptOpponentPieceSelection(
+	        Player activePlayer,
+	        List<Piece> eligiblePieces,
+	        BoardPanel boardPanel) {
 
-		if (eligiblePieces.isEmpty()) {
-			return Optional.empty();
-		}
+	    if (eligiblePieces.isEmpty()) {
+	        return Optional.empty();
+	    }
 
-		String[] labels = new String[eligiblePieces.size()];
-		for (int i = 0; i < eligiblePieces.size(); i++) {
-			Piece candidate = eligiblePieces.get(i);
-			PiecePosition pos = gameState.getPiecePosition(candidate);
-			String ownerName = gameState.getConfiguration().getPlayers().stream()
-					.filter(p -> p.getColor().equals(candidate.getPlayerColor())).map(Player::getName).findFirst()
-					.orElse(candidate.getPlayerColor());
+	    ExitConfirmation.showMessage(
+	            gameFrame,
+	            "Surprise! Push Opponent Back",
+	            activePlayer.getName()
+	                    + ", click a highlighted opponent's panda "
+	                    + "on the board to move it backward.");
 
-			labels[i] = ownerName + " (" + candidate.getPlayerColor() + ") - Panda #" + (candidate.getId() + 1) + " ["
-					+ pos.getZone() + " #" + pos.getIndex() + "]";
-		}
+	    sidebarPanel.updateStatus(
+	            activePlayer.getName()
+	                    + ", select a highlighted opponent's panda.");
 
-		Object choice = JOptionPane.showInputDialog(gameFrame,
-				activePlayer.getName() + ", select an opponent's piece to push backward:",
-				"Surprise: Push Opponent Back", JOptionPane.QUESTION_MESSAGE, null, labels, labels[0]);
+	    Piece[] selected = { null };
 
-		if (choice != null) {
-			for (int i = 0; i < labels.length; i++) {
-				if (labels[i].equals(choice)) {
-					return Optional.of(eligiblePieces.get(i));
-				}
-			}
-		}
+	    // Wait for a board selection without freezing the UI.
+	    SecondaryLoop loop = Toolkit.getDefaultToolkit()
+	            .getSystemEventQueue()
+	            .createSecondaryLoop();
 
-		return Optional.of(eligiblePieces.get(0));
+	    boardPanel.beginOpponentSelection(
+	            eligiblePieces,
+	            piece -> {
+
+	                if (selected[0] == null
+	                        && eligiblePieces.contains(piece)) {
+
+	                    selected[0] = piece;
+	                    loop.exit();
+	                }
+	            });
+
+	    try {
+	        loop.enter();
+	    } finally {
+	        boardPanel.endOpponentSelection();
+	    }
+
+	    return Optional.ofNullable(selected[0]);
 	}
 
 	private boolean checkAndHandleGameEnd(BoardPanel boardPanel) {
