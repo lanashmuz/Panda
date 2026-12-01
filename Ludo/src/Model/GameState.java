@@ -1,5 +1,6 @@
 package Model;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +34,9 @@ public class GameState {
 	private Integer pendingDiceResult; // Stores the dice result awaiting a legal piece move. Null means no dice result
 										// is currently pending.
 	private Integer pendingBoostResult;
+	private boolean pendingUltraBoost;
 	private final Map<Piece, PiecePosition> piecePositions = new HashMap<>(); // maps each piece to its current position
+	private final List<Player> finishedRanking = new ArrayList<>();
 
 	// represents the current position of a piece
 	public static class PiecePosition {
@@ -94,9 +97,14 @@ public class GameState {
 		return pendingDiceResult;
 	}
 
-	// Returns the Boost face, or null when no Boost is stored.
+	// Returns the Boost/UltraBoost face, or null when no Boost is stored.
 	public Integer getPendingBoostResult() {
 		return pendingBoostResult;
+	}
+
+	// Returns true when the pending boost roll is from an UltraBoost Die (1-6).
+	public boolean isPendingUltraBoost() {
+		return pendingUltraBoost;
 	}
 
 	// Stores a Steps-only roll and removes any previous Boost.
@@ -108,6 +116,7 @@ public class GameState {
 
 		this.pendingDiceResult = result;
 		this.pendingBoostResult = null;
+		this.pendingUltraBoost = false;
 	}
 
 	// Stores both original results for a regular Medium roll.
@@ -126,12 +135,33 @@ public class GameState {
 
 		this.pendingDiceResult = stepsResult;
 		this.pendingBoostResult = boostResult;
+		this.pendingUltraBoost = false;
+	}
+
+	// Stores both original results for a special UltraBoost turn (1-6).
+	public void setPendingUltraBoostResults(
+			int stepsResult, int ultraBoostResult) {
+
+		if (stepsResult < 1 || stepsResult > 6) {
+			throw new IllegalArgumentException(
+					"Steps Die result must be between 1 and 6");
+		}
+
+		if (ultraBoostResult < 1 || ultraBoostResult > 6) {
+			throw new IllegalArgumentException(
+					"UltraBoost Die result must be between 1 and 6");
+		}
+
+		this.pendingDiceResult = stepsResult;
+		this.pendingBoostResult = ultraBoostResult;
+		this.pendingUltraBoost = true;
 	}
 
 	// Clears both results after the move or turn ends.
 	public void clearPendingDiceResult() {
 		this.pendingDiceResult = null;
 		this.pendingBoostResult = null;
+		this.pendingUltraBoost = false;
 	}
 
 	// returns all pieces registered in the game
@@ -235,11 +265,48 @@ public class GameState {
 		piecePositions.put(piece, new PiecePosition(PieceZone.CASTLE, null, -1));
 	}
 
-	// marks a piece as finished
+	// marks a piece as finished and updates player completion if all 4 pieces finished
 	public void markPieceFinished(Piece piece) {
 
 		getPiecePosition(piece);
 
 		piecePositions.put(piece, new PiecePosition(PieceZone.FINISHED, null, -1));
+		checkAndMarkPlayerFinished(piece.getPlayerColor());
+	}
+
+	// Checks whether all pieces of the given color are finished and records ranking.
+	public boolean checkAndMarkPlayerFinished(String playerColor) {
+		if (playerColor == null) {
+			return false;
+		}
+
+		long totalPieces = piecePositions.keySet().stream()
+				.filter(p -> playerColor.equals(p.getPlayerColor()))
+				.count();
+
+		long finishedPieces = piecePositions.entrySet().stream()
+				.filter(e -> playerColor.equals(e.getKey().getPlayerColor()))
+				.filter(e -> e.getValue().getZone() == PieceZone.FINISHED)
+				.count();
+
+		if (totalPieces > 0 && finishedPieces == totalPieces) {
+			for (Player player : configuration.getPlayers()) {
+				if (playerColor.equals(player.getColor())) {
+					if (!player.hasFinishedGame()) {
+						player.setFinishedGame(true);
+					}
+					if (!finishedRanking.contains(player)) {
+						finishedRanking.add(player);
+					}
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	// Returns players in the order they completed all 4 pieces.
+	public List<Player> getFinishedRanking() {
+		return List.copyOf(finishedRanking);
 	}
 }
