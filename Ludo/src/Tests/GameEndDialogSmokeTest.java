@@ -1,0 +1,137 @@
+package Tests;
+
+import Controller.GameController;
+import Model.*;
+import View.*;
+import java.awt.*;
+import java.io.File;
+import java.lang.reflect.*;
+import java.nio.file.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import javax.swing.*;
+
+/** Visual integration smoke test for the real game-end dialog (US-07). */
+public class GameEndDialogSmokeTest {
+    public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("child")) {
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    try {
+                        runCase("Easy", 2, 65, args.length > 1);
+                        runCase("Medium", 4, 1115, args.length > 1);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                System.out.println("ALL GAME END DIALOG CHECKS PASSED");
+                System.exit(0);
+            } catch (Throwable e) {
+                e.printStackTrace();
+                System.exit(1);
+            }
+        }
+
+        // Run in an isolated directory so game-history.csv in the project is untouched.
+        Path temp = Files.createTempDirectory("panda-end-dialog-");
+        String[] entries = System.getProperty("java.class.path")
+                .split(Pattern.quote(File.pathSeparator), -1);
+        for (int i = 0; i < entries.length; i++) {
+            entries[i] = Path.of(entries[i]).toAbsolutePath().normalize().toString();
+        }
+        String java = Path.of(System.getProperty("java.home"), "bin",
+                System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
+        List<String> command = new ArrayList<>(List.of(java, "-cp",
+                String.join(File.pathSeparator, entries), GameEndDialogSmokeTest.class.getName(), "child"));
+        if (args.length > 0 && args[0].equals("--auto")) command.add("auto");
+        try {
+            int exit = new ProcessBuilder(command).directory(temp.toFile()).inheritIO().start().waitFor();
+            check(exit == 0, "Game end dialog test failed.");
+        } finally {
+            Files.deleteIfExists(temp.resolve("game-history.csv"));
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    private static void runCase(String difficulty, int count, long duration, boolean auto) throws Exception {
+        List<Player> players = List.of(new Player("Alice", "Red"), new Player("Bob", "Green"),
+                new Player("Charlie", "Yellow"), new Player("Dana", "Blue")).subList(0, count);
+        GameConfiguration config = new GameConfiguration(players, difficulty);
+        GameBoard board = BoardCreator.forDifficulty(difficulty).createBoard(config);
+        GameState state = new GameState(config, board.getCastles());
+        GameSetupFrame setup = new GameSetupFrame();
+        GameController controller = new GameController(setup);
+        BoardPanel boardPanel = new BoardPanel(board);
+        boardPanel.setGameState(state);
+        DicePanel dice = new DicePanel(controller, difficulty.equals("Medium"));
+        GameSidebarPanel sidebar = new GameSidebarPanel(players, dice);
+        GameFrame frame = new GameFrame(boardPanel, sidebar);
+        GameTimer timer = new GameTimer();
+        timer.start();
+        timer.stop();
+        // Set a known elapsed duration in the test fixture, not production code.
+        setField(timer, "elapsedNanos", TimeUnit.SECONDS.toNanos(duration));
+        setField(controller, "gameState", state);
+        setField(controller, "gameTimer", timer);
+        setField(controller, "dicePanel", dice);
+        setField(controller, "sidebarPanel", sidebar);
+        setField(controller, "gameFrame", frame);
+
+        // Complete all but the last player in the given order.
+        for (int i = 0; i < count - 1; i++) {
+            for (Piece piece : state.getPieces()) {
+                if (piece.getPlayerColor().equals(players.get(i).getColor())) state.markPieceFinished(piece);
+            }
+        }
+        String formatted = String.format("%02d:%02d:%02d", duration / 3600, duration / 60 % 60, duration % 60);
+        List<String> expected = new ArrayList<>(List.of("Difficulty: " + difficulty,
+                "Game Duration: " + formatted, "Final Rankings:"));
+        for (int i = 0; i < count; i++) expected.add((i + 1) + ". " + players.get(i).getName());
+        List<String> labels = new ArrayList<>();
+        boolean[] inspected = {false};
+        javax.swing.Timer inspect = new javax.swing.Timer(100, event -> {
+            for (Window window : frame.getOwnedWindows()) {
+                if (window instanceof JDialog && window.isShowing()) {
+                    collectLabels(window, labels);
+                    inspected[0] = true;
+                    ((javax.swing.Timer) event.getSource()).stop();
+                    if (auto) window.dispose();
+                    break;
+                }
+            }
+        });
+        try {
+            Method end = GameController.class.getDeclaredMethod("checkAndHandleGameEnd", BoardPanel.class);
+            end.setAccessible(true);
+            System.out.println("Checking " + difficulty + " / " + count + " players. Close the dialog with OK.");
+            inspect.start();
+            check(Boolean.TRUE.equals(end.invoke(controller, boardPanel)), "Game did not end");
+            check(inspected[0], "No visible game-end dialog was inspected");
+            for (String line : expected) check(labels.contains(line), "Missing dialog text: " + line);
+            System.out.println("PASS: " + difficulty + " / " + count + " players / " + formatted);
+        } finally {
+            inspect.stop();
+            frame.dispose();
+            setup.dispose();
+        }
+    }
+
+    private static void collectLabels(Component component, List<String> labels) {
+        if (component instanceof JLabel label) labels.add(label.getText());
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) collectLabels(child, labels);
+        }
+    }
+
+    private static void setField(Object object, String name, Object value) throws Exception {
+        Field field = object.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(object, value);
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
