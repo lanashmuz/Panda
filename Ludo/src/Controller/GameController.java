@@ -43,6 +43,7 @@ import View.GameSetupFrame;
 import View.GameSidebarPanel;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
+import View.WindowManager;
 
 public class GameController {
 
@@ -123,6 +124,7 @@ public class GameController {
 
 		gameFrame.setOnBackToMainMenu(() -> {
 			if (!movementInProgress) {
+				WindowManager.switchTo(gameFrame, setupFrame);
 				gameFrame.dispose();
 			}
 		});
@@ -146,7 +148,6 @@ public class GameController {
 			public void windowClosed(WindowEvent e) {
 				clockRefresh.stop();
 				gameTimer.stop();
-				setupFrame.setVisible(true);
 			}
 		});
 
@@ -160,13 +161,11 @@ public class GameController {
 		} else {
 			sidebarPanel.updateStatus("Movement is not available for this difficulty");
 		}
-		setupFrame.setVisible(false);
-
 		gameTimer.start();
 		gameFrame.updateElapsedTime(0);
 		clockRefresh.start();
 
-		gameFrame.setVisible(true);
+		WindowManager.switchTo(setupFrame, gameFrame);
 	}
 
 	// Initializes the question system using the Excel question repository.

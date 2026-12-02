@@ -82,9 +82,7 @@ public class GameFrame extends JFrame {
 		});
 
 		setMinimumSize(new Dimension(980, 650));
-		setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment()
-		        .getMaximumWindowBounds());
-		setExtendedState(JFrame.MAXIMIZED_BOTH);
+		WindowManager.prepare(this);
 	}
 
 	private JPanel createHeader(URL icon) {
