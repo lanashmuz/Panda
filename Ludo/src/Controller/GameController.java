@@ -616,13 +616,39 @@ public class GameController {
 		saveCompletedGameResult(rankedNames);
 		boardPanel.repaint();
 
-		StringBuilder summary = new StringBuilder("Game Over! Final Rankings:\n");
+		long durationSeconds = gameTimer != null
+		        ? gameTimer.getElapsedSeconds() : 0;
+
+		long hours = durationSeconds / 3600;
+		long minutes = (durationSeconds % 3600) / 60;
+		long seconds = durationSeconds % 60;
+
+		String formattedDuration = String.format(
+		        "%02d:%02d:%02d", hours, minutes, seconds);
+
+		StringBuilder summary = new StringBuilder("Game Over!\n\n");
+
+		summary.append("Difficulty: ")
+		        .append(gameState.getConfiguration().getDifficulty())
+		        .append("\n");
+
+		summary.append("Game Duration: ")
+		        .append(formattedDuration)
+		        .append("\n\n");
+
+		summary.append("Final Rankings:\n");
+
 		for (int i = 0; i < rankedNames.size(); i++) {
-			summary.append(i + 1).append(". ").append(rankedNames.get(i)).append("\n");
+		    summary.append(i + 1)
+		            .append(". ")
+		            .append(rankedNames.get(i))
+		            .append("\n");
 		}
 
 		sidebarPanel.updateStatus("Game Over! Winner: " + rankedNames.get(0));
-		ExitConfirmation.showMessage(gameFrame, "Game Finished!", summary.toString().trim());
+
+		ExitConfirmation.showMessage(
+		        gameFrame, "Game Finished!", summary.toString().trim());
 		return true;
 	}
 
