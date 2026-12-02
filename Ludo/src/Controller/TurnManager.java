@@ -91,7 +91,7 @@ public class TurnManager {
             return false;
         }
 
-        // Special UltraBoost turn must NOT modify the consecutive regular 6s counter.
+        // Special rolls do not change the regular sixes counter.
         if (specialUltraBoostTurnActive) {
             waitingForRoll = false;
             return true;
@@ -99,17 +99,18 @@ public class TurnManager {
 
         if (stepsDieResult == 6) {
             consecutiveSixes++;
+
             if (consecutiveSixes == 3) {
                 System.out.println("Third consecutive six! Turn canceled.");
                 passTurn();
-                return false; // Turn is forfeited
+                return false;
             }
         } else {
             consecutiveSixes = 0;
         }
 
         waitingForRoll = false;
-        return true; // Roll is valid, check for legal moves next
+        return true;
     }
 
     public void finalizeTurn(int stepsDieResult) {
@@ -117,25 +118,36 @@ public class TurnManager {
             specialUltraBoostTurnPending = false;
             specialUltraBoostTurnActive = true;
             waitingForRoll = true;
-            System.out.println("Special UltraBoost turn granted to " + getActivePlayer().getName());
+
+            System.out.println(
+                    "Special UltraBoost turn granted to "
+                            + getActivePlayer().getName());
+
             return;
         }
 
-        if (specialUltraBoostTurnActive) {
-            specialUltraBoostTurnActive = false;
-            passTurn();
-            return;
-        }
+        // The special roll has finished; preserve the regular sixes counter.
+        specialUltraBoostTurnActive = false;
 
         if (immediateExtraTurnCanceled) {
             immediateExtraTurnCanceled = false;
-            System.out.println("Immediate extra turn canceled due to Surprise penalty.");
+
+            System.out.println(
+                    "Immediate extra turn canceled due to Surprise penalty.");
+
             passTurn();
             return;
         }
 
-        if (stepsDieResult == 6 && consecutiveSixes < 3 && !getActivePlayer().hasFinishedGame()) {
-            System.out.println("Rolled a 6! " + getActivePlayer().getName() + " gets another roll.");
+        if (stepsDieResult == 6
+                && consecutiveSixes < 3
+                && !getActivePlayer().hasFinishedGame()) {
+
+            System.out.println(
+                    "Rolled a 6! "
+                            + getActivePlayer().getName()
+                            + " gets another roll.");
+
             waitingForRoll = true;
         } else {
             passTurn();

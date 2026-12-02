@@ -251,7 +251,7 @@ public class GameController {
 		refreshActivePlayerUI();
 
 		String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
-		boolean rollsAgain = !isUltraBoostTurn && stepsResult == 6
+		boolean rollsAgain = stepsResult == 6
 				&& turnManager.getActivePlayer().equals(rollingPlayer);
 
 		sidebarPanel.updateStatus(rollsAgain ? rollingPlayer.getName() + " has no legal move. Roll again!"
@@ -397,8 +397,7 @@ public class GameController {
 				&& landedSquare.getType() == SquareType.SURPRISE
 				&& landingPlayer == activePlayer) {
 
-			boolean hasImmediateExtraTurn = !wasSpecialUltraBoost
-					&& usedStepsResult == 6
+			boolean hasImmediateExtraTurn = usedStepsResult == 6
 					&& turnManager.getConsecutiveSixes() < 3
 					&& !activePlayer.hasFinishedGame();
 
