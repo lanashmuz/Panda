@@ -106,6 +106,7 @@ public class GameController {
 
 		BoardPanel boardPanel = new BoardPanel(board);
 		boardPanel.setGameState(gameState);
+		gameState.addObserver(boardPanel); // Register the board as an observer of game state changes
 
 		this.dicePanel = new DicePanel(this, "Medium".equalsIgnoreCase(configuration.getDifficulty().trim()));
 
@@ -134,6 +135,7 @@ public class GameController {
 		final TurnManager currentTurns = turnManager;
 		final DicePanel currentDicePanel = dicePanel;
 		final GameSidebarPanel currentSidebarPanel = sidebarPanel;
+		final GameState currentState = gameState;
 		gameFrame.addWindowListener(new WindowAdapter() {
 
 			@Override
@@ -157,6 +159,7 @@ public class GameController {
 			    // Unregister observers when the game window closes.
 			    currentTurns.removeObserver(currentDicePanel);
 			    currentTurns.removeObserver(currentSidebarPanel);
+			    currentState.removeObserver(boardPanel);
 			}
 		});
 

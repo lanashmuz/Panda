@@ -432,7 +432,7 @@ public class PieceMovement {
                 .toList();
 
         if (captured.size() == 1) {
-            state.returnToCastle(captured.get(0));
+            state.capturePiece(captured.get(0));
             return captured;
         }
 
