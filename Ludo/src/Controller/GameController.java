@@ -129,6 +129,11 @@ public class GameController {
 			}
 		});
 
+		initializeGame(configuration.getPlayers());
+		// Keep references to the observers of this game.
+		final TurnManager currentTurns = turnManager;
+		final DicePanel currentDicePanel = dicePanel;
+		final GameSidebarPanel currentSidebarPanel = sidebarPanel;
 		gameFrame.addWindowListener(new WindowAdapter() {
 
 			@Override
@@ -146,12 +151,15 @@ public class GameController {
 
 			@Override
 			public void windowClosed(WindowEvent e) {
-				clockRefresh.stop();
-				gameTimer.stop();
+			    clockRefresh.stop();
+			    gameTimer.stop();
+
+			    // Unregister observers when the game window closes.
+			    currentTurns.removeObserver(currentDicePanel);
+			    currentTurns.removeObserver(currentSidebarPanel);
 			}
 		});
 
-		initializeGame(configuration.getPlayers());
 
 		boolean movementSupported = hasMovementSupport();
 		dicePanel.setRollEnabled(movementSupported);
@@ -184,8 +192,18 @@ public class GameController {
 	}
 
 	public void initializeGame(List<Player> players) {
-		this.turnManager = new TurnManager(players);
-		refreshActivePlayerUI();
+	    this.turnManager = new TurnManager(players);
+
+	    // Register UI components as turn observers.
+	    if (dicePanel != null) {
+	        turnManager.addObserver(dicePanel);
+	    }
+
+	    if (sidebarPanel != null) {
+	        turnManager.addObserver(sidebarPanel);
+	    }
+
+	    refreshActivePlayerUI();
 	}
 
 	public void attemptDiceRoll(Player playerRequestingRoll) {
@@ -222,7 +240,6 @@ public class GameController {
 		if (!turnManager.processDiceRoll(stepsResult)) {
 			gameState.clearPendingDiceResult();
 			dicePanel.showRollCancelled();
-			refreshActivePlayerUI();
 
 			String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
 			sidebarPanel.updateStatus(rollingPlayer.getName() + " rolled three 6s! Turn lost." + skipNote + " "
@@ -248,7 +265,6 @@ public class GameController {
 
 		gameState.clearPendingDiceResult();
 		turnManager.finalizeTurn(stepsResult);
-		refreshActivePlayerUI();
 
 		String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
 		boolean rollsAgain = stepsResult == 6
@@ -489,7 +505,6 @@ public class GameController {
 
 		// Finalize the turn after all landing effects are complete.
 		turnManager.finalizeTurn(usedStepsResult);
-		refreshActivePlayerUI();
 
 		String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
 

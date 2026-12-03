@@ -8,6 +8,9 @@ import Model.GameBoard;
 import Model.GameState;
 import Model.PieceMovement;
 import Model.Player;
+import Model.GameEvent;
+import Model.GameObserver;
+import Model.ObserverSupport;
 
 public class TurnManager {
 
@@ -22,6 +25,7 @@ public class TurnManager {
     private boolean specialUltraBoostTurnPending;
     private boolean specialUltraBoostTurnActive;
     private String lastTurnNotice;
+    private final ObserverSupport observerSupport = new ObserverSupport(); // Manages observers of turn changes
 
     public TurnManager(List<Player> players) {
         if (players == null || players.isEmpty()) {
@@ -37,6 +41,16 @@ public class TurnManager {
         return players.get(currentPlayerIndex);
     }
 
+    // Registers an observer for turn changes.
+    public void addObserver(GameObserver observer) {
+        observerSupport.addObserver(observer);
+    }
+
+    // Removes an observer from turn notifications.
+    public void removeObserver(GameObserver observer) {
+        observerSupport.removeObserver(observer);
+    }
+    
     public boolean canRollDice(Player player) {
         return waitingForRoll && player.equals(getActivePlayer());
     }
@@ -155,6 +169,7 @@ public class TurnManager {
     }
 
     public void passTurn() {
+    	Player previousPlayer = getActivePlayer();
         consecutiveSixes = 0;
         immediateExtraTurnCanceled = false;
         specialUltraBoostTurnPending = false;
@@ -194,6 +209,14 @@ public class TurnManager {
 
         lastTurnNotice = noticeBuilder.length() > 0 ? noticeBuilder.toString() : null;
         System.out.println("Turn passed. Active player is now: " + getActivePlayer().getName());
+        // Notify observers only when the active player changes.
+        Player newPlayer = getActivePlayer();
+
+        if (!previousPlayer.equals(newPlayer)) {
+            observerSupport.notifyObservers(
+                new GameEvent(GameEvent.Type.TURN_CHANGED, newPlayer)
+            );
+        }
     }
 
     // Checks the pending roll for Easy, Medium, and UltraBoost turns.

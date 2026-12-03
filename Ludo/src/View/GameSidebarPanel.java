@@ -23,9 +23,11 @@ import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 
 import Model.Player;
+import Model.GameEvent;
+import Model.GameObserver;
 
 /** Rounded sidebar cards. No gameplay logic lives here. */
-public class GameSidebarPanel extends JPanel {
+public class GameSidebarPanel extends JPanel implements GameObserver{
     private static final long serialVersionUID = 1L;
     private final JTextArea statusLabel;
     private final Map<Player, PlayerRow> playerRows = new LinkedHashMap<>();
@@ -82,6 +84,14 @@ public class GameSidebarPanel extends JPanel {
             entry.getValue().setActive(entry.getKey() == activePlayer);
         }
         repaint();
+    }
+    
+    // Highlights the active player when the turn changes.
+    @Override
+    public void update(GameEvent event) {
+        if (event.getType() == GameEvent.Type.TURN_CHANGED) {
+            updateActivePlayer(event.getPlayer());
+        }
     }
 
     private static Color playerColor(String color) {
