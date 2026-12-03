@@ -159,7 +159,10 @@ public class GameController {
 			    // Unregister observers when the game window closes.
 			    currentTurns.removeObserver(currentDicePanel);
 			    currentTurns.removeObserver(currentSidebarPanel);
+			    
 			    currentState.removeObserver(boardPanel);
+			    currentState.removeObserver(currentDicePanel);
+			    currentState.removeObserver(currentSidebarPanel);
 			}
 		});
 
@@ -197,13 +200,20 @@ public class GameController {
 	public void initializeGame(List<Player> players) {
 	    this.turnManager = new TurnManager(players);
 
-	    // Register UI components as turn observers.
 	    if (dicePanel != null) {
 	        turnManager.addObserver(dicePanel);
+
+	        if (gameState != null) {
+	            gameState.addObserver(dicePanel);
+	        }
 	    }
 
 	    if (sidebarPanel != null) {
 	        turnManager.addObserver(sidebarPanel);
+
+	        if (gameState != null) {
+	            gameState.addObserver(sidebarPanel);
+	        }
 	    }
 
 	    refreshActivePlayerUI();
@@ -601,9 +611,6 @@ public class GameController {
 		if (gameTimer != null && gameTimer.isRunning()) {
 			gameTimer.stop();
 		}
-		if (dicePanel != null) {
-			dicePanel.setRollEnabled(false);
-		}
 
 		// Add players according to their finishing order.
 		List<String> rankedNames = new ArrayList<>();
@@ -624,7 +631,6 @@ public class GameController {
 		}
 
 		saveCompletedGameResult(rankedNames);
-		boardPanel.repaint();
 
 		long durationSeconds = gameTimer != null
 				? gameTimer.getElapsedSeconds()
@@ -656,8 +662,9 @@ public class GameController {
 					.append("\n");
 		}
 
-		sidebarPanel.updateStatus("Game Over! Winner: " + rankedNames.get(0));
-
+		// Notify UI observers that the game has ended.
+		gameState.publishGameEnded(finished.get(0));
+		
 		ExitConfirmation.showMessage(
 				gameFrame, "Game Finished!", summary.toString().trim());
 		return true;

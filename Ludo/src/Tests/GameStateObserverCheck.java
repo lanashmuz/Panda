@@ -108,18 +108,38 @@ public class GameStateObserverCheck {
                 && f.events.isEmpty(),
                 "Blocked movement");
 
-        // Test 9: Finishing the final piece updates the ranking.
+        // Test 9: Only the final piece triggers a player finished event.
+        f.events.clear();
+
         for (int i = 1; i < f.redPieces.size(); i++) {
             f.state.markPieceFinished(f.redPieces.get(i));
         }
 
+        check(f.events.size() == 3
+                && f.events.stream().allMatch(e ->
+                        e.getType() == Type.PIECE_MOVED)
+                && !f.red.hasFinishedGame(),
+                "No premature player finish notification");
+
         f.events.clear();
 
         check(f.movement.movePieceDirectToFinish(red, f.state)
-                && f.only(Type.PIECE_MOVED, f.red)
+                && f.events.size() == 2
+                && f.matches(0, Type.PLAYER_FINISHED, f.red)
+                && f.matches(1, Type.PIECE_MOVED, f.red)
                 && f.red.hasFinishedGame()
                 && f.state.getFinishedRanking().equals(List.of(f.red)),
-                "Finish and ranking");
+                "Finish and ranking notifications");
+
+        // Verify that repeated completion checks do not publish another event.
+        f.events.clear();
+
+        f.state.checkAndMarkPlayerFinished(f.red.getColor());
+        f.state.markPieceFinished(red);
+
+        check(f.events.isEmpty()
+                && f.state.getFinishedRanking().equals(List.of(f.red)),
+                "No duplicate player finish notification");
 
         // Test 10: Removed observers receive no more events.
         f.state.removeObserver(f.observer);

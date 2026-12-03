@@ -86,11 +86,16 @@ public class GameSidebarPanel extends JPanel implements GameObserver{
         repaint();
     }
     
-    // Highlights the active player when the turn changes.
+    // Updates the sidebar according to game events.
     @Override
     public void update(GameEvent event) {
+
         if (event.getType() == GameEvent.Type.TURN_CHANGED) {
             updateActivePlayer(event.getPlayer());
+
+        } else if (event.getType() == GameEvent.Type.GAME_ENDED) {
+            updateStatus("Game Over! Winner: "
+                    + event.getPlayer().getName());
         }
     }
 

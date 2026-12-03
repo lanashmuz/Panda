@@ -113,6 +113,12 @@ public class GameState {
 	    observerSupport.removeObserver(observer);
 	}
 	
+	// Notifies observers that the game has ended.
+	public void publishGameEnded(Player winner) {
+	    observerSupport.notifyObservers(
+	            new GameEvent(GameEvent.Type.GAME_ENDED, winner));
+	}
+	
 	// Updates a piece position and notifies observers if it changed.
 	private void changePiecePosition(Piece piece, PiecePosition newPosition, GameEvent.Type eventType) {
 
@@ -346,6 +352,10 @@ public class GameState {
 					}
 					if (!finishedRanking.contains(player)) {
 						finishedRanking.add(player);
+						
+						// Notify observers when a player finishes for the first time.
+					    observerSupport.notifyObservers(
+					            new GameEvent(GameEvent.Type.PLAYER_FINISHED, player));
 					}
 					return true;
 				}

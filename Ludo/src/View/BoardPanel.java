@@ -309,11 +309,14 @@ public class BoardPanel extends JPanel implements GameObserver{
         repaint();
     }
     
-    // Refreshes the board when a piece position changes.
+    // Refreshes the board when the game state changes.
     @Override
     public void update(GameEvent event) {
+
         if (event.getType() == GameEvent.Type.PIECE_MOVED
-                || event.getType() == GameEvent.Type.PIECE_CAPTURED) {
+                || event.getType() == GameEvent.Type.PIECE_CAPTURED
+                || event.getType() == GameEvent.Type.GAME_ENDED) {
+
             repaint();
         }
     }

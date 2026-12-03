@@ -158,11 +158,15 @@ public class DicePanel extends JPanel implements GameObserver{
 		activePlayerLabel.setText("Active Player: " + playerName);
 	}
 
-	// Updates the active player display when the turn changes.
+	// Updates the dice panel according to game events.
 	@Override
 	public void update(GameEvent event) {
+
 	    if (event.getType() == GameEvent.Type.TURN_CHANGED) {
 	        updateActivePlayerDisplay(event.getPlayer().getName());
+
+	    } else if (event.getType() == GameEvent.Type.GAME_ENDED) {
+	        setRollEnabled(false);
 	    }
 	}
 	

@@ -78,6 +78,8 @@ public class GameEndDialogSmokeTest {
         setField(controller, "dicePanel", dice);
         setField(controller, "sidebarPanel", sidebar);
         setField(controller, "gameFrame", frame);
+        controller.initializeGame(players);
+        state.addObserver(boardPanel);
 
         // Complete all but the last player in the given order.
         for (int i = 0; i < count - 1; i++) {
