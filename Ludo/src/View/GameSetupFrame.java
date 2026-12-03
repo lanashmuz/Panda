@@ -79,9 +79,7 @@ public class GameSetupFrame extends JFrame {
 		setContentPane(new SetupPanel());
 		pack();
 		setMinimumSize(new Dimension(800, 500));
-		setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment()
-		        .getMaximumWindowBounds());
-		setExtendedState(JFrame.MAXIMIZED_BOTH);
+		WindowManager.prepare(this);
 	}
 
 	/** Called by GameController; do not change its signature. */
@@ -449,25 +447,25 @@ public class GameSetupFrame extends JFrame {
 		private final String prompt;
 
 		PromptField(String prompt) {
-		    this.prompt = prompt;
-		    setOpaque(false);
-		    setForeground(NAVY);
-		    setCaretColor(BLUE);
-		    setBorder(BorderFactory.createEmptyBorder(3, 14, 3, 12));
+			this.prompt = prompt;
+			setOpaque(false);
+			setForeground(NAVY);
+			setCaretColor(BLUE);
+			setBorder(BorderFactory.createEmptyBorder(3, 14, 3, 12));
 
-		    // Refresh the placeholder when focus changes.
-		    addFocusListener(new java.awt.event.FocusAdapter() {
+			// Refresh the placeholder when focus changes.
+			addFocusListener(new java.awt.event.FocusAdapter() {
 
-		        @Override
-		        public void focusGained(java.awt.event.FocusEvent e) {
-		            repaint();
-		        }
+				@Override
+				public void focusGained(java.awt.event.FocusEvent e) {
+					repaint();
+				}
 
-		        @Override
-		        public void focusLost(java.awt.event.FocusEvent e) {
-		            repaint();
-		        }
-		    });
+				@Override
+				public void focusLost(java.awt.event.FocusEvent e) {
+					repaint();
+				}
+			});
 		}
 
 		@Override

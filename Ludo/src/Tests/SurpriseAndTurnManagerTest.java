@@ -210,7 +210,8 @@ public class SurpriseAndTurnManagerTest {
         Piece redPiece = board.getCastles().get(0).getPieces().get(0);
         state.setBoardPathPosition(redPiece, BoardPathId.PATH_64, 5);
 
-        // Boost = 1 gives 0 steps -> movePieceWithOutcome must return isMoved() == false
+        // Boost = 1 gives 0 steps -> movePieceWithOutcome must return isMoved() ==
+        // false
         state.setPendingDiceResults(4, 1);
         PieceMovement.MoveOutcome outcome = movement.movePieceWithOutcome(redPiece, red, board, state);
         check(!outcome.isMoved(), "Zero-step roll must not count as a move");
@@ -232,7 +233,8 @@ public class SurpriseAndTurnManagerTest {
         turnManager.applyLoseNextTurn(red, true);
         turnManager.finalizeTurn(6);
 
-        // Immediate extra roll is canceled: turn passes to Green, and Red has no extra queued skip
+        // Immediate extra roll is canceled: turn passes to Green, and Red has no extra
+        // queued skip
         check(turnManager.getActivePlayer().equals(green),
                 "Immediate extra turn on 6 must be canceled and turn passed to Green");
         check(turnManager.getPendingSkippedTurns(red) == 0,
@@ -246,27 +248,49 @@ public class SurpriseAndTurnManagerTest {
         Player green = new Player("Bob", "Green");
         TurnManager turnManager = new TurnManager(List.of(red, green));
 
-        // Red rolls 6 (consecutiveSixes becomes 1) and lands on Surprise -> gets Special UltraBoost Turn
-        check(turnManager.processDiceRoll(6), "First 6 is valid");
-        check(turnManager.getConsecutiveSixes() == 1, "Consecutive sixes = 1");
-
+        check(turnManager.processDiceRoll(6), "First regular six is valid");
         turnManager.grantSpecialUltraBoostTurn();
         turnManager.finalizeTurn(6);
+        check(turnManager.isSpecialUltraBoostTurnActive(),
+                "Special roll is active");
 
-        check(turnManager.getActivePlayer().equals(red), "Red stays active for Special UltraBoost Turn");
-        check(turnManager.isSpecialUltraBoostTurnActive(), "Special UltraBoost Turn is active");
-        check(turnManager.getConsecutiveSixes() == 1, "Consecutive sixes remains 1");
-
-        // During the Special UltraBoost Turn, Red rolls a 6 on the Steps Die -> must NOT increment consecutiveSixes!
-        check(turnManager.processDiceRoll(6), "UltraBoost roll is valid");
-        check(turnManager.getConsecutiveSixes() == 1,
-                "Special UltraBoost turn must NOT change consecutive regular 6s count");
-
+        check(turnManager.processDiceRoll(6), "Special six is valid");
         turnManager.finalizeTurn(6);
-        check(turnManager.getActivePlayer().equals(green),
-                "After Special UltraBoost turn completes, turn passes to Green");
 
-        System.out.println("PASS: Special UltraBoost turn preserves consecutive sixes count");
+        check(turnManager.getActivePlayer().equals(red),
+                "Special six must grant another roll to the same player");
+        check(turnManager.canRollDice(red), "Player can roll again");
+        check(!turnManager.isSpecialUltraBoostTurnActive(),
+                "The next roll uses the normal dice for the game difficulty");
+        check(turnManager.getConsecutiveSixes() == 1,
+                "Special six must neither increment nor reset the regular counter");
+
+        check(turnManager.processDiceRoll(6), "Second regular six is valid");
+        check(turnManager.getConsecutiveSixes() == 2,
+                "Regular counter is two");
+        turnManager.finalizeTurn(6);
+
+        check(!turnManager.processDiceRoll(6),
+                "Third regular six is canceled");
+        check(turnManager.getActivePlayer().equals(green),
+                "The turn passes after the third regular six");
+
+        TurnManager penaltyTurns = new TurnManager(List.of(red, green));
+        check(penaltyTurns.processDiceRoll(1), "Regular setup roll is valid");
+        penaltyTurns.grantSpecialUltraBoostTurn();
+        penaltyTurns.finalizeTurn(1);
+        check(penaltyTurns.processDiceRoll(6),
+                "Special six before penalty is valid");
+        penaltyTurns.applyLoseNextTurn(red, true);
+        penaltyTurns.finalizeTurn(6);
+
+        check(penaltyTurns.getActivePlayer().equals(green),
+                "Lose Next Turn cancels the bonus roll from a special six");
+        check(penaltyTurns.getPendingSkippedTurns(red) == 0,
+                "Canceling the bonus must not also skip a future turn");
+
+        System.out.println(
+                "PASS: Special six, regular-six sequence, and penalty cancellation");
     }
 
     private static void testSurpriseLeadingToGameFinish() {

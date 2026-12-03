@@ -1,4 +1,3 @@
-
 package Tests;
 
 import java.util.List;
@@ -6,57 +5,57 @@ import javax.swing.SwingUtilities;
 
 import Model.Question;
 import Model.QuestionService;
-import View.ExitConfirmation;
 import View.QuestionDialog;
 
-/**
- * Tests question display, answer selection, and feedback.
- */
 public class QuestionDialogSmokeTest {
 
-	public static void main(String[] args) {
+    public static void main(String[] args) {
 
-		SwingUtilities.invokeLater(() -> {
+        SwingUtilities.invokeLater(() -> {
 
-			Question question = new Question("Q01", "What does MVC stand for?",
-					List.of("Main View Class", "Model View Controller", "Multiple View Connection",
-							"Model Visual Code"),
-					1, "MVC separates the application into three components.", "Easy", "Software Design", "Lecture");
+            Question question = new Question(
+                    "Q01",
+                    "What does MVC stand for?",
+                    List.of(
+                            "Main View Class",
+                            "Model View Controller",
+                            "Multiple View Connection",
+                            "Model Visual Code"),
+                    1,
+                    "MVC separates the application into three components.",
+                    "Easy",
+                    "Software Design",
+                    "Lecture");
 
-			QuestionDialog dialog = new QuestionDialog(null, question);
-			dialog.setVisible(true);
+            QuestionDialog dialog =
+                    new QuestionDialog(null, question, "Test Player");
 
-			int selectedIndex = dialog.getSelectedAnswerIndex();
+            try {
+                dialog.setVisible(true);
 
-			if (selectedIndex == -1) {
-				throw new AssertionError("No answer was submitted.");
-			}
+                int selectedIndex =
+                        dialog.getSelectedAnswerIndex();
 
-			System.out.println("Selected answer index: " + selectedIndex);
+                if (selectedIndex == -1) {
+                    throw new AssertionError(
+                            "No answer was submitted.");
+                }
 
-			QuestionService service = new QuestionService(difficulty -> List.of(question));
+                QuestionService service = new QuestionService(
+                        difficulty -> List.of(question));
 
-			boolean correct = question.isCorrectAnswer(selectedIndex);
-			int steps = service.calculateMovementSteps(question, selectedIndex);
+                int steps = service.calculateMovementSteps(
+                        question, selectedIndex);
 
-			String stepWord = Math.abs(steps) == 1 ? " step" : " steps";
-			String movement = (correct ? "Move forward " : "Move back ") + Math.abs(steps) + stepWord + ".";
+                System.out.println(
+                        "Correct: "
+                                + question.isCorrectAnswer(selectedIndex)
+                                + "; movement adjustment: "
+                                + steps);
 
-			String message;
-
-			if (correct) {
-				message = "Your piece moves forward " + Math.abs(steps) + stepWord + ".";
-			} else {
-				message = "<html>Your piece moves back " + Math.abs(steps) + stepWord + "." + "<br>Correct answer: "
-						+ question.getOptions().get(question.getCorrectAnswerIndex()) + "</html>";
-			}
-
-			// Display feedback using the game's existing dialog style.
-
-			ExitConfirmation.showAnswerFeedback(dialog, correct, message);
-
-			dialog.dispose();
-
-		});
-	}
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
 }
