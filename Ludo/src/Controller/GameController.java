@@ -116,8 +116,13 @@ public class GameController {
 		gameFrame.setDifficulty(configuration.getDifficulty());
 		gameFrame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
+		// Keep the timer and window associated with this game.
+		final GameTimer currentTimer = gameTimer;
+		final GameFrame currentFrame = gameFrame;
+
 		javax.swing.Timer clockRefresh = new javax.swing.Timer(1000,
-				e -> gameFrame.updateElapsedTime(gameTimer.getElapsedSeconds()));
+		        e -> currentFrame.updateElapsedTime(
+		                currentTimer.getElapsedSeconds()));
 
 		gameState.clearPendingDiceResult();
 
@@ -146,7 +151,7 @@ public class GameController {
 
 				if (ExitConfirmation.confirmExit(gameFrame, !gameEnded)) {
 					clockRefresh.stop();
-					gameTimer.stop();
+					currentTimer.stop();
 					System.exit(0);
 				}
 			}
@@ -154,7 +159,7 @@ public class GameController {
 			@Override
 			public void windowClosed(WindowEvent e) {
 			    clockRefresh.stop();
-			    gameTimer.stop();
+			    currentTimer.stop();
 
 			    // Unregister observers when the game window closes.
 			    currentTurns.removeObserver(currentDicePanel);
@@ -216,7 +221,7 @@ public class GameController {
 	        }
 	    }
 
-	    refreshActivePlayerUI();
+	    initializeActivePlayerUI();
 	}
 
 	public void attemptDiceRoll(Player playerRequestingRoll) {
@@ -354,9 +359,9 @@ public class GameController {
 			Square landedSquare,
 			String surpriseStatusNote) {
 
-		if (checkAndHandleGameEnd(boardPanel)) {
-			movementInProgress = false;
-			return;
+		if (checkAndHandleGameEnd()) {
+		    movementInProgress = false;
+		    return;
 		}
 
 		// Handle question squares.
@@ -595,7 +600,7 @@ public class GameController {
 		return Optional.ofNullable(selected[0]);
 	}
 
-	private boolean checkAndHandleGameEnd(BoardPanel boardPanel) {
+	private boolean checkAndHandleGameEnd() {
 		// Prevent processing and saving an already completed game.
 		if (gameEnded) {
 			return true;
@@ -686,7 +691,7 @@ public class GameController {
 		return notice == null || notice.isBlank() ? "" : " (" + notice + ")";
 	}
 
-	public void refreshActivePlayerUI() {
+	private void initializeActivePlayerUI() {
 		if (turnManager == null) {
 			return;
 		}

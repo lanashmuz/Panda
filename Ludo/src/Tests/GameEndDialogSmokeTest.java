@@ -105,11 +105,11 @@ public class GameEndDialogSmokeTest {
             }
         });
         try {
-            Method end = GameController.class.getDeclaredMethod("checkAndHandleGameEnd", BoardPanel.class);
+            Method end = GameController.class.getDeclaredMethod("checkAndHandleGameEnd");
             end.setAccessible(true);
             System.out.println("Checking " + difficulty + " / " + count + " players. Close the dialog with OK.");
             inspect.start();
-            check(Boolean.TRUE.equals(end.invoke(controller, boardPanel)), "Game did not end");
+            check(Boolean.TRUE.equals(end.invoke(controller)), "Game did not end");
             check(inspected[0], "No visible game-end dialog was inspected");
             for (String line : expected) check(labels.contains(line), "Missing dialog text: " + line);
             System.out.println("PASS: " + difficulty + " / " + count + " players / " + formatted);

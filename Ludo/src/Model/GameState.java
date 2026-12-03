@@ -310,8 +310,6 @@ public class GameState {
 	// returns a piece to its castle
 	public void returnToCastle(Piece piece) {
 
-		getPiecePosition(piece);
-
 		changePiecePosition(
 		        piece,
 		        new PiecePosition(PieceZone.CASTLE, null, -1),
@@ -320,8 +318,6 @@ public class GameState {
 
 	// marks a piece as finished and updates player completion if all 4 pieces finished
 	public void markPieceFinished(Piece piece) {
-
-		getPiecePosition(piece);
 
 		changePiecePosition(
 	            piece,
@@ -371,8 +367,6 @@ public class GameState {
 	
 	// Returns a captured piece to its castle.
 	public void capturePiece(Piece piece) {
-
-	    getPiecePosition(piece);
 
 	    changePiecePosition(
 	            piece,

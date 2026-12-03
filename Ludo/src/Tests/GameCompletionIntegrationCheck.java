@@ -105,7 +105,8 @@ public class GameCompletionIntegrationCheck {
         state.addObserver(endObserver);
         dice.setRollEnabled(true);
         JButton rollButton = (JButton) field(dice, "rollButton").get(dice);
-        Method end = GameController.class.getDeclaredMethod("checkAndHandleGameEnd", BoardPanel.class);
+        Method end = GameController.class.getDeclaredMethod(
+                "checkAndHandleGameEnd");
         end.setAccessible(true);
         int[] dialogs = {0};
         javax.swing.Timer closeDialog = new javax.swing.Timer(50, e -> {
@@ -130,13 +131,13 @@ public class GameCompletionIntegrationCheck {
                 List<Piece> pieces = piecesOf(state, players.get(p));
                 check(pieces.size() == 4, "Expected four pieces per player");
                 for (int i = 0; i < 3; i++) state.markPieceFinished(pieces.get(i));
-                check(!invokeEnd(end, controller, boardPanel), "Game ended before enough players finished");
+                check(!invokeEnd(end, controller), "Game ended before enough players finished");
                 check(timer.isRunning() && rollButton.isEnabled(), "Game controls stopped too early");
                 check(history().equals(previous), "Incomplete game was saved");
                 check(dialogs[0] == 0, "Premature result dialog");
                 if (p > 1) {
                     state.markPieceFinished(pieces.get(3));
-                    check(!invokeEnd(end, controller, boardPanel), "Game ended while at least two players remained");
+                    check(!invokeEnd(end, controller), "Game ended while at least two players remained");
                     check(history().equals(previous), "Incomplete game was saved");
                 } else {
                     state.markPieceFinished(pieces.get(3));
@@ -144,7 +145,7 @@ public class GameCompletionIntegrationCheck {
             }
             check(gameEndEvents.isEmpty(), "Premature game ended notification");
             LocalDateTime before = LocalDateTime.now().withNano(0);
-            check(invokeEnd(end, controller, boardPanel), "Game did not end when N-1 players finished");
+            check(invokeEnd(end, controller), "Game did not end when N-1 players finished");
             LocalDateTime after = LocalDateTime.now().withNano(0);
             check(dialogs[0] == 1, "Expected one game-over dialog");
             // Verify that exactly one completion event was published.
@@ -187,7 +188,7 @@ public class GameCompletionIntegrationCheck {
             check(seconds >= 65L * id, "Unexpected elapsed duration");
             String duration = String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
             check(columns[7].equals(duration), "CSV duration differs from stopped timer");
-            check(invokeEnd(end, controller, boardPanel), "Completed game not recognized");
+            check(invokeEnd(end, controller), "Completed game not recognized");
             check(gameEndEvents.size() == 1, "Duplicate game ended notification");
             check(boardPanel.gameEndNotifications == 1, "Duplicate board completion notification");
             check(history().equals(saved) && dialogs[0] == 1, "Duplicate save or duplicate dialog");
@@ -207,8 +208,11 @@ public class GameCompletionIntegrationCheck {
     private static List<String> history() throws Exception {
         return Files.exists(HISTORY) ? Files.readAllLines(HISTORY) : List.of();
     }
-    private static boolean invokeEnd(Method end, GameController controller, BoardPanel board) throws Exception {
-        return Boolean.TRUE.equals(end.invoke(controller, board));
+    private static boolean invokeEnd(
+            Method end, GameController controller)
+            throws Exception {
+
+        return Boolean.TRUE.equals(end.invoke(controller));
     }
     private static Field field(Object object, String name) throws Exception {
         Field field = object.getClass().getDeclaredField(name);
