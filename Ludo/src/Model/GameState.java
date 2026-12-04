@@ -37,7 +37,8 @@ public class GameState {
 	private boolean pendingUltraBoost;
 	private final Map<Piece, PiecePosition> piecePositions = new HashMap<>(); // maps each piece to its current position
 	private final List<Player> finishedRanking = new ArrayList<>();
-
+	private final ObserverSupport observerSupport = new ObserverSupport(); // Manages observers of game state changes
+	
 	// represents the current position of a piece
 	public static class PiecePosition {
 
@@ -102,6 +103,49 @@ public class GameState {
 		return pendingBoostResult;
 	}
 
+	// Registers an observer for game state changes.
+	public void addObserver(GameObserver observer) {
+	    observerSupport.addObserver(observer);
+	}
+
+	// Removes a registered observer.
+	public void removeObserver(GameObserver observer) {
+	    observerSupport.removeObserver(observer);
+	}
+	
+	// Notifies observers that the game has ended.
+	public void publishGameEnded(Player winner) {
+	    observerSupport.notifyObservers(
+	            new GameEvent(GameEvent.Type.GAME_ENDED, winner));
+	}
+	
+	// Updates a piece position and notifies observers if it changed.
+	private void changePiecePosition(Piece piece, PiecePosition newPosition, GameEvent.Type eventType) {
+
+	    PiecePosition previousPosition = getPiecePosition(piece);
+
+	    boolean positionChanged =
+	            previousPosition.getZone() != newPosition.getZone()
+	            || previousPosition.getPath() != newPosition.getPath()
+	            || previousPosition.getIndex() != newPosition.getIndex();
+
+	    piecePositions.put(piece, newPosition);
+
+	    if (newPosition.getZone() == PieceZone.FINISHED) {
+	        checkAndMarkPlayerFinished(piece.getPlayerColor());
+	    }
+
+	    if (positionChanged) {
+	        Player player = configuration.getPlayers().stream()
+	                .filter(p -> p.getColor().equals(piece.getPlayerColor()))
+	                .findFirst()
+	                .orElse(null);
+
+	        observerSupport.notifyObservers(
+	                new GameEvent(eventType, player));
+	    }
+	}
+	
 	// Returns true when the pending boost roll is from an UltraBoost Die (1-6).
 	public boolean isPendingUltraBoost() {
 		return pendingUltraBoost;
@@ -242,7 +286,10 @@ public class GameState {
 			throw new IllegalArgumentException("Invalid board path index");
 		}
 
-		piecePositions.put(piece, new PiecePosition(PieceZone.BOARD_PATH, path, index));
+		changePiecePosition(
+		        piece,
+		        new PiecePosition(PieceZone.BOARD_PATH, path, index),
+		        GameEvent.Type.PIECE_MOVED);
 	}
 
 	// updates a piece's position on its home path
@@ -254,24 +301,28 @@ public class GameState {
 			throw new IllegalArgumentException("Invalid home path index");
 		}
 
-		piecePositions.put(piece, new PiecePosition(PieceZone.HOME_PATH, null, index));
+		changePiecePosition(
+		        piece,
+		        new PiecePosition(PieceZone.HOME_PATH, null, index),
+		        GameEvent.Type.PIECE_MOVED);
 	}
 
 	// returns a piece to its castle
 	public void returnToCastle(Piece piece) {
 
-		getPiecePosition(piece);
-
-		piecePositions.put(piece, new PiecePosition(PieceZone.CASTLE, null, -1));
+		changePiecePosition(
+		        piece,
+		        new PiecePosition(PieceZone.CASTLE, null, -1),
+		        GameEvent.Type.PIECE_MOVED);
 	}
 
 	// marks a piece as finished and updates player completion if all 4 pieces finished
 	public void markPieceFinished(Piece piece) {
 
-		getPiecePosition(piece);
-
-		piecePositions.put(piece, new PiecePosition(PieceZone.FINISHED, null, -1));
-		checkAndMarkPlayerFinished(piece.getPlayerColor());
+		changePiecePosition(
+	            piece,
+	            new PiecePosition(PieceZone.FINISHED, null, -1),
+	            GameEvent.Type.PIECE_MOVED);
 	}
 
 	// Checks whether all pieces of the given color are finished and records ranking.
@@ -297,6 +348,10 @@ public class GameState {
 					}
 					if (!finishedRanking.contains(player)) {
 						finishedRanking.add(player);
+						
+						// Notify observers when a player finishes for the first time.
+					    observerSupport.notifyObservers(
+					            new GameEvent(GameEvent.Type.PLAYER_FINISHED, player));
 					}
 					return true;
 				}
@@ -308,5 +363,14 @@ public class GameState {
 	// Returns players in the order they completed all 4 pieces.
 	public List<Player> getFinishedRanking() {
 		return List.copyOf(finishedRanking);
+	}
+	
+	// Returns a captured piece to its castle.
+	public void capturePiece(Piece piece) {
+
+	    changePiecePosition(
+	            piece,
+	            new PiecePosition(PieceZone.CASTLE, null, -1),
+	            GameEvent.Type.PIECE_CAPTURED);
 	}
 }

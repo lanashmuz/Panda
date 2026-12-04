@@ -37,6 +37,8 @@ import Model.HomePath;
 import Model.Piece;
 import Model.Square;
 import Model.SquareType;
+import Model.GameEvent;
+import Model.GameObserver;
 
 /**
  * Shared board display for Easy and Medium difficulty.
@@ -45,7 +47,7 @@ import Model.SquareType;
  * Geometry is calculated once and reused for drawing and piece selection.
  * Piece movement is handled by the game logic.
  */
-public class BoardPanel extends JPanel {
+public class BoardPanel extends JPanel implements GameObserver{
 
     private final GameBoard board;
     private GameState gameState;
@@ -307,7 +309,19 @@ public class BoardPanel extends JPanel {
         repaint();
     }
     
- // Captures piece positions before a move.
+    // Refreshes the board when the game state changes.
+    @Override
+    public void update(GameEvent event) {
+
+        if (event.getType() == GameEvent.Type.PIECE_MOVED
+                || event.getType() == GameEvent.Type.PIECE_CAPTURED
+                || event.getType() == GameEvent.Type.GAME_ENDED) {
+
+            repaint();
+        }
+    }
+    
+    // Captures piece positions before a move.
     public Map<Piece, MovementStep> capturePiecePositions() {
         Map<Piece, MovementStep> positions = new LinkedHashMap<>();
 

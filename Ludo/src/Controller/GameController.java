@@ -106,6 +106,7 @@ public class GameController {
 
 		BoardPanel boardPanel = new BoardPanel(board);
 		boardPanel.setGameState(gameState);
+		gameState.addObserver(boardPanel); // Register the board as an observer of game state changes
 
 		this.dicePanel = new DicePanel(this, "Medium".equalsIgnoreCase(configuration.getDifficulty().trim()));
 
@@ -115,8 +116,13 @@ public class GameController {
 		gameFrame.setDifficulty(configuration.getDifficulty());
 		gameFrame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
+		// Keep the timer and window associated with this game.
+		final GameTimer currentTimer = gameTimer;
+		final GameFrame currentFrame = gameFrame;
+
 		javax.swing.Timer clockRefresh = new javax.swing.Timer(1000,
-				e -> gameFrame.updateElapsedTime(gameTimer.getElapsedSeconds()));
+		        e -> currentFrame.updateElapsedTime(
+		                currentTimer.getElapsedSeconds()));
 
 		gameState.clearPendingDiceResult();
 
@@ -129,6 +135,12 @@ public class GameController {
 			}
 		});
 
+		initializeGame(configuration.getPlayers());
+		// Keep references to the observers of this game.
+		final TurnManager currentTurns = turnManager;
+		final DicePanel currentDicePanel = dicePanel;
+		final GameSidebarPanel currentSidebarPanel = sidebarPanel;
+		final GameState currentState = gameState;
 		gameFrame.addWindowListener(new WindowAdapter() {
 
 			@Override
@@ -139,19 +151,26 @@ public class GameController {
 
 				if (ExitConfirmation.confirmExit(gameFrame, !gameEnded)) {
 					clockRefresh.stop();
-					gameTimer.stop();
+					currentTimer.stop();
 					System.exit(0);
 				}
 			}
 
 			@Override
 			public void windowClosed(WindowEvent e) {
-				clockRefresh.stop();
-				gameTimer.stop();
+			    clockRefresh.stop();
+			    currentTimer.stop();
+
+			    // Unregister observers when the game window closes.
+			    currentTurns.removeObserver(currentDicePanel);
+			    currentTurns.removeObserver(currentSidebarPanel);
+			    
+			    currentState.removeObserver(boardPanel);
+			    currentState.removeObserver(currentDicePanel);
+			    currentState.removeObserver(currentSidebarPanel);
 			}
 		});
 
-		initializeGame(configuration.getPlayers());
 
 		boolean movementSupported = hasMovementSupport();
 		dicePanel.setRollEnabled(movementSupported);
@@ -184,8 +203,25 @@ public class GameController {
 	}
 
 	public void initializeGame(List<Player> players) {
-		this.turnManager = new TurnManager(players);
-		refreshActivePlayerUI();
+	    this.turnManager = new TurnManager(players);
+
+	    if (dicePanel != null) {
+	        turnManager.addObserver(dicePanel);
+
+	        if (gameState != null) {
+	            gameState.addObserver(dicePanel);
+	        }
+	    }
+
+	    if (sidebarPanel != null) {
+	        turnManager.addObserver(sidebarPanel);
+
+	        if (gameState != null) {
+	            gameState.addObserver(sidebarPanel);
+	        }
+	    }
+
+	    initializeActivePlayerUI();
 	}
 
 	public void attemptDiceRoll(Player playerRequestingRoll) {
@@ -222,7 +258,6 @@ public class GameController {
 		if (!turnManager.processDiceRoll(stepsResult)) {
 			gameState.clearPendingDiceResult();
 			dicePanel.showRollCancelled();
-			refreshActivePlayerUI();
 
 			String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
 			sidebarPanel.updateStatus(rollingPlayer.getName() + " rolled three 6s! Turn lost." + skipNote + " "
@@ -248,7 +283,6 @@ public class GameController {
 
 		gameState.clearPendingDiceResult();
 		turnManager.finalizeTurn(stepsResult);
-		refreshActivePlayerUI();
 
 		String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
 		boolean rollsAgain = stepsResult == 6
@@ -325,9 +359,9 @@ public class GameController {
 			Square landedSquare,
 			String surpriseStatusNote) {
 
-		if (checkAndHandleGameEnd(boardPanel)) {
-			movementInProgress = false;
-			return;
+		if (checkAndHandleGameEnd()) {
+		    movementInProgress = false;
+		    return;
 		}
 
 		// Handle question squares.
@@ -489,7 +523,6 @@ public class GameController {
 
 		// Finalize the turn after all landing effects are complete.
 		turnManager.finalizeTurn(usedStepsResult);
-		refreshActivePlayerUI();
 
 		String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
 
@@ -567,7 +600,7 @@ public class GameController {
 		return Optional.ofNullable(selected[0]);
 	}
 
-	private boolean checkAndHandleGameEnd(BoardPanel boardPanel) {
+	private boolean checkAndHandleGameEnd() {
 		// Prevent processing and saving an already completed game.
 		if (gameEnded) {
 			return true;
@@ -582,9 +615,6 @@ public class GameController {
 		gameEnded = true;
 		if (gameTimer != null && gameTimer.isRunning()) {
 			gameTimer.stop();
-		}
-		if (dicePanel != null) {
-			dicePanel.setRollEnabled(false);
 		}
 
 		// Add players according to their finishing order.
@@ -606,7 +636,6 @@ public class GameController {
 		}
 
 		saveCompletedGameResult(rankedNames);
-		boardPanel.repaint();
 
 		long durationSeconds = gameTimer != null
 				? gameTimer.getElapsedSeconds()
@@ -638,8 +667,9 @@ public class GameController {
 					.append("\n");
 		}
 
-		sidebarPanel.updateStatus("Game Over! Winner: " + rankedNames.get(0));
-
+		// Notify UI observers that the game has ended.
+		gameState.publishGameEnded(finished.get(0));
+		
 		ExitConfirmation.showMessage(
 				gameFrame, "Game Finished!", summary.toString().trim());
 		return true;
@@ -661,7 +691,7 @@ public class GameController {
 		return notice == null || notice.isBlank() ? "" : " (" + notice + ")";
 	}
 
-	public void refreshActivePlayerUI() {
+	private void initializeActivePlayerUI() {
 		if (turnManager == null) {
 			return;
 		}

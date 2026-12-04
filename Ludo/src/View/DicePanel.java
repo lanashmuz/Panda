@@ -22,9 +22,11 @@ import javax.swing.SwingConstants;
 
 import Controller.GameController;
 import Model.Player;
+import Model.GameEvent;
+import Model.GameObserver;
 
 /** Visual refresh; keeps dice-roll rules in GameController. */
-public class DicePanel extends JPanel {
+public class DicePanel extends JPanel implements GameObserver{
 	private static final long serialVersionUID = 1L;
 	private final JButton rollButton;
 	private final JLabel activePlayerLabel;
@@ -156,6 +158,18 @@ public class DicePanel extends JPanel {
 		activePlayerLabel.setText("Active Player: " + playerName);
 	}
 
+	// Updates the dice panel according to game events.
+	@Override
+	public void update(GameEvent event) {
+
+	    if (event.getType() == GameEvent.Type.TURN_CHANGED) {
+	        updateActivePlayerDisplay(event.getPlayer().getName());
+
+	    } else if (event.getType() == GameEvent.Type.GAME_ENDED) {
+	        setRollEnabled(false);
+	    }
+	}
+	
 	public void updateDiceResultDisplay(int result) {
 		updateDiceResults(result, null, result);
 	}
