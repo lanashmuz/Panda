@@ -14,7 +14,7 @@ public class SpecialUltraBoostTurnStrategy implements SurpriseStrategy {
 
     @Override
     public SurpriseOutcome execute(SurpriseContext context) {
-        context.getTurnManager().grantSpecialUltraBoostTurn();
+    	context.getTurnManager().grantSpecialUltraBoostTurn(context.getActivePlayer());
 
         String msg = "UltraBoost Surprise! " + context.getActivePlayer().getName()
                 + " gets a special extra turn with Steps + UltraBoost dice (1-6)!";
