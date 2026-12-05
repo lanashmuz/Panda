@@ -1,1 +1,3 @@
 /bin/
+# Ignore local game history
+game-history.csv
