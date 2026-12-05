@@ -44,6 +44,7 @@ import View.GameSidebarPanel;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import View.WindowManager;
+import java.io.InputStream;
 
 public class GameController {
 
@@ -121,8 +122,8 @@ public class GameController {
 		final GameFrame currentFrame = gameFrame;
 
 		javax.swing.Timer clockRefresh = new javax.swing.Timer(1000,
-		        e -> currentFrame.updateElapsedTime(
-		                currentTimer.getElapsedSeconds()));
+				e -> currentFrame.updateElapsedTime(
+						currentTimer.getElapsedSeconds()));
 
 		gameState.clearPendingDiceResult();
 
@@ -158,19 +159,18 @@ public class GameController {
 
 			@Override
 			public void windowClosed(WindowEvent e) {
-			    clockRefresh.stop();
-			    currentTimer.stop();
+				clockRefresh.stop();
+				currentTimer.stop();
 
-			    // Unregister observers when the game window closes.
-			    currentTurns.removeObserver(currentDicePanel);
-			    currentTurns.removeObserver(currentSidebarPanel);
-			    
-			    currentState.removeObserver(boardPanel);
-			    currentState.removeObserver(currentDicePanel);
-			    currentState.removeObserver(currentSidebarPanel);
+				// Unregister observers when the game window closes.
+				currentTurns.removeObserver(currentDicePanel);
+				currentTurns.removeObserver(currentSidebarPanel);
+
+				currentState.removeObserver(boardPanel);
+				currentState.removeObserver(currentDicePanel);
+				currentState.removeObserver(currentSidebarPanel);
 			}
 		});
-
 
 		boolean movementSupported = hasMovementSupport();
 		dicePanel.setRollEnabled(movementSupported);
@@ -189,39 +189,42 @@ public class GameController {
 
 	// Initializes the question system using the Excel question repository.
 	private void initializeQuestionSystem() throws IOException {
+		try (InputStream input = GameController.class
+				.getResourceAsStream("/question_Panda.xlsx")) {
 
-		Path filePath = Path.of("..", "question_Panda.xlsx");
+			if (input == null) {
+				throw new IOException(
+						"Missing question_Panda.xlsx in the application.");
+			}
 
-		// Load questions through the repository interface.
-		QuestionRepository repository = new ExcelQuestionAdapter(Files.newInputStream(filePath));
+			QuestionRepository repository = new ExcelQuestionAdapter(input);
 
-		// Create the service responsible for question logic.
-		QuestionService service = new QuestionService(repository);
+			QuestionService service = new QuestionService(repository);
 
-		// Create the controller responsible for question presentation.
-		this.questionController = new QuestionController(service);
+			this.questionController = new QuestionController(service);
+		}
 	}
 
 	public void initializeGame(List<Player> players) {
-	    this.turnManager = new TurnManager(players);
+		this.turnManager = new TurnManager(players);
 
-	    if (dicePanel != null) {
-	        turnManager.addObserver(dicePanel);
+		if (dicePanel != null) {
+			turnManager.addObserver(dicePanel);
 
-	        if (gameState != null) {
-	            gameState.addObserver(dicePanel);
-	        }
-	    }
+			if (gameState != null) {
+				gameState.addObserver(dicePanel);
+			}
+		}
 
-	    if (sidebarPanel != null) {
-	        turnManager.addObserver(sidebarPanel);
+		if (sidebarPanel != null) {
+			turnManager.addObserver(sidebarPanel);
 
-	        if (gameState != null) {
-	            gameState.addObserver(sidebarPanel);
-	        }
-	    }
+			if (gameState != null) {
+				gameState.addObserver(sidebarPanel);
+			}
+		}
 
-	    initializeActivePlayerUI();
+		initializeActivePlayerUI();
 	}
 
 	public void attemptDiceRoll(Player playerRequestingRoll) {
@@ -360,14 +363,14 @@ public class GameController {
 			String surpriseStatusNote) {
 
 		if (checkAndHandleGameEnd()) {
-		    movementInProgress = false;
-		    return;
+			movementInProgress = false;
+			return;
 		}
 
 		// Handle question squares.
 		if (landedSquare != null
-		        && landedSquare.getType().isQuestionSquare()
-		        && questionController != null) {
+				&& landedSquare.getType().isQuestionSquare()
+				&& questionController != null) {
 
 			int questionSteps = questionController.askQuestion(
 					SwingUtilities.getWindowAncestor(boardPanel),
@@ -428,10 +431,10 @@ public class GameController {
 
 		// Handle surprise squares.
 		if (landedSquare != null
-		        && landedSquare.getType() == SquareType.SURPRISE) {
+				&& landedSquare.getType() == SquareType.SURPRISE) {
 
 			boolean hasImmediateExtraTurn = turnManager.hasImmediateExtraTurn(
-			        landingPlayer, usedStepsResult);
+					landingPlayer, usedStepsResult);
 
 			SurpriseContext context = new SurpriseContext(
 					board, gameState, pieceMovement, turnManager,
@@ -528,23 +531,23 @@ public class GameController {
 
 		if (turnManager.isSpecialUltraBoostTurnActive()) {
 
-		    sidebarPanel.updateStatus(
-		            nextPlayer.getName()
-		                    + ", roll Steps + UltraBoost dice for your special turn!"
-		                    + surpriseStatusNote);
+			sidebarPanel.updateStatus(
+					nextPlayer.getName()
+							+ ", roll Steps + UltraBoost dice for your special turn!"
+							+ surpriseStatusNote);
 
 		} else if (nextPlayer.equals(activePlayer)) {
 
-		    sidebarPanel.updateStatus(
-		            nextPlayer.getName()
-		                    + ", roll again!" + surpriseStatusNote);
+			sidebarPanel.updateStatus(
+					nextPlayer.getName()
+							+ ", roll again!" + surpriseStatusNote);
 
 		} else {
 
-		    sidebarPanel.updateStatus(
-		            activePlayer.getName()
-		                    + " moved a piece." + surpriseStatusNote
-		                    + skipNote + " " + nextPlayer.getName() + "'s turn.");
+			sidebarPanel.updateStatus(
+					activePlayer.getName()
+							+ " moved a piece." + surpriseStatusNote
+							+ skipNote + " " + nextPlayer.getName() + "'s turn.");
 		}
 
 		movementInProgress = false;
@@ -669,11 +672,11 @@ public class GameController {
 		// Notify UI observers that the game has ended.
 		// Inform the user if the completed result could not be saved.
 		if (!historySaved) {
-		    summary.append(
-		            "\nWarning: Game results could not be saved to game history.");
+			summary.append(
+					"\nWarning: Game results could not be saved to game history.");
 		}
 		gameState.publishGameEnded(finished.get(0));
-		
+
 		ExitConfirmation.showMessage(
 				gameFrame, "Game Finished!", summary.toString().trim());
 		return true;
@@ -682,30 +685,47 @@ public class GameController {
 	// Saves the completed game and reports whether saving succeeded.
 	private boolean saveCompletedGameResult(List<String> rankedNames) {
 
-	    try {
-	        GameResultCsvWriter writer =
-	                new GameResultCsvWriter(Path.of("game-history.csv"));
+		try {
+			GameResultCsvWriter writer = new GameResultCsvWriter(resolveHistoryPath());
 
-	        long nextId = writer.getNextGameId();
+			long nextId = writer.getNextGameId();
 
-	        GameResult result = new GameResult(
-	                nextId,
-	                gameState.getConfiguration().getDifficulty(),
-	                LocalDateTime.now(),
-	                rankedNames,
-	                gameTimer != null ? gameTimer.getElapsedSeconds() : 0);
+			GameResult result = new GameResult(
+					nextId,
+					gameState.getConfiguration().getDifficulty(),
+					LocalDateTime.now(),
+					rankedNames,
+					gameTimer != null ? gameTimer.getElapsedSeconds() : 0);
 
-	        writer.append(result);
+			writer.append(result);
 
-	        return true;
+			return true;
 
-	    } catch (IOException ex) {
+		} catch (IOException ex) {
 
-	        System.err.println(
-	                "Could not save game history: " + ex.getMessage());
+			System.err.println(
+					"Could not save game history: " + ex.getMessage());
 
-	        return false;
-	    }
+			return false;
+		}
+	}
+
+	private static Path resolveHistoryPath() throws IOException {
+		try {
+			Path location = Path.of(
+					GameController.class.getProtectionDomain()
+							.getCodeSource().getLocation().toURI());
+
+			if (Files.isRegularFile(location)) {
+				return location.getParent().resolve("game-history.csv");
+			}
+
+			return Path.of("game-history.csv").toAbsolutePath();
+
+		} catch (java.net.URISyntaxException e) {
+			throw new IOException(
+					"Cannot locate the game history folder.", e);
+		}
 	}
 
 	private String formatTurnNotice(String notice) {
