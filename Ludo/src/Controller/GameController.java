@@ -366,8 +366,8 @@ public class GameController {
 
 		// Handle question squares.
 		if (landedSquare != null
-				&& landedSquare.getType().isQuestionSquare()
-				&& questionController != null) {
+		        && landedSquare.getType().isQuestionSquare()
+		        && questionController != null) {
 
 			int questionSteps = questionController.askQuestion(
 					SwingUtilities.getWindowAncestor(boardPanel),
@@ -428,12 +428,10 @@ public class GameController {
 
 		// Handle surprise squares.
 		if (landedSquare != null
-				&& landedSquare.getType() == SquareType.SURPRISE
-				&& landingPlayer == activePlayer) {
+		        && landedSquare.getType() == SquareType.SURPRISE) {
 
-			boolean hasImmediateExtraTurn = usedStepsResult == 6
-					&& turnManager.getConsecutiveSixes() < 3
-					&& !activePlayer.hasFinishedGame();
+			boolean hasImmediateExtraTurn = turnManager.hasImmediateExtraTurn(
+			        landingPlayer, usedStepsResult);
 
 			SurpriseContext context = new SurpriseContext(
 					board, gameState, pieceMovement, turnManager,
@@ -530,22 +528,23 @@ public class GameController {
 
 		if (turnManager.isSpecialUltraBoostTurnActive()) {
 
-			sidebarPanel.updateStatus(
-					activePlayer.getName()
-							+ " triggered a Special UltraBoost Turn! Roll Steps + UltraBoost dice!");
+		    sidebarPanel.updateStatus(
+		            nextPlayer.getName()
+		                    + ", roll Steps + UltraBoost dice for your special turn!"
+		                    + surpriseStatusNote);
 
 		} else if (nextPlayer.equals(activePlayer)) {
 
-			sidebarPanel.updateStatus(
-					activePlayer.getName()
-							+ " rolled 6! Roll again." + surpriseStatusNote);
+		    sidebarPanel.updateStatus(
+		            nextPlayer.getName()
+		                    + ", roll again!" + surpriseStatusNote);
 
 		} else {
 
-			sidebarPanel.updateStatus(
-					activePlayer.getName()
-							+ " moved a piece." + surpriseStatusNote
-							+ skipNote + " " + nextPlayer.getName() + "'s turn.");
+		    sidebarPanel.updateStatus(
+		            activePlayer.getName()
+		                    + " moved a piece." + surpriseStatusNote
+		                    + skipNote + " " + nextPlayer.getName() + "'s turn.");
 		}
 
 		movementInProgress = false;
