@@ -634,7 +634,7 @@ public class GameController {
 			}
 		}
 
-		saveCompletedGameResult(rankedNames);
+		boolean historySaved = saveCompletedGameResult(rankedNames);
 
 		long durationSeconds = gameTimer != null
 				? gameTimer.getElapsedSeconds()
@@ -667,6 +667,11 @@ public class GameController {
 		}
 
 		// Notify UI observers that the game has ended.
+		// Inform the user if the completed result could not be saved.
+		if (!historySaved) {
+		    summary.append(
+		            "\nWarning: Game results could not be saved to game history.");
+		}
 		gameState.publishGameEnded(finished.get(0));
 		
 		ExitConfirmation.showMessage(
@@ -674,16 +679,33 @@ public class GameController {
 		return true;
 	}
 
-	private void saveCompletedGameResult(List<String> rankedNames) {
-		try {
-			GameResultCsvWriter writer = new GameResultCsvWriter(Path.of("game-history.csv"));
-			long nextId = writer.getNextGameId();
-			GameResult result = new GameResult(nextId, gameState.getConfiguration().getDifficulty(),
-					LocalDateTime.now(), rankedNames, gameTimer != null ? gameTimer.getElapsedSeconds() : 0);
-			writer.append(result);
-		} catch (IOException ex) {
-			System.err.println("Could not save game history: " + ex.getMessage());
-		}
+	// Saves the completed game and reports whether saving succeeded.
+	private boolean saveCompletedGameResult(List<String> rankedNames) {
+
+	    try {
+	        GameResultCsvWriter writer =
+	                new GameResultCsvWriter(Path.of("game-history.csv"));
+
+	        long nextId = writer.getNextGameId();
+
+	        GameResult result = new GameResult(
+	                nextId,
+	                gameState.getConfiguration().getDifficulty(),
+	                LocalDateTime.now(),
+	                rankedNames,
+	                gameTimer != null ? gameTimer.getElapsedSeconds() : 0);
+
+	        writer.append(result);
+
+	        return true;
+
+	    } catch (IOException ex) {
+
+	        System.err.println(
+	                "Could not save game history: " + ex.getMessage());
+
+	        return false;
+	    }
 	}
 
 	private String formatTurnNotice(String notice) {
