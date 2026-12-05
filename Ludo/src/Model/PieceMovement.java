@@ -616,49 +616,76 @@ public class PieceMovement {
         return applyMoveWithOutcome(piece, target, actualSteps, board, state);
     }
 
-    /**
-     * Moves a piece backward up to {@code steps} squares.
-     * If an opposing Double Block is encountered, the piece stops on the square
-     * immediately preceding the Double Block.
-     */
-    public MoveOutcome movePieceBackwardWithOutcome(
+    // Resolves backward movement without changing the game state.
+    private MoveTarget resolveBackwardMove(
             Piece piece, int steps,
             GameBoard board, GameState state) {
 
         if (piece == null || board == null || state == null
                 || steps <= 0
                 || !state.getPieces().contains(piece)) {
-            return MoveOutcome.notMoved();
+            return null;
         }
 
         PiecePosition pos = state.getPiecePosition(piece);
 
         if (pos.getZone() != PieceZone.BOARD_PATH) {
-            return MoveOutcome.notMoved();
+            return null;
         }
 
-        MoveTarget current = new MoveTarget(pos.getZone(), pos.getPath(), pos.getIndex());
+        MoveTarget current = new MoveTarget(
+                pos.getZone(), pos.getPath(), pos.getIndex());
+
         int actualSteps = 0;
 
         for (int step = 0; step < steps; step++) {
+
             MoveTarget candidate = previousStep(current, piece, board);
+
             if (candidate == null) {
                 break;
             }
+
             if (candidate.zone == PieceZone.BOARD_PATH
-                    && hasOpposingDoubleBlock(piece, candidate.path, candidate.index, state)) {
+                    && hasOpposingDoubleBlock(
+                            piece, candidate.path, candidate.index, state)) {
                 break;
             }
+
             current = candidate;
             actualSteps++;
         }
 
         if (actualSteps == 0) {
+            return null;
+        }
+
+        return new MoveTarget(
+                current.zone, current.path, current.index, actualSteps);
+    }
+
+    // Checks whether a piece can move at least one legal step backward.
+    public boolean canMoveBackward(
+            Piece piece, int steps,
+            GameBoard board, GameState state) {
+
+        return resolveBackwardMove(piece, steps, board, state) != null;
+    }
+
+    // Executes the resolved backward movement.
+    public MoveOutcome movePieceBackwardWithOutcome(
+            Piece piece, int steps,
+            GameBoard board, GameState state) {
+
+        MoveTarget target = resolveBackwardMove(
+                piece, steps, board, state);
+
+        if (target == null) {
             return MoveOutcome.notMoved();
         }
 
         return applyMoveWithOutcome(
-                piece, current, actualSteps, board, state, true);
+                piece, target, target.actualStepsMoved, board, state, true);
     }
 
     // Moves a specific piece backward according to the game rules.
