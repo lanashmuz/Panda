@@ -3,6 +3,7 @@ package Controller;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -709,9 +710,31 @@ public class GameController {
 		}
 	}
 
-	// Resolves the local game history file.
+	// Resolves the history file next to the JAR or in the working directory.
 	private static Path resolveHistoryPath() {
-	    return Path.of("data", "game-history.csv").toAbsolutePath();
+
+	    Path directory = Path.of("").toAbsolutePath();
+
+	    String classPath = System.getProperty("java.class.path", "");
+
+	    // Locate the executable JAR.
+	    if (!classPath.isBlank()
+	            && !classPath.contains(java.io.File.pathSeparator)) {
+
+	        Path location = Path.of(classPath)
+	                .toAbsolutePath().normalize();
+
+	        if (Files.isRegularFile(location)
+	                && location.toString()
+	                    .toLowerCase(java.util.Locale.ROOT)
+	                    .endsWith(".jar")) {
+
+	            directory = location.getParent();
+	        }
+	    }
+
+	    return directory.resolve("data")
+	                    .resolve("game-history.csv");
 	}
 
 	private String formatTurnNotice(String notice) {
