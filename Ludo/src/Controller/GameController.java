@@ -3,7 +3,6 @@ package Controller;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -710,22 +709,9 @@ public class GameController {
 		}
 	}
 
-	private static Path resolveHistoryPath() throws IOException {
-		try {
-			Path location = Path.of(
-					GameController.class.getProtectionDomain()
-							.getCodeSource().getLocation().toURI());
-
-			if (Files.isRegularFile(location)) {
-				return location.getParent().resolve("game-history.csv");
-			}
-
-			return Path.of("game-history.csv").toAbsolutePath();
-
-		} catch (java.net.URISyntaxException e) {
-			throw new IOException(
-					"Cannot locate the game history folder.", e);
-		}
+	// Resolves the local game history file.
+	private static Path resolveHistoryPath() {
+	    return Path.of("data", "game-history.csv").toAbsolutePath();
 	}
 
 	private String formatTurnNotice(String notice) {
