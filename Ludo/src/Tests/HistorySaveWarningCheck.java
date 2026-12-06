@@ -25,17 +25,17 @@ public class HistorySaveWarningCheck {
                         runCase("Easy", 2, 65, false);
 
                         check(Files.readAllLines(
-                                Path.of("game-history.csv")).size() == 2,
+                        		Path.of("data", "game-history.csv")).size() == 2,
                                 "Successful result not saved");
 
                         Files.writeString(
-                                Path.of("game-history.csv"),
+                        		Path.of("data", "game-history.csv"),
                                 "invalid_header\n");
 
                         runCase("Medium", 4, 1115, true);
 
                         check(Files.readString(
-                                Path.of("game-history.csv"))
+                        		Path.of("data", "game-history.csv"))
                                 .equals("invalid_header\n"),
                                 "Invalid history overwritten");
 
@@ -99,10 +99,9 @@ public class HistorySaveWarningCheck {
             }
 
         } finally {
-            Files.deleteIfExists(
-                    temp.resolve("game-history.csv"));
-
-            Files.deleteIfExists(temp);
+        	Files.deleteIfExists(temp.resolve("data").resolve("game-history.csv"));
+        	Files.deleteIfExists(temp.resolve("data"));
+        	Files.deleteIfExists(temp);
         }
     }
 

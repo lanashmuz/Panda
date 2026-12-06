@@ -17,7 +17,7 @@ import javax.swing.*;
 
 /** US-07: integration of game completion, final ranking and CSV persistence. */
 public class GameCompletionIntegrationCheck {
-    private static final Path HISTORY = Path.of("game-history.csv");
+	private static final Path HISTORY = Path.of("data", "game-history.csv");
     private static final String HEADER = "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),"
             + "1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration(HH:MM:SS)";
 
@@ -65,6 +65,7 @@ public class GameCompletionIntegrationCheck {
         } finally {
             if (process.isAlive()) { process.destroyForcibly(); process.waitFor(); }
             Files.deleteIfExists(temp.resolve(HISTORY));
+            Files.deleteIfExists(temp.resolve("data"));
             Files.deleteIfExists(temp);
         }
     }

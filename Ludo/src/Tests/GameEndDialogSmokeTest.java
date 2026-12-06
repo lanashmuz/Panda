@@ -50,8 +50,9 @@ public class GameEndDialogSmokeTest {
             int exit = new ProcessBuilder(command).directory(temp.toFile()).inheritIO().start().waitFor();
             check(exit == 0, "Game end dialog test failed.");
         } finally {
-            Files.deleteIfExists(temp.resolve("game-history.csv"));
-            Files.deleteIfExists(temp);
+        	Files.deleteIfExists(temp.resolve("data").resolve("game-history.csv"));
+        	Files.deleteIfExists(temp.resolve("data"));
+        	Files.deleteIfExists(temp);
         }
     }
 
