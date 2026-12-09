@@ -26,7 +26,7 @@ import Model.GameEvent;
 import Model.GameObserver;
 
 /** Visual refresh; keeps dice-roll rules in GameController. */
-public class DicePanel extends JPanel implements GameObserver{
+public class DicePanel extends JPanel implements GameObserver {
 	private static final long serialVersionUID = 1L;
 	private final JButton rollButton;
 	private final JLabel activePlayerLabel;
@@ -162,14 +162,14 @@ public class DicePanel extends JPanel implements GameObserver{
 	@Override
 	public void update(GameEvent event) {
 
-	    if (event.getType() == GameEvent.Type.TURN_CHANGED) {
-	        updateActivePlayerDisplay(event.getPlayer().getName());
+		if (event.getType() == GameEvent.Type.TURN_CHANGED) {
+			updateActivePlayerDisplay(event.getPlayer().getName());
 
-	    } else if (event.getType() == GameEvent.Type.GAME_ENDED) {
-	        setRollEnabled(false);
-	    }
+		} else if (event.getType() == GameEvent.Type.GAME_ENDED) {
+			setRollEnabled(false);
+		}
 	}
-	
+
 	public void updateDiceResultDisplay(int result) {
 		updateDiceResults(result, null, result);
 	}
@@ -203,11 +203,15 @@ public class DicePanel extends JPanel implements GameObserver{
 		repaint();
 	}
 
+	public void showUltraBoostCaption() {
+		boostCaptionLabel.setText("ULTRABOOST");
+		boostCaptionLabel.setForeground(new Color(142, 45, 185));
+	}
+
 	public void updateUltraBoostResults(
 			int stepsResult, int ultraBoostResult, int sharedSteps) {
 
-		boostCaptionLabel.setText("ULTRABOOST");
-		boostCaptionLabel.setForeground(new Color(142, 45, 185));
+		showUltraBoostCaption();
 
 		if (boostBox.getParent() != diceRow) {
 			diceRow.setLayout(new java.awt.GridLayout(1, 2, 8, 0));
