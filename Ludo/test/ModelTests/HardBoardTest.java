@@ -51,6 +51,37 @@ public class HardBoardTest {
         assertArrows(board.getPath(BoardPathId.PATH_72), 65, 11, 29, 47);
     }
 
+    @Test
+    public void placesTwelveSafeSquaresOnSharedPaths() {
+        HardBoard board = createBoard();
+
+        assertEquals(12L, countSquares(board, SquareType.SAFE));
+    }
+
+    @Test
+    public void placesThreeSurpriseSquaresOnSharedPaths() {
+        HardBoard board = createBoard();
+
+        assertEquals(3L, countSquares(board, SquareType.SURPRISE));
+    }
+
+    @Test
+    public void placesThreeQuestionSquaresForEachDifficulty() {
+        HardBoard board = createBoard();
+
+        assertEquals(3L, countSquares(board, SquareType.QUESTION_EASY));
+        assertEquals(3L, countSquares(board, SquareType.QUESTION_MEDIUM));
+        assertEquals(3L, countSquares(board, SquareType.QUESTION_HARD));
+    }
+
+    private static long countSquares(HardBoard board, SquareType type) {
+        return board.getPaths().values().stream()
+                .flatMap(List::stream)
+                .filter(square -> square.getType() == type)
+                .count();
+    }
+
+
     private static HardBoard createBoard() {
         GameConfiguration configuration = new GameConfiguration(
                 List.of(new Player("Player 1", "Red"),
