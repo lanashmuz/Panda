@@ -1,14 +1,17 @@
 package ModelTests;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 import java.util.List;
 
 import org.junit.Test;
 
+import Model.Castle;
 import Model.GameConfiguration;
 import Model.GameState.BoardPathId;
 import Model.HardBoard;
+import Model.HomePath;
 import Model.Player;
 import Model.Square;
 import Model.SquareType;
@@ -73,6 +76,79 @@ public class HardBoardTest {
         assertEquals(3L, countSquares(board, SquareType.QUESTION_MEDIUM));
         assertEquals(3L, countSquares(board, SquareType.QUESTION_HARD));
     }
+
+    @Test
+    public void keepsSquareIndexesLocalToEachPath() {
+        HardBoard board = createBoard();
+
+        for (List<Square> path : board.getPaths().values()) {
+            for (int index = 0; index < path.size(); index++) {
+                assertEquals(index, path.get(index).getIndex());
+            }
+        }
+    }
+
+    @Test
+    public void createsOneCastleWithFourPiecesPerPlayer() {
+        List<Player> players = List.of(
+                new Player("Player 1", "Red"),
+                new Player("Player 2", "Green"),
+                new Player("Player 3", "Yellow"),
+                new Player("Player 4", "Blue"));
+
+        for (int playerCount = 2; playerCount <= 4; playerCount++) {
+            List<Player> activePlayers = players.subList(0, playerCount);
+            HardBoard board = new HardBoard(
+                    new GameConfiguration(activePlayers, "Hard"));
+            List<Castle> castles = board.getCastles();
+
+            assertEquals(playerCount, castles.size());
+            for (int index = 0; index < playerCount; index++) {
+                String color = activePlayers.get(index).getColor();
+                Castle castle = castles.get(index);
+
+                assertEquals(color, castle.getPlayerColor());
+
+                List<String> pieceColors = castle.getPieces().stream()
+                        .map(piece -> piece.getPlayerColor())
+                        .toList();
+                assertEquals(List.of(color, color, color, color), pieceColors);
+            }
+        }
+    }
+
+    @Test
+    public void createsSixHomeSquaresForEachActivePlayer() {
+        List<HomePath> homePaths = createBoard().getHomePaths();
+        List<String> expectedColors = List.of("Red", "Green");
+
+        assertEquals(expectedColors.size(), homePaths.size());
+
+        for (int player = 0; player < expectedColors.size(); player++) {
+            HomePath home = homePaths.get(player);
+            String color = expectedColors.get(player);
+            List<Square> squares = home.getSquares();
+
+            assertEquals(color, home.getPlayerColor());
+            assertEquals(6, squares.size());
+            for (int index = 0; index < squares.size(); index++) {
+                assertSquare(squares, index, SquareType.HOME, color);
+            }
+        }
+    }
+
+    @Test
+    public void exposesSharedPathsAsReadOnly() {
+        HardBoard board = createBoard();
+
+        for (List<Square> path : board.getPaths().values()) {
+            assertThrows(UnsupportedOperationException.class, path::clear);
+        }
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> board.getPaths().clear());
+    }
+
 
     private static long countSquares(HardBoard board, SquareType type) {
         return board.getPaths().values().stream()
