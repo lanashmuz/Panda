@@ -2,3 +2,12 @@
 /test-bin/
 # Ignore local game history
 game-history.csv
+
+# Local encryption keys and configuration
+/local-config/
+
+# Runtime encrypted question bank
+/data/questions.enc
+
+# Temporary and backup question bank files
+/data/questions.enc.*
