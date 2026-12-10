@@ -110,7 +110,10 @@ public class GameController {
 		boardPanel.setGameState(gameState);
 		gameState.addObserver(boardPanel); // Register the board as an observer of game state changes
 
-		this.dicePanel = new DicePanel(this, "Medium".equalsIgnoreCase(configuration.getDifficulty().trim()));
+		this.dicePanel = new DicePanel(this, medium || hard);
+		if (hard) {
+			this.dicePanel.showUltraBoostCaption();
+		}
 
 		this.sidebarPanel = new GameSidebarPanel(configuration.getPlayers(), dicePanel);
 
@@ -764,12 +767,12 @@ public class GameController {
 		if (gameState == null) {
 			return false;
 		}
-	
+
 		String difficulty = gameState.getConfiguration().getDifficulty();
 		if (difficulty == null) {
 			return false;
 		}
-	
+
 		String mode = difficulty.trim();
 		return "Easy".equalsIgnoreCase(mode)
 				|| "Medium".equalsIgnoreCase(mode)
