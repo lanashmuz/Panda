@@ -205,7 +205,7 @@ public class GameSetupFrame extends JFrame {
 
 			difficultyButtons[0] = new DifficultyButton("Easy", true);
 			difficultyButtons[1] = new DifficultyButton("Medium", true);
-			difficultyButtons[2] = new DifficultyButton("Hard", false);
+			difficultyButtons[2] = new DifficultyButton("Hard", true);
 
 			// Keep exactly one supported difficulty selected.
 			for (DifficultyButton button : difficultyButtons) {

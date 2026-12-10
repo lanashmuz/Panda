@@ -76,20 +76,21 @@ public class GameController {
 
 		// Reset the question controller for each new game.
 		this.questionController = null;
+		String difficulty = configuration.getDifficulty().trim();
+		boolean medium = "Medium".equalsIgnoreCase(difficulty);
+		boolean hard = "Hard".equalsIgnoreCase(difficulty);
 
 		// Initialize questions only for supported games
 		// that contain question squares.
-		if ("Medium".equalsIgnoreCase(configuration.getDifficulty().trim())) {
-
+		if (medium || hard) {
 			try {
 				initializeQuestionSystem();
-
 			} catch (IOException | RuntimeException e) {
-
 				// Prevent starting a game without a valid question repository.
-				ExitConfirmation.showWarning(setupFrame, "Question Repository Error",
+				ExitConfirmation.showWarning(
+						setupFrame,
+						"Question Repository Error",
 						"Failed to load the question repository.");
-
 				return;
 			}
 		}
@@ -109,7 +110,10 @@ public class GameController {
 		boardPanel.setGameState(gameState);
 		gameState.addObserver(boardPanel); // Register the board as an observer of game state changes
 
-		this.dicePanel = new DicePanel(this, "Medium".equalsIgnoreCase(configuration.getDifficulty().trim()));
+		this.dicePanel = new DicePanel(this, medium || hard);
+		if (hard) {
+			this.dicePanel.showUltraBoostCaption();
+		}
 
 		this.sidebarPanel = new GameSidebarPanel(configuration.getPlayers(), dicePanel);
 
@@ -237,14 +241,15 @@ public class GameController {
 		Player rollingPlayer = turnManager.getActivePlayer();
 
 		int stepsResult = stepsDie.roll();
-		boolean isUltraBoostTurn = turnManager.isSpecialUltraBoostTurnActive();
-
-		boolean medium = "Medium".equalsIgnoreCase(gameState.getConfiguration().getDifficulty().trim());
+		String difficulty = gameState.getConfiguration().getDifficulty().trim();
+		boolean medium = "Medium".equalsIgnoreCase(difficulty);
+		boolean useUltraBoost = "Hard".equalsIgnoreCase(difficulty)
+				|| turnManager.isSpecialUltraBoostTurnActive();
 
 		Integer boostResult;
 		int sharedSteps;
 
-		if (isUltraBoostTurn) {
+		if (useUltraBoost) {
 			boostResult = ultraBoostDie.roll();
 			sharedSteps = pieceMovement.calculateUltraBoostSteps(stepsResult, boostResult);
 			dicePanel.updateUltraBoostResults(stepsResult, boostResult, sharedSteps);
@@ -270,7 +275,7 @@ public class GameController {
 			return;
 		}
 
-		if (isUltraBoostTurn) {
+		if (useUltraBoost) {
 			gameState.setPendingUltraBoostResults(stepsResult, boostResult);
 		} else if (boostResult == null) {
 			gameState.setPendingDiceResult(stepsResult);
@@ -713,28 +718,28 @@ public class GameController {
 	// Resolves the history file next to the JAR or in the working directory.
 	private static Path resolveHistoryPath() {
 
-	    Path directory = Path.of("").toAbsolutePath();
+		Path directory = Path.of("").toAbsolutePath();
 
-	    String classPath = System.getProperty("java.class.path", "");
+		String classPath = System.getProperty("java.class.path", "");
 
-	    // Locate the executable JAR.
-	    if (!classPath.isBlank()
-	            && !classPath.contains(java.io.File.pathSeparator)) {
+		// Locate the executable JAR.
+		if (!classPath.isBlank()
+				&& !classPath.contains(java.io.File.pathSeparator)) {
 
-	        Path location = Path.of(classPath)
-	                .toAbsolutePath().normalize();
+			Path location = Path.of(classPath)
+					.toAbsolutePath().normalize();
 
-	        if (Files.isRegularFile(location)
-	                && location.toString()
-	                    .toLowerCase(java.util.Locale.ROOT)
-	                    .endsWith(".jar")) {
+			if (Files.isRegularFile(location)
+					&& location.toString()
+							.toLowerCase(java.util.Locale.ROOT)
+							.endsWith(".jar")) {
 
-	            directory = location.getParent();
-	        }
-	    }
+				directory = location.getParent();
+			}
+		}
 
-	    return directory.resolve("data")
-	                    .resolve("game-history.csv");
+		return directory.resolve("data")
+				.resolve("game-history.csv");
 	}
 
 	private String formatTurnNotice(String notice) {
@@ -764,9 +769,14 @@ public class GameController {
 		}
 
 		String difficulty = gameState.getConfiguration().getDifficulty();
+		if (difficulty == null) {
+			return false;
+		}
 
-		return difficulty != null
-				&& ("Easy".equalsIgnoreCase(difficulty.trim()) || "Medium".equalsIgnoreCase(difficulty.trim()));
+		String mode = difficulty.trim();
+		return "Easy".equalsIgnoreCase(mode)
+				|| "Medium".equalsIgnoreCase(mode)
+				|| "Hard".equalsIgnoreCase(mode);
 	}
 
 	public TurnManager getTurnManager() {

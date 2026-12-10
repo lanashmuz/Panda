@@ -43,11 +43,12 @@ import Model.GameObserver;
 /**
  * Shared board display for Easy and Medium difficulty.
  *
- * <p>Draws shared paths, castles, home lanes, and pieces.
+ * <p>
+ * Draws shared paths, castles, home lanes, and pieces.
  * Geometry is calculated once and reused for drawing and piece selection.
  * Piece movement is handled by the game logic.
  */
-public class BoardPanel extends JPanel implements GameObserver{
+public class BoardPanel extends JPanel implements GameObserver {
 
     private final GameBoard board;
     private GameState gameState;
@@ -62,25 +63,20 @@ public class BoardPanel extends JPanel implements GameObserver{
     private final int innerOffset;
 
     // Cached coordinates shared by drawing and mouse hit testing.
-    private final Map<BoardPathId, int[][]> pathCells =
-            new EnumMap<>(BoardPathId.class);
+    private final Map<BoardPathId, int[][]> pathCells = new EnumMap<>(BoardPathId.class);
 
-    private final Map<String, Integer> sideByColor =
-            new LinkedHashMap<>();
+    private final Map<String, Integer> sideByColor = new LinkedHashMap<>();
 
     private final int[][] castleCells = new int[4][2];
 
-    private final int[][][] homeCells =
-            new int[4][HomePath.LENGTH - 1][2];
+    private final int[][][] homeCells = new int[4][HomePath.LENGTH - 1][2];
 
     private final int[][] finishCells = new int[4][2];
 
     // Sides are ordered: left, top, right, bottom.
-    private static final int[] HOME_ARROW_INDICES =
-            {50, 11, 24, 37};
+    private static final int[] HOME_ARROW_INDICES = { 50, 11, 24, 37 };
 
-    private static final String[] ARROW_SYMBOLS =
-            {"→", "↓", "←", "↑"};
+    private static final String[] ARROW_SYMBOLS = { "→", "↓", "←", "↑" };
 
     private static final Map<String, Color> PLAYER_COLORS = Map.of(
             "Green", new Color(0, 153, 90),
@@ -88,28 +84,27 @@ public class BoardPanel extends JPanel implements GameObserver{
             "Blue", new Color(45, 91, 171),
             "Red", new Color(220, 58, 62));
 
-    private static final Map<SquareType, Color> SQUARE_BACKGROUNDS =
-            Map.of(
-                    SquareType.SAFE, new Color(255, 248, 220),
-                    SquareType.QUESTION_EASY, new Color(205, 241, 215),
-                    SquareType.QUESTION_MEDIUM, new Color(255, 235, 160),
-                    SquareType.QUESTION_HARD, new Color(255, 205, 205),
-                    SquareType.SURPRISE, new Color(232, 212, 255));
+    private static final Map<SquareType, Color> SQUARE_BACKGROUNDS = Map.of(
+            SquareType.SAFE, new Color(255, 248, 220),
+            SquareType.QUESTION_EASY, new Color(205, 241, 215),
+            SquareType.QUESTION_MEDIUM, new Color(255, 235, 160),
+            SquareType.QUESTION_HARD, new Color(255, 205, 205),
+            SquareType.SURPRISE, new Color(232, 212, 255));
 
     // Coordinates of the original 52-square path: {row, column}.
     private static final int[][] PATH_CELLS = {
-        {6, 1}, {6, 2}, {6, 3}, {6, 4}, {6, 5},
-        {5, 6}, {4, 6}, {3, 6}, {2, 6}, {1, 6},
-        {0, 6}, {0, 7}, {0, 8},
-        {1, 8}, {2, 8}, {3, 8}, {4, 8}, {5, 8},
-        {6, 9}, {6, 10}, {6, 11}, {6, 12}, {6, 13},
-        {6, 14}, {7, 14}, {8, 14},
-        {8, 13}, {8, 12}, {8, 11}, {8, 10}, {8, 9},
-        {9, 8}, {10, 8}, {11, 8}, {12, 8}, {13, 8},
-        {14, 8}, {14, 7}, {14, 6},
-        {13, 6}, {12, 6}, {11, 6}, {10, 6}, {9, 6},
-        {8, 5}, {8, 4}, {8, 3}, {8, 2}, {8, 1},
-        {8, 0}, {7, 0}, {6, 0}
+            { 6, 1 }, { 6, 2 }, { 6, 3 }, { 6, 4 }, { 6, 5 },
+            { 5, 6 }, { 4, 6 }, { 3, 6 }, { 2, 6 }, { 1, 6 },
+            { 0, 6 }, { 0, 7 }, { 0, 8 },
+            { 1, 8 }, { 2, 8 }, { 3, 8 }, { 4, 8 }, { 5, 8 },
+            { 6, 9 }, { 6, 10 }, { 6, 11 }, { 6, 12 }, { 6, 13 },
+            { 6, 14 }, { 7, 14 }, { 8, 14 },
+            { 8, 13 }, { 8, 12 }, { 8, 11 }, { 8, 10 }, { 8, 9 },
+            { 9, 8 }, { 10, 8 }, { 11, 8 }, { 12, 8 }, { 13, 8 },
+            { 14, 8 }, { 14, 7 }, { 14, 6 },
+            { 13, 6 }, { 12, 6 }, { 11, 6 }, { 10, 6 }, { 9, 6 },
+            { 8, 5 }, { 8, 4 }, { 8, 3 }, { 8, 2 }, { 8, 1 },
+            { 8, 0 }, { 7, 0 }, { 6, 0 }
     };
 
     /**
@@ -124,8 +119,13 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         this.board = board;
 
-        innerOffset = board.getPaths()
-                .containsKey(BoardPathId.PATH_64) ? 1 : 0;
+        if (board.getPaths().containsKey(BoardPathId.PATH_72)) {
+            innerOffset = 2;
+        } else if (board.getPaths().containsKey(BoardPathId.PATH_64)) {
+            innerOffset = 1;
+        } else {
+            innerOffset = 0;
+        }
 
         gridSize = 15 + 2 * innerOffset;
 
@@ -194,17 +194,18 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         pathCells.put(BoardPathId.PATH_52, inner);
 
-        if (board.getPaths().containsKey(BoardPathId.PATH_64)) {
-            pathCells.put(
-                    BoardPathId.PATH_64, createOuterCells());
+        for (BoardPathId path : board.getPaths().keySet()) {
+            if (path != BoardPathId.PATH_52) {
+                pathCells.put(path, createPerimeterCells(path));
+            }
         }
 
         int[][] castles = {
-            {0, 0}, {0, 9}, {9, 9}, {9, 0}
+                { 0, 0 }, { 0, 9 }, { 9, 9 }, { 9, 0 }
         };
 
         int[][] finishes = {
-            {7, 6}, {6, 7}, {7, 8}, {8, 7}
+                { 7, 6 }, { 6, 7 }, { 7, 8 }, { 8, 7 }
         };
 
         for (int side = 0; side < 4; side++) {
@@ -220,34 +221,30 @@ public class BoardPanel extends JPanel implements GameObserver{
 
             sideByColor.put(arrow.getPlayerColor(), side);
 
-            castleCells[side][0] =
-                    castles[side][0] + innerOffset;
+            castleCells[side][0] = castles[side][0] + innerOffset;
 
-            castleCells[side][1] =
-                    castles[side][1] + innerOffset;
+            castleCells[side][1] = castles[side][1] + innerOffset;
 
-            finishCells[side][0] =
-                    finishes[side][0] + innerOffset;
+            finishCells[side][0] = finishes[side][0] + innerOffset;
 
-            finishCells[side][1] =
-                    finishes[side][1] + innerOffset;
+            finishCells[side][1] = finishes[side][1] + innerOffset;
         }
 
         for (int i = 0; i < HomePath.LENGTH - 1; i++) {
             homeCells[0][i] = new int[] {
-                7 + innerOffset, 1 + i + innerOffset
+                    7 + innerOffset, 1 + i + innerOffset
             };
 
             homeCells[1][i] = new int[] {
-                1 + i + innerOffset, 7 + innerOffset
+                    1 + i + innerOffset, 7 + innerOffset
             };
 
             homeCells[2][i] = new int[] {
-                7 + innerOffset, 13 - i + innerOffset
+                    7 + innerOffset, 13 - i + innerOffset
             };
 
             homeCells[3][i] = new int[] {
-                13 - i + innerOffset, 7 + innerOffset
+                    13 - i + innerOffset, 7 + innerOffset
             };
         }
     }
@@ -256,41 +253,40 @@ public class BoardPanel extends JPanel implements GameObserver{
      * Builds the 64-cell perimeter clockwise.
      * Each corner appears exactly once.
      */
-    private int[][] createOuterCells() {
-        int[][] cells =
-                new int[BoardPathId.PATH_64.getLength()][2];
-
-        int last = gridSize - 1;
+    private int[][] createPerimeterCells(BoardPathId path) {
+        int[][] cells = new int[path.getLength()][2];
+        int sideLength = path.getLength() / 4 + 1;
+        int first = (gridSize - sideLength) / 2;
+        int last = first + sideLength - 1;
         int next = 0;
 
-        for (int column = 0; column < last; column++) {
-            cells[next++] = new int[] {0, column};
+        for (int column = first; column < last; column++) {
+            cells[next++] = new int[] { first, column };
         }
 
-        for (int row = 0; row < last; row++) {
-            cells[next++] = new int[] {row, last};
+        for (int row = first; row < last; row++) {
+            cells[next++] = new int[] { row, last };
         }
 
-        for (int column = last; column > 0; column--) {
-            cells[next++] = new int[] {last, column};
+        for (int column = last; column > first; column--) {
+            cells[next++] = new int[] { last, column };
         }
 
-        for (int row = last; row > 0; row--) {
-            cells[next++] = new int[] {row, 0};
+        for (int row = last; row > first; row--) {
+            cells[next++] = new int[] { row, first };
         }
 
         return cells;
     }
 
-    /** Returns a player's side using the model's inner arrows. */
     private int sideFor(String playerColor) {
         Integer side = sideByColor.get(playerColor);
-
+    
         if (side == null) {
             throw new IllegalArgumentException(
                     "Unknown color: " + playerColor);
         }
-
+    
         return side;
     }
 
@@ -308,7 +304,7 @@ public class BoardPanel extends JPanel implements GameObserver{
         this.gameState = gameState;
         repaint();
     }
-    
+
     // Refreshes the board when the game state changes.
     @Override
     public void update(GameEvent event) {
@@ -320,14 +316,13 @@ public class BoardPanel extends JPanel implements GameObserver{
             repaint();
         }
     }
-    
+
     // Captures piece positions before a move.
     public Map<Piece, MovementStep> capturePiecePositions() {
         Map<Piece, MovementStep> positions = new LinkedHashMap<>();
 
         for (Piece piece : gameState.getPieces()) {
-            GameState.PiecePosition position =
-                    gameState.getPiecePosition(piece);
+            GameState.PiecePosition position = gameState.getPiecePosition(piece);
 
             positions.put(piece, new MovementStep(
                     position.getZone(),
@@ -350,8 +345,7 @@ public class BoardPanel extends JPanel implements GameObserver{
             return animationPositions.get(piece);
         }
 
-        GameState.PiecePosition position =
-                gameState.getPiecePosition(piece);
+        GameState.PiecePosition position = gameState.getPiecePosition(piece);
 
         return new MovementStep(
                 position.getZone(),
@@ -410,13 +404,12 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         timer.start();
     }
-    
+
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
 
-        int cellSize =
-                Math.min(getWidth(), getHeight()) / gridSize;
+        int cellSize = Math.min(getWidth(), getHeight()) / gridSize;
 
         if (cellSize < 1) {
             return;
@@ -429,11 +422,9 @@ public class BoardPanel extends JPanel implements GameObserver{
                     RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON);
 
-            int left =
-                    (getWidth() - gridSize * cellSize) / 2;
+            int left = (getWidth() - gridSize * cellSize) / 2;
 
-            int top =
-                    (getHeight() - gridSize * cellSize) / 2;
+            int top = (getHeight() - gridSize * cellSize) / 2;
 
             g2.translate(left, top);
 
@@ -444,8 +435,7 @@ public class BoardPanel extends JPanel implements GameObserver{
 
             drawCastles(g2, cellSize);
 
-            for (Map.Entry<BoardPathId, List<Square>> entry
-                    : board.getPaths().entrySet()) {
+            for (Map.Entry<BoardPathId, List<Square>> entry : board.getPaths().entrySet()) {
 
                 int[][] cells = pathCells.get(entry.getKey());
 
@@ -474,8 +464,7 @@ public class BoardPanel extends JPanel implements GameObserver{
             Graphics2D g2, Square square,
             int x, int y, int size) {
 
-        Color background =
-                square.getType() == SquareType.START
+        Color background = square.getType() == SquareType.START
                 ? colorFor(square.getPlayerColor())
                 : SQUARE_BACKGROUNDS.getOrDefault(
                         square.getType(), Color.WHITE);
@@ -491,8 +480,9 @@ public class BoardPanel extends JPanel implements GameObserver{
             case SAFE -> "★";
             case ARROW -> arrowFor(square.getPlayerColor());
             case QUESTION_EASY,
-                 QUESTION_MEDIUM,
-                 QUESTION_HARD -> "?";
+                    QUESTION_MEDIUM,
+                    QUESTION_HARD ->
+                "?";
             case SURPRISE -> "!";
             default -> "";
         };
@@ -512,11 +502,9 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         FontMetrics metrics = g2.getFontMetrics();
 
-        int textX =
-                x + (size - metrics.stringWidth(symbol)) / 2;
+        int textX = x + (size - metrics.stringWidth(symbol)) / 2;
 
-        int textY =
-                y + (size - metrics.getHeight()) / 2
+        int textY = y + (size - metrics.getHeight()) / 2
                 + metrics.getAscent();
 
         g2.drawString(symbol, textX, textY);
@@ -566,23 +554,20 @@ public class BoardPanel extends JPanel implements GameObserver{
         }
 
         for (Castle castle : board.getCastles()) {
-            int[] origin =
-                    castleCell(castle.getPlayerColor());
+            int[] origin = castleCell(castle.getPlayerColor());
 
             for (Piece piece : castle.getPieces()) {
-            	if (gameState != null
-            	        && getDisplayedPosition(piece).zone() != PieceZone.CASTLE) {
-            	    continue;
-            	}
+                if (gameState != null
+                        && getDisplayedPosition(piece).zone() != PieceZone.CASTLE) {
+                    continue;
+                }
 
                 int id = piece.getId();
 
-                int centerX =
-                        (origin[1] + 2 + 2 * (id % 2))
+                int centerX = (origin[1] + 2 + 2 * (id % 2))
                         * cellSize;
 
-                int centerY =
-                        (origin[0] + 2 + 2 * (id / 2))
+                int centerY = (origin[0] + 2 + 2 * (id / 2))
                         * cellSize;
 
                 drawPandaPiece(
@@ -635,20 +620,20 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         Polygon triangle = switch (sideFor(playerColor)) {
             case 0 -> new Polygon(
-                    new int[] {low, middle, low},
-                    new int[] {low, middle, high}, 3);
+                    new int[] { low, middle, low },
+                    new int[] { low, middle, high }, 3);
 
             case 1 -> new Polygon(
-                    new int[] {low, high, middle},
-                    new int[] {low, low, middle}, 3);
+                    new int[] { low, high, middle },
+                    new int[] { low, low, middle }, 3);
 
             case 2 -> new Polygon(
-                    new int[] {high, high, middle},
-                    new int[] {low, high, middle}, 3);
+                    new int[] { high, high, middle },
+                    new int[] { low, high, middle }, 3);
 
             case 3 -> new Polygon(
-                    new int[] {low, middle, high},
-                    new int[] {high, middle, high}, 3);
+                    new int[] { low, middle, high },
+                    new int[] { high, middle, high }, 3);
 
             default -> throw new IllegalArgumentException(
                     "Unknown color: " + playerColor);
@@ -745,11 +730,9 @@ public class BoardPanel extends JPanel implements GameObserver{
             return;
         }
 
-        Map<Piece, Rectangle> pieceBounds =
-                calculateMovedPieceBounds(cellSize);
+        Map<Piece, Rectangle> pieceBounds = calculateMovedPieceBounds(cellSize);
 
-        for (Map.Entry<Piece, Rectangle> entry
-                : pieceBounds.entrySet()) {
+        for (Map.Entry<Piece, Rectangle> entry : pieceBounds.entrySet()) {
 
             Piece piece = entry.getKey();
             Rectangle bounds = entry.getValue();
@@ -760,7 +743,7 @@ public class BoardPanel extends JPanel implements GameObserver{
                     bounds.x,
                     bounds.y,
                     bounds.width);
-         // Highlights opponent pieces available for selection.
+            // Highlights opponent pieces available for selection.
             if (onOpponentPieceSelected != null
                     && selectableOpponentPieces.contains(piece)) {
 
@@ -791,8 +774,8 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         this.onPieceSelected = onPieceSelected;
     }
-    
- // Enables opponent piece selection.
+
+    // Enables opponent piece selection.
     public void beginOpponentSelection(
             List<Piece> eligiblePieces,
             Consumer<Piece> onSelected) {
@@ -815,45 +798,39 @@ public class BoardPanel extends JPanel implements GameObserver{
 
     /** Finds a piece using the same geometry used for drawing. */
     private Piece findClickedPiece(int mouseX, int mouseY) {
-    	if (gameState == null || isAnimating()) {
-    	    return null;
-    	}
+        if (gameState == null || isAnimating()) {
+            return null;
+        }
 
-        int cellSize =
-                Math.min(getWidth(), getHeight()) / gridSize;
+        int cellSize = Math.min(getWidth(), getHeight()) / gridSize;
 
         if (cellSize < 1) {
             return null;
         }
 
-        int left =
-                (getWidth() - gridSize * cellSize) / 2;
+        int left = (getWidth() - gridSize * cellSize) / 2;
 
-        int top =
-                (getHeight() - gridSize * cellSize) / 2;
+        int top = (getHeight() - gridSize * cellSize) / 2;
 
         int x = mouseX - left;
         int y = mouseY - top;
 
         // Check pieces currently in castles.
         for (Castle castle : board.getCastles()) {
-            int[] origin =
-                    castleCell(castle.getPlayerColor());
+            int[] origin = castleCell(castle.getPlayerColor());
 
             for (Piece piece : castle.getPieces()) {
-            	if (onOpponentPieceSelected != null
-            	        || !gameState.isInCastle(piece)) {
-            	    continue;
-            	}
+                if (onOpponentPieceSelected != null
+                        || !gameState.isInCastle(piece)) {
+                    continue;
+                }
 
                 int id = piece.getId();
 
-                int centerX =
-                        (origin[1] + 2 + 2 * (id % 2))
+                int centerX = (origin[1] + 2 + 2 * (id % 2))
                         * cellSize;
 
-                int centerY =
-                        (origin[0] + 2 + 2 * (id / 2))
+                int centerY = (origin[0] + 2 + 2 * (id / 2))
                         * cellSize;
 
                 int pieceX = centerX - cellSize / 2;
@@ -867,11 +844,9 @@ public class BoardPanel extends JPanel implements GameObserver{
         }
 
         // Check pieces on shared paths, home paths, or the finish.
-        Map<Piece, Rectangle> pieceBounds =
-                calculateMovedPieceBounds(cellSize);
+        Map<Piece, Rectangle> pieceBounds = calculateMovedPieceBounds(cellSize);
 
-        for (Map.Entry<Piece, Rectangle> entry
-                : pieceBounds.entrySet()) {
+        for (Map.Entry<Piece, Rectangle> entry : pieceBounds.entrySet()) {
 
             if (onOpponentPieceSelected != null
                     && !selectableOpponentPieces.contains(entry.getKey())) {
@@ -902,7 +877,7 @@ public class BoardPanel extends JPanel implements GameObserver{
                 && y < pieceY + size;
     }
 
- // Resolves the displayed piece position to a board cell.
+    // Resolves the displayed piece position to a board cell.
     private int[] cellForMovedPiece(Piece piece) {
 
         MovementStep position = getDisplayedPosition(piece);
@@ -929,7 +904,7 @@ public class BoardPanel extends JPanel implements GameObserver{
                 return null;
         }
     }
-    
+
     /**
      * Gives each piece a separate drawing and selection area,
      * including when several pieces occupy the same cell.
@@ -937,18 +912,15 @@ public class BoardPanel extends JPanel implements GameObserver{
     private Map<Piece, Rectangle> calculateMovedPieceBounds(
             int cellSize) {
 
-        Map<Point, List<Piece>> groups =
-                new LinkedHashMap<>();
+        Map<Point, List<Piece>> groups = new LinkedHashMap<>();
 
-        Map<Piece, Rectangle> bounds =
-                new LinkedHashMap<>();
+        Map<Piece, Rectangle> bounds = new LinkedHashMap<>();
 
         if (gameState == null) {
             return bounds;
         }
 
-        List<Piece> pieces =
-                new ArrayList<>(gameState.getPieces());
+        List<Piece> pieces = new ArrayList<>(gameState.getPieces());
 
         // Stable ordering keeps drawing and selection consistent.
         pieces.sort(
@@ -969,28 +941,23 @@ public class BoardPanel extends JPanel implements GameObserver{
                     key -> new ArrayList<>()).add(piece);
         }
 
-        for (Map.Entry<Point, List<Piece>> entry
-                : groups.entrySet()) {
+        for (Map.Entry<Point, List<Piece>> entry : groups.entrySet()) {
 
             List<Piece> group = entry.getValue();
 
             int count = group.size();
 
-            int columns =
-                    (int) Math.ceil(Math.sqrt(count));
+            int columns = (int) Math.ceil(Math.sqrt(count));
 
-            int rows =
-                    (int) Math.ceil((double) count / columns);
+            int rows = (int) Math.ceil((double) count / columns);
 
             int pieceSize = Math.max(
                     1, cellSize / Math.max(columns, rows));
 
-            int startX =
-                    entry.getKey().x * cellSize
+            int startX = entry.getKey().x * cellSize
                     + (cellSize - columns * pieceSize) / 2;
 
-            int startY =
-                    entry.getKey().y * cellSize
+            int startY = entry.getKey().y * cellSize
                     + (cellSize - rows * pieceSize) / 2;
 
             for (int i = 0; i < count; i++) {

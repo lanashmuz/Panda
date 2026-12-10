@@ -33,6 +33,7 @@ public abstract class BoardCreator {
         return switch (difficulty.trim().toLowerCase(Locale.ROOT)) {
             case "easy" -> new EasyBoardCreator();
             case "medium" -> new MediumBoardCreator();
+            case "hard" -> new HardBoardCreator();
             default -> throw new IllegalArgumentException(
                     "Unsupported difficulty: " + difficulty);
         };

@@ -11,69 +11,71 @@ import Model.GameState.PieceZone;
 // Shared movement engine for forward, backward, captures, double blocks, and special square effects.
 public class PieceMovement {
 
-	// Stores one position along the movement path.
-	public record MovementStep(
-	        PieceZone zone, BoardPathId path, int index) {}
+    // Stores one position along the movement path.
+    public record MovementStep(
+            PieceZone zone, BoardPathId path, int index) {
+    }
 
-	public static final class MoveOutcome {
+    public static final class MoveOutcome {
 
-	    private final boolean moved;
-	    private final int actualStepsMoved;
-	    private final Square landedSquare;
-	    private final List<Piece> capturedPieces;
-	    private final List<MovementStep> movementPath;
+        private final boolean moved;
+        private final int actualStepsMoved;
+        private final Square landedSquare;
+        private final List<Piece> capturedPieces;
+        private final List<MovementStep> movementPath;
 
-	    public MoveOutcome(
-	            boolean moved,
-	            int actualStepsMoved,
-	            Square landedSquare,
-	            List<Piece> capturedPieces) {
+        public MoveOutcome(
+                boolean moved,
+                int actualStepsMoved,
+                Square landedSquare,
+                List<Piece> capturedPieces) {
 
-	        this(moved, actualStepsMoved, landedSquare,
-	                capturedPieces, List.of());
-	    }
+            this(moved, actualStepsMoved, landedSquare,
+                    capturedPieces, List.of());
+        }
 
-	    public MoveOutcome(
-	            boolean moved,
-	            int actualStepsMoved,
-	            Square landedSquare,
-	            List<Piece> capturedPieces,
-	            List<MovementStep> movementPath) {
+        public MoveOutcome(
+                boolean moved,
+                int actualStepsMoved,
+                Square landedSquare,
+                List<Piece> capturedPieces,
+                List<MovementStep> movementPath) {
 
-	        this.moved = moved;
-	        this.actualStepsMoved = actualStepsMoved;
-	        this.landedSquare = landedSquare;
+            this.moved = moved;
+            this.actualStepsMoved = actualStepsMoved;
+            this.landedSquare = landedSquare;
 
-	        this.capturedPieces = capturedPieces == null
-	                ? List.of() : List.copyOf(capturedPieces);
+            this.capturedPieces = capturedPieces == null
+                    ? List.of()
+                    : List.copyOf(capturedPieces);
 
-	        this.movementPath = List.copyOf(movementPath);
-	    }
+            this.movementPath = List.copyOf(movementPath);
+        }
 
-	    public static MoveOutcome notMoved() {
-	        return new MoveOutcome(false, 0, null, List.of());
-	    }
+        public static MoveOutcome notMoved() {
+            return new MoveOutcome(false, 0, null, List.of());
+        }
 
-	    public boolean isMoved() {
-	        return moved;
-	    }
+        public boolean isMoved() {
+            return moved;
+        }
 
-	    public int getActualStepsMoved() {
-	        return actualStepsMoved;
-	    }
+        public int getActualStepsMoved() {
+            return actualStepsMoved;
+        }
 
-	    public Square getLandedSquare() {
-	        return landedSquare;
-	    }
+        public Square getLandedSquare() {
+            return landedSquare;
+        }
 
-	    public List<Piece> getCapturedPieces() {
-	        return capturedPieces;
-	    }
+        public List<Piece> getCapturedPieces() {
+            return capturedPieces;
+        }
 
-	    public List<MovementStep> getMovementPath() {
-	        return movementPath;
-	    }
-	}
+        public List<MovementStep> getMovementPath() {
+            return movementPath;
+        }
+    }
 
     public boolean canExitCastle(int diceResult) {
         return diceResult == 6;
@@ -127,10 +129,18 @@ public class PieceMovement {
             throw new IllegalArgumentException(
                     "Board and piece cannot be null");
         }
-        BoardPathId path = board.getPaths().containsKey(
-                BoardPathId.PATH_64)
-                ? BoardPathId.PATH_64 : BoardPathId.PATH_52;
-        return findSquare(board, path, SquareType.START, piece);
+
+        return findSquare(board, getOutermostPath(board), SquareType.START, piece);
+    }
+
+    private BoardPathId getOutermostPath(GameBoard board) {
+        if (board.getPaths().containsKey(BoardPathId.PATH_72)) {
+            return BoardPathId.PATH_72;
+        }
+
+        return board.getPaths().containsKey(BoardPathId.PATH_64)
+                ? BoardPathId.PATH_64
+                : BoardPathId.PATH_52;
     }
 
     private Square findSquare(
@@ -185,6 +195,7 @@ public class PieceMovement {
                 PieceZone zone, BoardPathId path, int index) {
             this(zone, path, index, 0);
         }
+
         private MoveTarget(
                 PieceZone zone, BoardPathId path,
                 int index, int actualStepsMoved) {
@@ -252,11 +263,15 @@ public class PieceMovement {
 
         boolean easy = isDifficulty(state, "Easy");
         boolean medium = isDifficulty(state, "Medium");
-        if (!easy && !medium) {
-            return null;
-        }
-        if (medium != board.getPaths().containsKey(
-                BoardPathId.PATH_64)) {
+        BoardPathId startPath = getOutermostPath(board);
+
+        boolean validDifficulty = switch (startPath) {
+            case PATH_52 -> easy;
+            case PATH_64 -> medium;
+            case PATH_72 -> isDifficulty(state, "Hard") && ultraBoost;
+        };
+
+        if (!validDifficulty) {
             return null;
         }
 
@@ -276,15 +291,14 @@ public class PieceMovement {
             if (!canExitCastle(stepsResult)) {
                 return null;
             }
-            BoardPathId path = medium
-                    ? BoardPathId.PATH_64 : BoardPathId.PATH_52;
-            Square start = findStartSquare(board, piece);
-            if (hasOpposingDoubleBlock(
-                    piece, path, start.getIndex(), state)) {
+
+            Square start = findSquare(board, startPath, SquareType.START, piece);
+            if (hasOpposingDoubleBlock(piece, startPath, start.getIndex(), state)) {
                 return null;
             }
+
             return new MoveTarget(
-                    PieceZone.BOARD_PATH, path, start.getIndex(), 1);
+                    PieceZone.BOARD_PATH, startPath, start.getIndex(), 1);
         }
 
         if (position.getZone() == PieceZone.FINISHED) {
@@ -344,33 +358,34 @@ public class PieceMovement {
             return null;
         }
 
-        Square square = board.getPath(current.path)
-                .get(current.index);
-
+        Square square = board.getPath(current.path).get(current.index);
         boolean ownArrow = square.getType() == SquareType.ARROW
-                && piece.getPlayerColor().equals(
-                        square.getPlayerColor());
+                && piece.getPlayerColor().equals(square.getPlayerColor());
 
         if (ownArrow) {
-            if (current.path == BoardPathId.PATH_64) {
-                Square innerArrow = findSquare(
-                        board, BoardPathId.PATH_52,
-                        SquareType.ARROW, piece);
-                int entry = (innerArrow.getIndex() + 1)
-                        % board.getPath(BoardPathId.PATH_52).size();
-                return new MoveTarget(
-                        PieceZone.BOARD_PATH,
-                        BoardPathId.PATH_52, entry);
+            BoardPathId innerPath = switch (current.path) {
+                case PATH_72 -> BoardPathId.PATH_64;
+                case PATH_64 -> BoardPathId.PATH_52;
+                case PATH_52 -> null;
+            };
+
+            if (innerPath == null) {
+                return new MoveTarget(PieceZone.HOME_PATH, null, 0);
             }
-            return new MoveTarget(PieceZone.HOME_PATH, null, 0);
+
+            int entry = getEntryIndex(board, innerPath, piece);
+            return new MoveTarget(PieceZone.BOARD_PATH, innerPath, entry);
         }
 
-        int next = (current.index + 1)
-                % board.getPath(current.path).size();
-        return new MoveTarget(
-                PieceZone.BOARD_PATH, current.path, next);
+        int next = (current.index + 1) % board.getPath(current.path).size();
+        return new MoveTarget(PieceZone.BOARD_PATH, current.path, next);
     }
-    
+
+    private int getEntryIndex(GameBoard board, BoardPathId path, Piece piece) {
+        Square arrow = findSquare(board, path, SquareType.ARROW, piece);
+        return (arrow.getIndex() + 1) % board.getPath(path).size();
+    }
+
     // Resolves one backward step along the board paths.
     private MoveTarget previousStep(MoveTarget current, Piece piece, GameBoard board) {
 
@@ -378,38 +393,28 @@ public class PieceMovement {
             return null;
         }
 
-        if (current.path == BoardPathId.PATH_52
-                && board.getPaths().containsKey(BoardPathId.PATH_64)) {
-            Square innerArrow = findSquare(
-                    board, BoardPathId.PATH_52, SquareType.ARROW, piece);
-            int entry = (innerArrow.getIndex() + 1)
-                    % board.getPath(BoardPathId.PATH_52).size();
-            if (current.index == entry) {
-                Square outerArrow = findSquare(
-                        board, BoardPathId.PATH_64, SquareType.ARROW, piece);
-                return new MoveTarget(
-                        PieceZone.BOARD_PATH, BoardPathId.PATH_64, outerArrow.getIndex());
-            }
+        BoardPathId outerPath = switch (current.path) {
+            case PATH_52 -> BoardPathId.PATH_64;
+            case PATH_64 -> BoardPathId.PATH_72;
+            case PATH_72 -> null;
+        };
+
+        if (outerPath != null && board.getPaths().containsKey(outerPath)
+                && current.index == getEntryIndex(board, current.path, piece)) {
+            Square outerArrow = findSquare(board, outerPath, SquareType.ARROW, piece);
+            return new MoveTarget(PieceZone.BOARD_PATH, outerPath, outerArrow.getIndex());
         }
+
         Square square = board.getPath(current.path).get(current.index);
-
-        BoardPathId startPath = board.getPaths()
-                .containsKey(BoardPathId.PATH_64)
-                ? BoardPathId.PATH_64
-                : BoardPathId.PATH_52;
-
-        if (current.path == startPath
+        if (current.path == getOutermostPath(board)
                 && square.getType() == SquareType.START
-                && piece.getPlayerColor().equals(
-                        square.getPlayerColor())) {
-
+                && piece.getPlayerColor().equals(square.getPlayerColor())) {
             return null;
         }
 
-        int prev = Math.floorMod(
-                current.index - 1,
-                board.getPath(current.path).size());
-        return new MoveTarget(PieceZone.BOARD_PATH, current.path, prev);
+        int previous = Math.floorMod(
+                current.index - 1, board.getPath(current.path).size());
+        return new MoveTarget(PieceZone.BOARD_PATH, current.path, previous);
     }
 
     private List<Piece> captureOpponentsIfApplicable(
@@ -438,8 +443,8 @@ public class PieceMovement {
 
         return List.of();
     }
-    
- // Rebuilds the accepted route using the existing step rules.
+
+    // Rebuilds the accepted route using the existing step rules.
     private List<MovementStep> buildMovementPath(
             Piece piece,
             PiecePosition before,
@@ -474,7 +479,7 @@ public class PieceMovement {
 
         return path;
     }
-    
+
     private MoveOutcome applyMoveWithOutcome(
             Piece piece, MoveTarget target, int stepsMoved,
             GameBoard board, GameState state) {
@@ -536,6 +541,7 @@ public class PieceMovement {
         return new MoveOutcome(
                 true, stepsMoved, landedSquare, captured, movementPath);
     }
+
     public boolean canMove(
             Piece piece, Player player,
             GameBoard board, GameState state) {
