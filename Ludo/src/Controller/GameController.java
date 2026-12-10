@@ -711,7 +711,7 @@ public class GameController {
 	}
 
 	// Resolves the history file next to the JAR or in the working directory.
-	private static Path resolveHistoryPath() {
+		public static Path resolveHistoryPath() {
 
 	    Path directory = Path.of("").toAbsolutePath();
 

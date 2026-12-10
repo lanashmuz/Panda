@@ -91,7 +91,7 @@ public class StartScreenFrame extends JFrame {
                         artwork = loadArtwork();
 
                         // Features that are not yet implemented
-                        historyButton.setEnabled(false);
+                        historyButton.setEnabled(true);
                         questionsButton.setEnabled(false);
 
                         historyButton.setToolTipText(
