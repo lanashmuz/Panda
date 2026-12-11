@@ -1,6 +1,9 @@
 package Model;
 
 import java.util.List;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 public final class QuestionValidator {
 
@@ -46,10 +49,21 @@ public final class QuestionValidator {
                     "A question must have exactly four options.");
         }
 
+     // Ensure all answer options are non-empty and unique.
+        Set<String> uniqueOptions = new HashSet<>();
+
         for (String option : options) {
             if (option == null || option.isBlank()) {
                 throw new IllegalArgumentException(
                         "Answer options cannot be empty.");
+            }
+
+            String normalizedOption =
+                    option.strip().toLowerCase(Locale.ROOT);
+
+            if (!uniqueOptions.add(normalizedOption)) {
+                throw new IllegalArgumentException(
+                        "Answer options must be unique.");
             }
         }
 

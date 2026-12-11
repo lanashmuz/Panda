@@ -173,4 +173,26 @@ public class QuestionValidatorTest {
                     correctAnswerIndex, level);
         }
     }
+    
+ // QV-UT-16: Reject identical answer options.
+    @Test
+    public void testDuplicateOptions() {
+        assertThrows(IllegalArgumentException.class,
+                () -> QuestionValidator.validateFields(
+                        questionId, questionText,
+                        List.of("A", "A", "C", "D"),
+                        correctAnswerIndex, difficulty));
+    }
+
+    // QV-UT-17: Reject duplicates with different casing
+    // or surrounding spaces.
+    @Test
+    public void testNormalizedDuplicateOptions() {
+        assertThrows(IllegalArgumentException.class,
+                () -> QuestionValidator.validateFields(
+                        questionId, questionText,
+                        List.of("Adapter", " adapter ",
+                                "Singleton", "Observer"),
+                        correctAnswerIndex, difficulty));
+    }
 }
