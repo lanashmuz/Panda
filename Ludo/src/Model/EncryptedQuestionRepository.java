@@ -18,7 +18,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
     private final EncryptedQuestionStore store;
     private List<Question> questions;
 
-    // Loads the question bank when the repository is created.
+ // Loads and validates the question bank during initialization.
     public EncryptedQuestionRepository(
             EncryptedQuestionStore store,
             InputStream seed)
@@ -27,9 +27,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
         this.store = store;
 
         List<Question> loadedQuestions =
-                store.loadOrInitialize(seed);
-
-        validateBank(loadedQuestions);
+                store.loadOrInitialize(seed, this::validateBank);
 
         this.questions = List.copyOf(loadedQuestions);
     }

@@ -292,4 +292,26 @@ public class EncryptedQuestionRepositoryTest {
         assertArrayEquals(
                 corrupted, Files.readAllBytes(activePath));
     }
+    
+ // QD-CRUD-11: Reject an invalid seed before creating the active bank.
+    @Test
+    public void testInvalidSeedDoesNotCreateActiveBank()
+            throws Exception {
+
+        List<Question> invalidBank =
+                new ArrayList<>(repository.getAllQuestions());
+
+        invalidBank.remove(0);
+
+        Path invalidPath = folder.getRoot().toPath()
+                .resolve("invalid_bank.enc");
+
+        EncryptedQuestionStore invalidStore =
+                new EncryptedQuestionStore(invalidPath, key);
+
+        assertThrows(IllegalStateException.class,
+                () -> initializeRepository(invalidStore, invalidBank));
+
+        assertFalse(Files.exists(invalidPath));
+    }
 }

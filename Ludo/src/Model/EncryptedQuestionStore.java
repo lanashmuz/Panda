@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.GeneralSecurityException;
 import java.util.List;
-
+import java.util.function.Consumer;
 import javax.crypto.SecretKey;
 
 // Manages persistent storage of the encrypted question bank.
@@ -23,24 +23,38 @@ public class EncryptedQuestionStore {
         this.key = key;
     }
 
-    // Loads the active bank or initializes it from the seed.
+ // Loads the bank using the default storage-level validation.
     public List<Question> loadOrInitialize(InputStream seed)
             throws IOException, GeneralSecurityException {
 
-        // Load the existing bank without overwriting it.
+        return loadOrInitialize(seed, questions -> {});
+    }
+
+    // Validates the loaded bank before creating the active file.
+    List<Question> loadOrInitialize(
+            InputStream seed,
+            Consumer<List<Question>> validator)
+            throws IOException, GeneralSecurityException {
+
         if (!Files.notExists(activePath)) {
-            return decode(Files.readAllBytes(activePath));
+
+            List<Question> questions =
+                    decode(Files.readAllBytes(activePath));
+
+            validator.accept(questions);
+
+            return questions;
         }
 
-        // A seed is required for first-time initialization.
         if (seed == null) {
             throw new IOException("Question bank seed not found.");
         }
 
         byte[] encryptedSeed = seed.readAllBytes();
 
-        // Verify the seed before creating the active bank.
         List<Question> questions = decode(encryptedSeed);
+
+        validator.accept(questions);
 
         writeEncryptedFile(encryptedSeed, false);
 
