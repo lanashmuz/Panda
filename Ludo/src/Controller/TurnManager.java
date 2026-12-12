@@ -229,10 +229,8 @@ public class TurnManager {
 
         Player previousPlayer = getActivePlayer();
 
-        // Preserve the existing rule for an own special roll.
-        if (hasNewExtraTurn(previousPlayer, stepsDieResult)
-                && !pendingUltraBoostPlayers.contains(previousPlayer)) {
-
+     // Preserve the existing rule for an own special roll.
+        if (hasNewExtraTurn(previousPlayer, stepsDieResult)) {
             scheduledRolls.addFirst(
                     new RollRequest(previousPlayer, false));
         }
