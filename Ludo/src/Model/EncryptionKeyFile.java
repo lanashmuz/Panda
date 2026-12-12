@@ -13,40 +13,33 @@ import javax.crypto.spec.SecretKeySpec;
 // Manages the external AES encryption key file.
 public final class EncryptionKeyFile {
 
-    private static final int KEY_LENGTH = 32;
-    private static final String ALGORITHM = "AES";
+	private static final int KEY_LENGTH = 32;
+	private static final String ALGORITHM = "AES";
 
-    private EncryptionKeyFile() {
-    }
+	private EncryptionKeyFile() {
+	}
 
-    // Creates and saves a new key without overwriting an existing key.
-    public static SecretKey createKey(Path path)
-            throws IOException, GeneralSecurityException {
+	// Creates and saves a new key without overwriting an existing key.
+	public static SecretKey createKey(Path path) throws IOException, GeneralSecurityException {
 
-        Files.createDirectories(path.toAbsolutePath().getParent());
+		Files.createDirectories(path.toAbsolutePath().getParent());
 
-        SecretKey key = EncryptionService.generateKey();
+		SecretKey key = EncryptionService.generateKey();
 
-        Files.write(
-                path,
-                key.getEncoded(),
-                StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE
-        );
+		Files.write(path, key.getEncoded(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
 
-        return key;
-    }
+		return key;
+	}
 
-    // Loads and validates an existing AES-256 key.
-    public static SecretKey loadKey(Path path)
-            throws IOException {
+	// Loads and validates an existing AES-256 key.
+	public static SecretKey loadKey(Path path) throws IOException {
 
-        byte[] keyBytes = Files.readAllBytes(path);
+		byte[] keyBytes = Files.readAllBytes(path);
 
-        if (keyBytes.length != KEY_LENGTH) {
-            throw new IOException("Invalid encryption key length.");
-        }
+		if (keyBytes.length != KEY_LENGTH) {
+			throw new IOException("Invalid encryption key length.");
+		}
 
-        return new SecretKeySpec(keyBytes, ALGORITHM);
-    }
+		return new SecretKeySpec(keyBytes, ALGORITHM);
+	}
 }

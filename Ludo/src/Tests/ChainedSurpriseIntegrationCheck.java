@@ -78,8 +78,8 @@ public class ChainedSurpriseIntegrationCheck {
         }
 
         GameSetupFrame setup = new GameSetupFrame();
-        GameController controller = new GameController(setup);
-
+        GameController controller = new GameController(
+                setup, questionDifficulty -> java.util.List.of());
         TestBoardPanel panel =
                 new TestBoardPanel(board, gp, yp);
 

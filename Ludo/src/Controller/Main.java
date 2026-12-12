@@ -2,9 +2,16 @@ package Controller;
 
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.NoSuchFileException;
+import java.security.GeneralSecurityException;
+
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
+import Model.EncryptedQuestionRepository;
+import Model.QuestionBankFactory;
 import View.ExitConfirmation;
 import View.GameSetupFrame;
 import View.StartScreenFrame;
@@ -15,9 +22,26 @@ public class Main {
 	public static void main(String[] args) {
 		SwingUtilities.invokeLater(() -> {
 			StartScreenFrame startFrame = new StartScreenFrame();
+
+			// Initialize one shared question repository.
+			EncryptedQuestionRepository questionRepository;
+
+			try {
+				questionRepository = QuestionBankFactory.create();
+
+			} catch (IOException | GeneralSecurityException | RuntimeException e) {
+
+				System.err.println("Question bank initialization failed: " + e.getClass().getSimpleName());
+
+				ExitConfirmation.showWarning(startFrame, "Question Repository Error", getQuestionBankErrorMessage(e));
+
+				startFrame.dispose();
+				return;
+			}
+
 			GameSetupFrame setupFrame = new GameSetupFrame();
 
-			new GameController(setupFrame);
+			new GameController(setupFrame, questionRepository);
 
 			startFrame.setOnStartNewGame(() -> WindowManager.switchTo(startFrame, setupFrame));
 
@@ -28,6 +52,28 @@ public class Main {
 
 			WindowManager.showMaximized(startFrame);
 		});
+	}
+
+	// Returns a user-friendly message for question bank errors.
+	private static String getQuestionBankErrorMessage(Exception e) {
+
+		if (e instanceof NoSuchFileException) {
+			return "A required question bank file is missing.\n" + "Check local-config/questions.key.";
+		}
+
+		if (e instanceof AccessDeniedException || e instanceof SecurityException) {
+			return "Access to the question bank was denied.\n" + "Check file and folder permissions.";
+		}
+
+		if (e instanceof GeneralSecurityException) {
+			return "The question bank could not be decrypted.\n" + "Check that the encryption key matches the bank.";
+		}
+
+		if (e instanceof IOException) {
+			return "Failed to access the question bank files.\n" + "Check the encryption key and storage location.";
+		}
+
+		return "The question bank could not be loaded.\n" + "The stored data may be invalid.";
 	}
 
 	private static void installExitConfirmation(JFrame frame) {

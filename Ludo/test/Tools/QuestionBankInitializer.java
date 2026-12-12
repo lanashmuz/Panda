@@ -1,121 +1,122 @@
-
 package Tools;
 
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.crypto.SecretKey;
 
-import Model.Question;
+import Model.EncryptionKeyFile;
+import Model.EncryptionService;
 import Model.ExcelQuestionAdapter;
 import Model.JsonQuestionAdapter;
-import Model.EncryptionService;
-import Model.EncryptionKeyFile;
+import Model.Question;
+import Model.QuestionValidator;
 
-// Development tool for creating the encrypted question bank.
+// Development tool for preparing an encrypted seed candidate.
 public class QuestionBankInitializer {
 
-    private static final Path KEY_PATH =
-            Path.of("local-config", "questions.key");
+	public static void main(String[] args) throws Exception {
 
-    private static final Path SEED_PATH =
-            Path.of("src", "questions_seed.enc");
+		// Verify the project working directory.
+		if (!Files.isDirectory(Path.of("src")) || !Files.isRegularFile(Path.of(".classpath"))) {
+			throw new IllegalStateException("Run this tool from the Ludo project directory.");
+		}
 
-    private static final Path ACTIVE_PATH =
-            Path.of("data", "questions.enc");
+		int expectedTotal = args.length == 0 ? 30 : Integer.parseInt(args[0]);
 
-    public static void main(String[] args) throws Exception {
+		if (expectedTotal != 30 && expectedTotal != 40) {
+			throw new IllegalArgumentException("Expected count must be 30 or 40.");
+		}
 
-        // Verify that the tool is running from the project directory.
-        if (!Files.isDirectory(Path.of("src"))
-                || !Files.isRegularFile(Path.of(".classpath"))) {
-            throw new IllegalStateException(
-                    "Run this tool from the Ludo project directory.");
-        }
+		// Load all questions from the external Excel file.
+		List<Question> questions;
 
-        // Prevent accidental replacement of existing question banks.
-        if (Files.exists(SEED_PATH) || Files.exists(ACTIVE_PATH)) {
-            throw new IllegalStateException(
-                    "A question bank already exists.");
-        }
+		try (InputStream input = Files.newInputStream(Path.of("..", "question_Panda.xlsx"))) {
 
-        // Load the original questions from Excel.
-        List<Question> questions = new ArrayList<>();
+			questions = new ExcelQuestionAdapter(input).getAllQuestions();
+		}
 
-        try (InputStream input = QuestionBankInitializer.class
-                .getResourceAsStream("/question_Panda.xlsx")) {
+		// Validate each question and prevent duplicate IDs.
+		Set<String> ids = new HashSet<>();
 
-            if (input == null) {
-                throw new IllegalStateException(
-                        "Original Excel question bank not found.");
-            }
+		for (Question question : questions) {
 
-            ExcelQuestionAdapter adapter =
-                    new ExcelQuestionAdapter(input);
+			QuestionValidator.validate(question);
 
-            questions.addAll(
-                    adapter.getQuestionsByDifficulty("Easy"));
+			if (!ids.add(question.getQuestionId())) {
+				throw new IllegalArgumentException("Duplicate question ID.");
+			}
+		}
 
-            questions.addAll(
-                    adapter.getQuestionsByDifficulty("Medium"));
+		// Validate the expected bank size.
+		if (questions.size() != expectedTotal) {
+			throw new IllegalStateException("Incorrect question count.");
+		}
 
-            questions.addAll(
-                    adapter.getQuestionsByDifficulty("Hard"));
-        }
+		verifyDifficulty(questions, "Easy", expectedTotal == 30 ? 10 : 13);
 
-        if (questions.size() < 30) {
-            throw new IllegalStateException(
-                    "Insufficient number of questions.");
-        }
+		verifyDifficulty(questions, "Medium", expectedTotal == 30 ? 10 : 13);
 
-        System.out.println("Questions loaded: " + questions.size());
+		verifyDifficulty(questions, "Hard", expectedTotal == 30 ? 10 : 14);
 
-        // Convert the questions to JSON in memory.
-        String json = JsonQuestionAdapter.toJson(questions);
+		// Use only the existing encryption key.
+		SecretKey key = EncryptionKeyFile.loadKey(Path.of("local-config", "questions.key"));
 
-        // Load an existing key or create a new one.
-        SecretKey key;
+		// Ensure every existing seed question is preserved.
+		String previousJson = EncryptionService.decrypt(Files.readAllBytes(Path.of("src", "questions_seed.enc")), key);
 
-        if (Files.exists(KEY_PATH)) {
+		for (Question previous : new JsonQuestionAdapter(previousJson).getAllQuestions()) {
 
-            key = EncryptionKeyFile.loadKey(KEY_PATH);
+			boolean preserved = questions.stream().anyMatch(current -> JsonQuestionAdapter.toJson(List.of(current))
+					.equals(JsonQuestionAdapter.toJson(List.of(previous))));
 
-            System.out.println("Existing encryption key loaded.");
+			if (!preserved) {
+				throw new IllegalStateException("An existing question was changed or removed.");
+			}
+		}
 
-        } else {
+		// Encrypt the validated question bank.
+		String json = JsonQuestionAdapter.toJson(questions);
 
-            key = EncryptionKeyFile.createKey(KEY_PATH);
+		byte[] encrypted = EncryptionService.encrypt(json, key);
 
-            System.out.println("Encryption key created.");
-        }
+		// Verify encryption and JSON conversion.
+		String restored = JsonQuestionAdapter
+				.toJson(new JsonQuestionAdapter(EncryptionService.decrypt(encrypted, key)).getAllQuestions());
 
-        // Encrypt the JSON question bank.
-        byte[] encryptedData =
-                EncryptionService.encrypt(json, key);
+		if (!json.equals(restored)) {
+			throw new IllegalStateException("Seed verification failed.");
+		}
 
-        // Verify the encrypted data before saving.
-        String decrypted =
-                EncryptionService.decrypt(encryptedData, key);
+		// Never overwrite the original seed or active database.
+		Path candidate = Path.of("local-config", "questions_seed_" + expectedTotal + ".enc");
 
-        if (!json.equals(decrypted)) {
-            throw new IllegalStateException(
-                    "Encryption verification failed.");
-        }
+		Files.write(candidate, encrypted, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
 
-        // Save the encrypted seed without overwriting existing files.
-        Files.write(
-                SEED_PATH,
-                encryptedData,
-                StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE
-        );
+		System.out.println("PASS: " + expectedTotal + " questions validated");
 
-        System.out.println("PASS: Encryption verified");
-        System.out.println("PASS: Encrypted seed created");
-        System.out.println("Question bank initialization completed.");
-    }
+		System.out.println("PASS: Existing questions preserved");
+
+		System.out.println("PASS: Encryption and JSON round trip verified");
+
+		System.out.println("Candidate created: " + candidate);
+	}
+
+	// Verifies the expected number of questions per difficulty.
+	private static void verifyDifficulty(List<Question> questions, String difficulty, int expected) {
+
+		long count = questions.stream().filter(question -> question.getDifficulty().trim().equalsIgnoreCase(difficulty))
+				.count();
+
+		if (count != expected) {
+			throw new IllegalStateException("Incorrect count for " + difficulty);
+		}
+
+		System.out.println("PASS: " + difficulty + " - " + count);
+	}
 }

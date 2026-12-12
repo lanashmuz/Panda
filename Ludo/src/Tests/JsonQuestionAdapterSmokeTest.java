@@ -4,7 +4,8 @@ package Tests;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-
+import java.nio.file.Files;
+import java.nio.file.Path;
 import Model.ExcelQuestionAdapter;
 import Model.JsonQuestionAdapter;
 import Model.Question;
@@ -13,9 +14,9 @@ public class JsonQuestionAdapterSmokeTest {
 
     public static void main(String[] args) throws Exception {
 
-        // Load the existing questions from Excel.
-        InputStream input = JsonQuestionAdapterSmokeTest.class
-                .getResourceAsStream("/question_Panda.xlsx");
+    	// Load the original questions from the external Excel file.
+    	InputStream input = Files.newInputStream(
+    	        Path.of("..", "question_Panda.xlsx"));
 
         ExcelQuestionAdapter excelAdapter =
                 new ExcelQuestionAdapter(input);
