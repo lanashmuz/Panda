@@ -1,4 +1,3 @@
-
 package View;
 
 import java.awt.BasicStroke;
@@ -19,7 +18,6 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.io.IOException;
 import java.net.URL;
-import java.awt.GraphicsEnvironment;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -30,6 +28,7 @@ public class StartScreenFrame extends JFrame {
         private static final long serialVersionUID = 1L;
 
         private Runnable onStartNewGame;
+        private Runnable onOpenGameHistory;
 
         public StartScreenFrame() {
                 setTitle("Panda Ludo");
@@ -55,6 +54,11 @@ public class StartScreenFrame extends JFrame {
         // Called by Main.java when the game starts
         public void setOnStartNewGame(Runnable onStartNewGame) {
                 this.onStartNewGame = onStartNewGame;
+        }
+
+        // Called by Main.java when the Game History screen is opened
+        public void setOnOpenGameHistory(Runnable onOpenGameHistory) {
+                this.onOpenGameHistory = onOpenGameHistory;
         }
 
         // Main menu panel
@@ -90,12 +94,8 @@ public class StartScreenFrame extends JFrame {
 
                         artwork = loadArtwork();
 
-                        // Features that are not yet implemented
                         historyButton.setEnabled(true);
                         questionsButton.setEnabled(false);
-
-                        historyButton.setToolTipText(
-                                        "Available in a future iteration");
 
                         questionsButton.setToolTipText(
                                         "Available in a future iteration");
@@ -104,6 +104,13 @@ public class StartScreenFrame extends JFrame {
                         startButton.addActionListener(e -> {
                                 if (onStartNewGame != null) {
                                         onStartNewGame.run();
+                                }
+                        });
+
+                        // Open the Game History screen
+                        historyButton.addActionListener(e -> {
+                                if (onOpenGameHistory != null) {
+                                        onOpenGameHistory.run();
                                 }
                         });
 
@@ -228,7 +235,9 @@ public class StartScreenFrame extends JFrame {
                         setRolloverEnabled(true);
 
                         setCursor(
-                                        type == ButtonType.START || type == ButtonType.EXIT
+                                        type == ButtonType.START
+                                                        || type == ButtonType.HISTORY
+                                                        || type == ButtonType.EXIT
                                                         ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                                                         : Cursor.getDefaultCursor());
 
@@ -298,8 +307,12 @@ public class StartScreenFrame extends JFrame {
                                 outline = red;
 
                         } else {
-                                top = new Color(248, 251, 254);
-                                bottom = new Color(210, 224, 236);
+                                top = over
+                                                ? new Color(255, 255, 255)
+                                                : new Color(248, 251, 254);
+                                bottom = pressed
+                                                ? new Color(195, 214, 232)
+                                                : new Color(210, 224, 236);
                                 outline = new Color(204, 219, 232);
                         }
 
