@@ -185,7 +185,19 @@ public class GameController {
 		clockRefresh.start();
 
 		WindowManager.switchTo(setupFrame, gameFrame);
-	}
+	
+		String diffTrimmed = configuration.getDifficulty().trim();
+		if ("Medium".equalsIgnoreCase(diffTrimmed) || "Hard".equalsIgnoreCase(diffTrimmed)) {
+			try {
+				initializeQuestionSystem();
+			} catch (IOException | RuntimeException e) {
+				ExitConfirmation.showWarning(setupFrame, "Question Repository Error",
+						"Failed to load the question repository.");
+				return;
+			}
+			boolean hasSecondDie = "Medium".equalsIgnoreCase(diffTrimmed) || "Hard".equalsIgnoreCase(diffTrimmed);
+			this.dicePanel = new DicePanel(this, hasSecondDie);
+		}}
 
 	// Initializes the question system using the Excel question repository.
 	private void initializeQuestionSystem() throws IOException {
@@ -230,21 +242,23 @@ public class GameController {
 	public void attemptDiceRoll(Player playerRequestingRoll) {
 		if (gameEnded || movementInProgress || !hasMovementSupport() || turnManager == null
 				|| playerRequestingRoll == null || !turnManager.canRollDice(playerRequestingRoll)) {
-			return;
-		}
+			return;}
+		
 
 		dicePanel.setRollEnabled(false);
 		Player rollingPlayer = turnManager.getActivePlayer();
 
 		int stepsResult = stepsDie.roll();
-		boolean isUltraBoostTurn = turnManager.isSpecialUltraBoostTurnActive();
-
-		boolean medium = "Medium".equalsIgnoreCase(gameState.getConfiguration().getDifficulty().trim());
+		boolean isSpecialUltraBoost = turnManager.isSpecialUltraBoostTurnActive();
+		String difficulty = gameState.getConfiguration().getDifficulty().trim();
+		boolean medium = "Medium".equalsIgnoreCase(difficulty);
+		boolean hard = "Hard".equalsIgnoreCase(difficulty);
+		boolean useUltraBoost = isSpecialUltraBoost || hard;
 
 		Integer boostResult;
 		int sharedSteps;
 
-		if (isUltraBoostTurn) {
+		if (useUltraBoost) {
 			boostResult = ultraBoostDie.roll();
 			sharedSteps = pieceMovement.calculateUltraBoostSteps(stepsResult, boostResult);
 			dicePanel.updateUltraBoostResults(stepsResult, boostResult, sharedSteps);
@@ -270,7 +284,7 @@ public class GameController {
 			return;
 		}
 
-		if (isUltraBoostTurn) {
+		if (useUltraBoost) {
 			gameState.setPendingUltraBoostResults(stepsResult, boostResult);
 		} else if (boostResult == null) {
 			gameState.setPendingDiceResult(stepsResult);
@@ -766,7 +780,9 @@ public class GameController {
 		String difficulty = gameState.getConfiguration().getDifficulty();
 
 		return difficulty != null
-				&& ("Easy".equalsIgnoreCase(difficulty.trim()) || "Medium".equalsIgnoreCase(difficulty.trim()));
+				&& ("Easy".equalsIgnoreCase(difficulty.trim())
+						|| "Medium".equalsIgnoreCase(difficulty.trim())
+						|| "Hard".equalsIgnoreCase(difficulty.trim()));
 	}
 
 	public TurnManager getTurnManager() {
