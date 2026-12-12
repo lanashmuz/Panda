@@ -155,4 +155,21 @@ public class EncryptedQuestionStoreTest {
 
         assertFalse(Files.exists(activePath));
     }
+    
+ // Reject initialization when the storage directory is blocked.
+    @Test
+    public void testBlockedStorageDirectory() throws Exception {
+
+        Files.writeString(activePath.getParent(),
+                "Blocked directory");
+
+        assertThrows(IOException.class,
+                () -> store.loadOrInitialize(
+                        new ByteArrayInputStream(seed)));
+
+        assertFalse(Files.exists(activePath));
+
+        assertEquals("Blocked directory",
+                Files.readString(activePath.getParent()));
+    }
 }
