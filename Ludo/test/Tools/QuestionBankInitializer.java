@@ -46,13 +46,8 @@ public class QuestionBankInitializer {
         // Load the original questions from Excel.
         List<Question> questions = new ArrayList<>();
 
-        try (InputStream input = QuestionBankInitializer.class
-                .getResourceAsStream("/question_Panda.xlsx")) {
-
-            if (input == null) {
-                throw new IllegalStateException(
-                        "Original Excel question bank not found.");
-            }
+        try (InputStream input = Files.newInputStream(
+                Path.of("..", "question_Panda.xlsx"))) {
 
             ExcelQuestionAdapter adapter =
                     new ExcelQuestionAdapter(input);
