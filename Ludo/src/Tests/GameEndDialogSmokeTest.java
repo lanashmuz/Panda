@@ -64,7 +64,8 @@ public class GameEndDialogSmokeTest {
         GameState state = new GameState(config, board.getCastles());
         GameSetupFrame setup = new GameSetupFrame();
         GameController controller = new GameController(
-                setup, questionDifficulty -> java.util.List.of());        BoardPanel boardPanel = new BoardPanel(board);
+                setup, questionDifficulty -> java.util.List.of());        
+        BoardPanel boardPanel = new BoardPanel(board);
         boardPanel.setGameState(state);
         DicePanel dice = new DicePanel(controller, difficulty.equals("Medium"));
         GameSidebarPanel sidebar = new GameSidebarPanel(players, dice);

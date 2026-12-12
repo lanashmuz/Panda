@@ -3,197 +3,167 @@ package Model;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.security.GeneralSecurityException;
-import java.util.List;
-import java.util.function.Consumer;
-import javax.crypto.SecretKey;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.security.GeneralSecurityException;
+import java.util.List;
+import java.util.function.Consumer;
+
+import javax.crypto.SecretKey;
 
 // Manages persistent storage of the encrypted question bank.
 public class EncryptedQuestionStore {
-	
+
 	private static final Object JVM_LOCK = new Object();
-    private final Path activePath;
-    private final SecretKey key;
+	private final Path activePath;
+	private final SecretKey key;
 
-    public EncryptedQuestionStore(Path activePath, SecretKey key) {
+	public EncryptedQuestionStore(Path activePath, SecretKey key) {
 
-        this.activePath = activePath.toAbsolutePath().normalize();
-        this.key = key;
-    }
+		this.activePath = activePath.toAbsolutePath().normalize();
+		this.key = key;
+	}
 
- // Loads the bank using the default storage-level validation.
-    public List<Question> loadOrInitialize(InputStream seed)
-            throws IOException, GeneralSecurityException {
+	// Loads the bank using the default storage-level validation.
+	public List<Question> loadOrInitialize(InputStream seed) throws IOException, GeneralSecurityException {
 
-        return loadOrInitialize(seed, questions -> {});
-    }
+		return loadOrInitialize(seed, questions -> {
+		});
+	}
 
- // Loads and validates the bank while holding an exclusive lock.
-    List<Question> loadOrInitialize(
-            InputStream seed,
-            Consumer<List<Question>> validator)
-            throws IOException, GeneralSecurityException {
+	// Loads and validates the bank while holding an exclusive lock.
+	List<Question> loadOrInitialize(InputStream seed, Consumer<List<Question>> validator)
+			throws IOException, GeneralSecurityException {
 
-        synchronized (JVM_LOCK) {
+		synchronized (JVM_LOCK) {
 
-            try (FileChannel channel = openLockChannel();
-                    FileLock lock = acquireLock(channel)) {
+			try (FileChannel channel = openLockChannel(); FileLock lock = acquireLock(channel)) {
 
-                if (!Files.notExists(activePath)) {
+				if (!Files.notExists(activePath)) {
 
-                    List<Question> questions =
-                            decode(Files.readAllBytes(activePath));
+					List<Question> questions = decode(Files.readAllBytes(activePath));
 
-                    validator.accept(questions);
+					validator.accept(questions);
 
-                    return questions;
-                }
+					return questions;
+				}
 
-                if (seed == null) {
-                    throw new IOException(
-                            "Question bank seed not found.");
-                }
+				if (seed == null) {
+					throw new IOException("Question bank seed not found.");
+				}
 
-                byte[] encryptedSeed = seed.readAllBytes();
+				byte[] encryptedSeed = seed.readAllBytes();
 
-                List<Question> questions = decode(encryptedSeed);
+				List<Question> questions = decode(encryptedSeed);
 
-                validator.accept(questions);
+				validator.accept(questions);
 
-                writeEncryptedFile(encryptedSeed, false);
+				writeEncryptedFile(encryptedSeed, false);
 
-                return questions;
-            }
-        }
-    }
+				return questions;
+			}
+		}
+	}
 
- // Saves only if the stored bank matches the expected snapshot.
-    public void save(
-            List<Question> expectedQuestions,
-            List<Question> updatedQuestions)
-            throws IOException, GeneralSecurityException {
+	// Saves only if the stored bank matches the expected snapshot.
+	public void save(List<Question> expectedQuestions, List<Question> updatedQuestions)
+			throws IOException, GeneralSecurityException {
 
-        synchronized (JVM_LOCK) {
+		synchronized (JVM_LOCK) {
 
-            try (FileChannel channel = openLockChannel();
-                    FileLock lock = acquireLock(channel)) {
+			try (FileChannel channel = openLockChannel(); FileLock lock = acquireLock(channel)) {
 
-                // Verify the current encrypted bank.
-                List<Question> current =
-                        decode(Files.readAllBytes(activePath));
+				// Verify the current encrypted bank.
+				List<Question> current = decode(Files.readAllBytes(activePath));
 
-                // Prevent overwriting changes made by another instance.
-                if (!JsonQuestionAdapter.toJson(current).equals(
-                        JsonQuestionAdapter.toJson(expectedQuestions))) {
+				// Prevent overwriting changes made by another instance.
+				if (!JsonQuestionAdapter.toJson(current).equals(JsonQuestionAdapter.toJson(expectedQuestions))) {
 
-                    throw new IOException(
-                            "Question bank changed in another instance. "
-                            + "Restart the application and try again.");
-                }
+					throw new IOException(
+							"Question bank changed in another instance. " + "Restart the application and try again.");
+				}
 
-                String json = JsonQuestionAdapter.toJson(
-                        List.copyOf(updatedQuestions));
+				String json = JsonQuestionAdapter.toJson(List.copyOf(updatedQuestions));
 
-                new JsonQuestionAdapter(json);
+				new JsonQuestionAdapter(json);
 
-                byte[] encryptedData =
-                        EncryptionService.encrypt(json, key);
+				byte[] encryptedData = EncryptionService.encrypt(json, key);
 
-                writeEncryptedFile(encryptedData, true);
-            }
-        }
-    }
-    
- // Opens a separate file used for database locking.
-    private FileChannel openLockChannel() throws IOException {
+				writeEncryptedFile(encryptedData, true);
+			}
+		}
+	}
 
-        Files.createDirectories(activePath.getParent());
+	// Opens a separate file used for database locking.
+	private FileChannel openLockChannel() throws IOException {
 
-        Path lockPath = activePath.resolveSibling(
-                activePath.getFileName().toString() + ".lock");
+		Files.createDirectories(activePath.getParent());
 
-        return FileChannel.open(
-                lockPath,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.WRITE);
-    }
+		Path lockPath = activePath.resolveSibling(activePath.getFileName().toString() + ".lock");
 
-    // Attempts to acquire an exclusive database lock.
-    private FileLock acquireLock(FileChannel channel)
-            throws IOException {
+		return FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+	}
 
-        try {
+	// Attempts to acquire an exclusive database lock.
+	private FileLock acquireLock(FileChannel channel) throws IOException {
 
-            FileLock lock = channel.tryLock();
+		try {
 
-            if (lock == null) {
-                throw new IOException(
-                        "Question bank is busy. Try again.");
-            }
+			FileLock lock = channel.tryLock();
 
-            return lock;
+			if (lock == null) {
+				throw new IOException("Question bank is busy. Try again.");
+			}
 
-        } catch (OverlappingFileLockException e) {
+			return lock;
 
-            throw new IOException(
-                    "Question bank is busy. Try again.", e);
-        }
-    }
+		} catch (OverlappingFileLockException e) {
 
-    // Decrypts stored data and converts it into Question objects.
-    private List<Question> decode(byte[] encryptedData)
-            throws GeneralSecurityException {
+			throw new IOException("Question bank is busy. Try again.", e);
+		}
+	}
 
-        String json =
-                EncryptionService.decrypt(encryptedData, key);
+	// Decrypts stored data and converts it into Question objects.
+	private List<Question> decode(byte[] encryptedData) throws GeneralSecurityException {
 
-        JsonQuestionAdapter adapter =
-                new JsonQuestionAdapter(json);
+		String json = EncryptionService.decrypt(encryptedData, key);
 
-        return adapter.getAllQuestions();
-    }
+		JsonQuestionAdapter adapter = new JsonQuestionAdapter(json);
 
-    // Writes encrypted data through a temporary file.
-    private void writeEncryptedFile(
-            byte[] encryptedData, boolean replaceExisting)
-            throws IOException {
+		return adapter.getAllQuestions();
+	}
 
-        Path directory = activePath.getParent();
+	// Writes encrypted data through a temporary file.
+	private void writeEncryptedFile(byte[] encryptedData, boolean replaceExisting) throws IOException {
 
-        Files.createDirectories(directory);
+		Path directory = activePath.getParent();
 
-        Path temporaryFile = Files.createTempFile(
-                directory,
-                activePath.getFileName().toString() + ".",
-                ".tmp");
+		Files.createDirectories(directory);
 
-        try {
+		Path temporaryFile = Files.createTempFile(directory, activePath.getFileName().toString() + ".", ".tmp");
 
-            Files.write(temporaryFile, encryptedData);
+		try {
 
-            if (replaceExisting) {
+			Files.write(temporaryFile, encryptedData);
 
-                Files.move(
-                        temporaryFile,
-                        activePath,
-                        StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
+			if (replaceExisting) {
 
-            } else {
+				Files.move(temporaryFile, activePath, StandardCopyOption.ATOMIC_MOVE,
+						StandardCopyOption.REPLACE_EXISTING);
 
-                Files.move(temporaryFile, activePath);
-            }
+			} else {
 
-        } finally {
+				Files.move(temporaryFile, activePath);
+			}
 
-            Files.deleteIfExists(temporaryFile);
-        }
-    }
+		} finally {
+
+			Files.deleteIfExists(temporaryFile);
+		}
+	}
 }

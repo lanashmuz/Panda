@@ -2,11 +2,12 @@ package Model;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Path;
-import java.security.GeneralSecurityException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.CodeSource;
+import java.security.GeneralSecurityException;
+
 import javax.crypto.SecretKey;
 
 // Creates and initializes the encrypted question repository.
@@ -72,7 +73,7 @@ public final class QuestionBankFactory {
 
             throw new IOException("Unsupported application location.");
 
-        } catch (URISyntaxException | IllegalArgumentException e) {
+		} catch (URISyntaxException | IllegalArgumentException e) {
             throw new IOException(
                     "Cannot resolve application directory.", e);
         }

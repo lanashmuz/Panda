@@ -86,10 +86,7 @@ public class GameController {
 		boolean medium = "Medium".equalsIgnoreCase(difficulty);
 		boolean hard = "Hard".equalsIgnoreCase(difficulty);
 
-		// Initialize questions only for supported games
-		// that contain question squares.
-		// Initialize questions only for games that
-		// contain question squares.
+		// Initialize the question system for Medium and Hard games.
 		if (medium || hard) {
 		    initializeQuestionSystem();
 		}
@@ -192,12 +189,8 @@ public class GameController {
 
 	// Initializes the question system using the shared repository.
 	private void initializeQuestionSystem() {
-
-	    QuestionService service =
-	            new QuestionService(questionRepository);
-
-	    this.questionController =
-	            new QuestionController(service);
+	    QuestionService service = new QuestionService(questionRepository);
+	    this.questionController = new QuestionController(service);
 	}
 
 	public void initializeGame(List<Player> players) {
