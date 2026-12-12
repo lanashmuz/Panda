@@ -16,7 +16,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
     private static final int MIN_QUESTIONS = 30;
 
     private final EncryptedQuestionStore store;
-    private List<Question> questions;
+    private volatile List<Question> questions;
 
  // Loads and validates the question bank during initialization.
     public EncryptedQuestionRepository(
@@ -62,7 +62,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
     }
 
     // Adds a new question after validating its data and ID.
-    public void addQuestion(Question question)
+    public synchronized void addQuestion(Question question)
             throws IOException, GeneralSecurityException {
 
         QuestionValidator.validate(question);
@@ -81,7 +81,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
     }
 
     // Updates an existing question while preserving its ID.
-    public void updateQuestion(Question question)
+    public synchronized void updateQuestion(Question question)
             throws IOException, GeneralSecurityException {
 
         QuestionValidator.validate(question);
@@ -97,7 +97,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
     }
 
     // Deletes a question while maintaining the minimum bank size.
-    public void deleteQuestion(String questionId)
+    public synchronized void deleteQuestion(String questionId)
             throws IOException, GeneralSecurityException {
 
         int index = findQuestionIndex(questionId);
@@ -172,7 +172,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
 
         List<Question> snapshot = List.copyOf(updatedQuestions);
 
-        store.save(snapshot);
+        store.save(questions, snapshot);
 
         this.questions = snapshot;
     }

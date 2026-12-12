@@ -8,7 +8,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-
+import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.file.StandardOpenOption;
 import javax.crypto.AEADBadTagException;
 import javax.crypto.SecretKey;
 
@@ -313,5 +316,78 @@ public class EncryptedQuestionRepositoryTest {
                 () -> initializeRepository(invalidStore, invalidBank));
 
         assertFalse(Files.exists(invalidPath));
+    }
+    
+ // QD-CRUD-12: Prevent stale repositories from overwriting changes.
+    @Test
+    public void testStaleRepositoryCannotOverwriteChanges()
+            throws Exception {
+
+        EncryptedQuestionRepository second =
+                reopenRepository();
+
+        repository.addQuestion(createQuestion(
+                "Q031", "First change", "Easy"));
+
+        byte[] saved = Files.readAllBytes(activePath);
+
+        assertThrows(IOException.class,
+                () -> second.addQuestion(createQuestion(
+                        "Q032", "Second change", "Medium")));
+
+        assertArrayEquals(
+                saved, Files.readAllBytes(activePath));
+
+        assertEquals(30, second.getAllQuestions().size());
+
+        // Reload the latest bank before retrying.
+        EncryptedQuestionRepository refreshed =
+                reopenRepository();
+
+        assertTrue(refreshed.getQuestionById("Q031").isPresent());
+
+        refreshed.addQuestion(createQuestion(
+                "Q032", "Second change", "Medium"));
+
+        EncryptedQuestionRepository result =
+                reopenRepository();
+
+        assertEquals(32, result.getAllQuestions().size());
+
+        assertTrue(result.getQuestionById("Q031").isPresent());
+        assertTrue(result.getQuestionById("Q032").isPresent());
+    }
+    
+ // QD-CRUD-13: Prevent writes while the bank is locked.
+    @Test
+    public void testLockedBankCannotBeModified()
+            throws Exception {
+
+        Path lockPath =
+                activePath.resolveSibling("questions.enc.lock");
+
+        byte[] saved = Files.readAllBytes(activePath);
+
+        try (FileChannel channel = FileChannel.open(
+                lockPath, StandardOpenOption.WRITE);
+                FileLock lock = channel.lock()) {
+
+            assertThrows(IOException.class,
+                    () -> repository.addQuestion(createQuestion(
+                            "Q031", "Blocked change", "Easy")));
+
+            assertArrayEquals(
+                    saved, Files.readAllBytes(activePath));
+
+            assertEquals(30,
+                    repository.getAllQuestions().size());
+        }
+
+        // Verify that writing succeeds after releasing the lock.
+        repository.addQuestion(createQuestion(
+                "Q031", "Allowed change", "Easy"));
+
+        assertEquals(31,
+                reopenRepository().getAllQuestions().size());
     }
 }

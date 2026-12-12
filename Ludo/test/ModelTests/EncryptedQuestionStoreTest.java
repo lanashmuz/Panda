@@ -94,7 +94,7 @@ public class EncryptedQuestionStoreTest {
                 createQuestion("Q003")
         );
 
-        store.save(updated);
+        store.save(questions, updated);
 
         EncryptedQuestionStore reopenedStore =
                 new EncryptedQuestionStore(activePath, key);

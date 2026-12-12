@@ -107,6 +107,8 @@ public class QuestionBankFactoryCheck {
 
             // Remove temporary files, including the copied key.
             Files.deleteIfExists(activePath);
+            Files.deleteIfExists(
+                    activePath.resolveSibling("questions.enc.lock"));
             Files.deleteIfExists(testDirectory.resolve("data"));
             Files.deleteIfExists(testKey);
             Files.deleteIfExists(configDirectory);
