@@ -15,7 +15,6 @@ import java.util.Map;
 import Model.PieceMovement.MovementStep;
 import Model.BoardCreator;
 import Model.BoostDie;
-import Model.ExcelQuestionAdapter;
 import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.GameResult;
@@ -44,11 +43,13 @@ import View.GameSidebarPanel;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import View.WindowManager;
-import java.io.InputStream;
+import java.util.Objects;
+
 
 public class GameController {
 
 	private final GameSetupFrame setupFrame;
+	private final QuestionRepository questionRepository;
 	private TurnManager turnManager;
 	private DicePanel dicePanel;
 	private GameSidebarPanel sidebarPanel;
@@ -67,9 +68,14 @@ public class GameController {
 	private final UltraBoostDie ultraBoostDie = new UltraBoostDie();
 	private final SurpriseManager surpriseManager = new SurpriseManager();
 
-	public GameController(GameSetupFrame setupFrame) {
-		this.setupFrame = setupFrame;
-		setupFrame.setOnStartGame(this::startGame);
+	public GameController(GameSetupFrame setupFrame,
+	        QuestionRepository questionRepository) {
+
+	    this.setupFrame = setupFrame;
+	    this.questionRepository =
+	            Objects.requireNonNull(questionRepository);
+
+	    setupFrame.setOnStartGame(this::startGame);
 	}
 
 	private void startGame(GameConfiguration configuration) {
@@ -82,17 +88,10 @@ public class GameController {
 
 		// Initialize questions only for supported games
 		// that contain question squares.
+		// Initialize questions only for games that
+		// contain question squares.
 		if (medium || hard) {
-			try {
-				initializeQuestionSystem();
-			} catch (IOException | RuntimeException e) {
-				// Prevent starting a game without a valid question repository.
-				ExitConfirmation.showWarning(
-						setupFrame,
-						"Question Repository Error",
-						"Failed to load the question repository.");
-				return;
-			}
+		    initializeQuestionSystem();
 		}
 
 		// Each new game has its own timer.
@@ -191,22 +190,14 @@ public class GameController {
 		WindowManager.switchTo(setupFrame, gameFrame);
 	}
 
-	// Initializes the question system using the Excel question repository.
-	private void initializeQuestionSystem() throws IOException {
-		try (InputStream input = GameController.class
-				.getResourceAsStream("/question_Panda.xlsx")) {
+	// Initializes the question system using the shared repository.
+	private void initializeQuestionSystem() {
 
-			if (input == null) {
-				throw new IOException(
-						"Missing question_Panda.xlsx in the application.");
-			}
+	    QuestionService service =
+	            new QuestionService(questionRepository);
 
-			QuestionRepository repository = new ExcelQuestionAdapter(input);
-
-			QuestionService service = new QuestionService(repository);
-
-			this.questionController = new QuestionController(service);
-		}
+	    this.questionController =
+	            new QuestionController(service);
 	}
 
 	public void initializeGame(List<Player> players) {

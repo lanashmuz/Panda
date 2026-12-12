@@ -45,8 +45,8 @@ public class TurnUIObserverCheck {
         GameSetupFrame setup = new GameSetupFrame();
 
         try {
-            GameController controller = new GameController(setup);
-
+        	GameController controller = new GameController(
+        	        setup, questionDifficulty -> java.util.List.of());
             DicePanel dice = new DicePanel(controller, medium);
 
             GameSidebarPanel sidebar =
