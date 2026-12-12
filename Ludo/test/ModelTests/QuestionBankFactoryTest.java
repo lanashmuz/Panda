@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-
+import static org.junit.Assert.assertEquals;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -34,15 +34,22 @@ public class QuestionBankFactoryTest {
 	@Test
 	public void testInvalidEncryptionKeyLength() throws Exception {
 
-		Path applicationDirectory = folder.getRoot().toPath();
+	    Path applicationDirectory = folder.getRoot().toPath();
 
-		Path keyPath = applicationDirectory.resolve("local-config").resolve("questions.key");
+	    Path keyPath = applicationDirectory.resolve("local-config")
+	            .resolve("questions.key");
 
-		Files.createDirectories(keyPath.getParent());
-		Files.write(keyPath, new byte[16]);
+	    Files.createDirectories(keyPath.getParent());
+	    Files.write(keyPath, new byte[16]);
 
-		assertThrows(IOException.class, () -> QuestionBankFactory.create(applicationDirectory));
+	    IOException exception =
+	            assertThrows(IOException.class,
+	                    () -> QuestionBankFactory.create(applicationDirectory));
 
-		assertFalse(Files.exists(applicationDirectory.resolve("data").resolve("questions.enc")));
+	    assertEquals("Invalid encryption key length.",
+	            exception.getMessage());
+
+	    assertFalse(Files.exists(applicationDirectory.resolve("data")
+	            .resolve("questions.enc")));
 	}
 }

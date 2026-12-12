@@ -136,18 +136,54 @@ public class EncryptedQuestionRepositoryTest {
 	@Test
 	public void testUpdateQuestion() throws Exception {
 
-		Question updatedQuestion = createQuestion("Q001", "Updated question text", "Medium");
+	    Question updatedQuestion =
+	            createQuestion("Q001", "Updated question text", "Medium");
 
-		repository.updateQuestion(updatedQuestion);
+	    repository.updateQuestion(updatedQuestion);
 
-		EncryptedQuestionRepository reopened = reopenRepository();
+	    // Verify the updated question before reopening.
+	    Question current =
+	            repository.getQuestionById("Q001").orElseThrow();
 
-		Question loaded = reopened.getQuestionById("Q001").orElseThrow();
+	    assertEquals("Updated question text", current.getQuestionText());
+	    assertEquals("Medium", current.getDifficulty());
+	    assertEquals(30, repository.getAllQuestions().size());
 
-		assertEquals("Updated question text", loaded.getQuestionText());
+	    // Verify that the persistent question bank exists.
+	    assertTrue(Files.isRegularFile(activePath));
 
-		assertEquals("Medium", loaded.getDifficulty());
-		assertEquals(30, reopened.getAllQuestions().size());
+	    // Reopen the repository without using a seed.
+	    EncryptedQuestionRepository reopened = reopenRepository();
+
+	    Question loaded =
+	            reopened.getQuestionById("Q001").orElseThrow();
+
+	    // Verify that all question fields were preserved.
+	    assertEquals(updatedQuestion.getQuestionId(),
+	            loaded.getQuestionId());
+
+	    assertEquals(updatedQuestion.getQuestionText(),
+	            loaded.getQuestionText());
+
+	    assertEquals(updatedQuestion.getOptions(),
+	            loaded.getOptions());
+
+	    assertEquals(updatedQuestion.getCorrectAnswerIndex(),
+	            loaded.getCorrectAnswerIndex());
+
+	    assertEquals(updatedQuestion.getExplanation(),
+	            loaded.getExplanation());
+
+	    assertEquals(updatedQuestion.getDifficulty(),
+	            loaded.getDifficulty());
+
+	    assertEquals(updatedQuestion.getTopic(),
+	            loaded.getTopic());
+
+	    assertEquals(updatedQuestion.getSource(),
+	            loaded.getSource());
+
+	    assertEquals(30, reopened.getAllQuestions().size());
 	}
 
 	// QD-CRUD-04: Delete a question when 30 questions remain.
@@ -180,12 +216,25 @@ public class EncryptedQuestionRepositoryTest {
 
 	// QD-CRUD-06: Prevent deletion below the minimum bank size.
 	@Test
-	public void testMinimumQuestionCount() {
+	public void testMinimumQuestionCount() throws Exception {
 
-		assertThrows(IllegalStateException.class, () -> repository.deleteQuestion("Q001"));
+	    IllegalStateException exception =
+	            assertThrows(IllegalStateException.class,
+	                    () -> repository.deleteQuestion("Q001"));
 
-		assertEquals(30, repository.getAllQuestions().size());
-		assertTrue(repository.getQuestionById("Q001").isPresent());
+	    assertEquals(
+	            "The question bank must contain at least 30 questions.",
+	            exception.getMessage());
+
+	    assertEquals(30, repository.getAllQuestions().size());
+
+	    assertTrue(repository.getQuestionById("Q001").isPresent());
+
+	    EncryptedQuestionRepository reopened = reopenRepository();
+
+	    assertEquals(30, reopened.getAllQuestions().size());
+
+	    assertTrue(reopened.getQuestionById("Q001").isPresent());
 	}
 
 	// QD-CRUD-07: Reject updates to nonexistent questions.
@@ -203,9 +252,14 @@ public class EncryptedQuestionRepositoryTest {
 	@Test
 	public void testDeleteNonexistentQuestion() {
 
-		assertThrows(IllegalArgumentException.class, () -> repository.deleteQuestion("Q999"));
+	    IllegalArgumentException exception =
+	            assertThrows(IllegalArgumentException.class,
+	                    () -> repository.deleteQuestion("Q999"));
 
-		assertEquals(30, repository.getAllQuestions().size());
+	    assertEquals("Question not found: Q999",
+	            exception.getMessage());
+
+	    assertEquals(30, repository.getAllQuestions().size());
 	}
 
 	// QD-CRUD-09: Preserve all three difficulty levels.
