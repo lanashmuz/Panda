@@ -18,6 +18,8 @@
 	<classpathentry kind="lib" path="lib/xmlbeans-5.1.1.jar"/>
 	<classpathentry kind="lib" path="lib/log4j-api-2.26.1.jar"/>
 	<classpathentry kind="lib" path="lib/log4j-core-2.26.1.jar"/>
+	<classpathentry kind="lib" path="lib/error_prone_annotations-2.50.0.jar"/>
+	<classpathentry kind="lib" path="lib/gson-2.15.0.jar"/>
 	<classpathentry kind="src" path="test" output="test-bin">
 		<attributes>
 			<attribute name="test" value="true"/>
@@ -32,6 +34,6 @@
 		<attributes>
 			<attribute name="test" value="true"/>
 		</attributes>
-	</classpathentry>
+	</classpathentry>	
 	<classpathentry kind="output" path="bin"/>
 </classpath>
