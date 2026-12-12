@@ -393,8 +393,14 @@ private MoveTarget nextStep(
                 PieceZone.BOARD_PATH, current.path, next);
     }
     // Resolves one backward step along the board paths.
+// Resolves one backward step along the board paths.
     private MoveTarget previousStep(MoveTarget current, Piece piece, GameBoard board) {
-    	if (current.path == BoardPathId.PATH_64
+
+        if (current.zone != PieceZone.BOARD_PATH) {
+            return null;
+        }
+
+        if (current.path == BoardPathId.PATH_64
                 && board.getPaths().containsKey(BoardPathId.PATH_72)) {
             Square midArrow = findSquare(
                     board, BoardPathId.PATH_64, SquareType.ARROW, piece);
@@ -407,6 +413,7 @@ private MoveTarget nextStep(
                         PieceZone.BOARD_PATH, BoardPathId.PATH_72, outerArrow.getIndex());
             }
         }
+
         if (current.path == BoardPathId.PATH_52
                 && board.getPaths().containsKey(BoardPathId.PATH_64)) {
             Square innerArrow = findSquare(
@@ -420,31 +427,9 @@ private MoveTarget nextStep(
                         PieceZone.BOARD_PATH, BoardPathId.PATH_64, midArrow.getIndex());
             }
         }
+
         Square square = board.getPath(current.path).get(current.index);
         BoardPathId startPath = getOuterPathId(board);
-        if (current.zone != PieceZone.BOARD_PATH) {
-            return null;
-        }
-
-        if (current.path == BoardPathId.PATH_52
-                && board.getPaths().containsKey(BoardPathId.PATH_64)) {
-            Square innerArrow = findSquare(
-                    board, BoardPathId.PATH_52, SquareType.ARROW, piece);
-            int entry = (innerArrow.getIndex() + 1)
-                    % board.getPath(BoardPathId.PATH_52).size();
-            if (current.index == entry) {
-                Square outerArrow = findSquare(
-                        board, BoardPathId.PATH_64, SquareType.ARROW, piece);
-                return new MoveTarget(
-                        PieceZone.BOARD_PATH, BoardPathId.PATH_64, outerArrow.getIndex());
-            }
-        }
-        Square square = board.getPath(current.path).get(current.index);
-
-        BoardPathId startPath = board.getPaths()
-                .containsKey(BoardPathId.PATH_64)
-                ? BoardPathId.PATH_64
-                : BoardPathId.PATH_52;
 
         if (current.path == startPath
                 && square.getType() == SquareType.START
