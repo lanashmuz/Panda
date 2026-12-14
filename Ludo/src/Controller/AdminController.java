@@ -72,7 +72,10 @@ public class AdminController {
 			        dialogParent -> openAddQuestion(
 			                dialogParent, authentication),
 			        (dialogParent, question) -> openEditQuestion(
+			                dialogParent, authentication, question),
+			        (dialogParent, question) -> deleteQuestion(
 			                dialogParent, authentication, question));
+
 
 
         } finally {
