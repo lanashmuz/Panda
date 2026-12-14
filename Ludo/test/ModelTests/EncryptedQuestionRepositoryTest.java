@@ -24,12 +24,14 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.junit.BeforeClass;
 
 import Model.EncryptedQuestionRepository;
 import Model.EncryptedQuestionStore;
 import Model.EncryptionService;
 import Model.JsonQuestionAdapter;
 import Model.Question;
+import Model.AdminAuthenticationService;
 
 public class EncryptedQuestionRepositoryTest {
 
@@ -40,11 +42,20 @@ public class EncryptedQuestionRepositoryTest {
 	private SecretKey key;
 	private EncryptedQuestionStore store;
 	private EncryptedQuestionRepository repository;
+	private static final String TEST_USERNAME = "testAdmin";
+	private static final String TEST_PASSWORD = "TestPassword123";
+	private static final byte[] TEST_SALT = new byte[16];
+	private static byte[] testPasswordHash;
+	private AdminAuthenticationService authentication;
 
 	// Prepare an isolated bank containing 30 valid questions.
 	@Before
 	public void setUp() throws Exception {
 
+		authentication = new AdminAuthenticationService(TEST_USERNAME, TEST_SALT, testPasswordHash);
+
+		assertTrue(authentication.login(TEST_USERNAME, TEST_PASSWORD.toCharArray()));
+		
 		activePath = folder.getRoot().toPath().resolve("questions.enc");
 
 		key = EncryptionService.generateKey();
@@ -88,7 +99,7 @@ public class EncryptedQuestionRepositoryTest {
 
 		byte[] seed = EncryptionService.encrypt(json, key);
 
-		return new EncryptedQuestionRepository(targetStore, new ByteArrayInputStream(seed));
+		return new EncryptedQuestionRepository(targetStore, new ByteArrayInputStream(seed), authentication);
 	}
 
 	// Reopens the existing bank without using a seed.
@@ -96,8 +107,18 @@ public class EncryptedQuestionRepositoryTest {
 
 		EncryptedQuestionStore reopenedStore = new EncryptedQuestionStore(activePath, key);
 
-		return new EncryptedQuestionRepository(reopenedStore, null);
+		return new EncryptedQuestionRepository(reopenedStore, null, authentication);
 	}
+	
+	@BeforeClass
+	public static void prepareAuthentication() {
+
+	    testPasswordHash =
+	            AdminAuthenticationService.hashPassword(
+	                    TEST_PASSWORD.toCharArray(),
+	                    TEST_SALT);
+	}
+	
 
 	// QD-CRUD-01: Retrieve questions from the bank.
 	@Test

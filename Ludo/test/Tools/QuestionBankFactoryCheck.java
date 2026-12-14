@@ -7,11 +7,28 @@ import Model.EncryptedQuestionRepository;
 import Model.Question;
 import Model.QuestionBankFactory;
 import Model.QuestionService;
+import Model.AdminAuthenticationService;
 
 public class QuestionBankFactoryCheck {
 
 	public static void main(String[] args) throws Exception {
 
+		String username = "testAdmin";
+		char[] password = "TestPassword123".toCharArray();
+
+		byte[] salt = new byte[16];
+
+		byte[] passwordHash =
+		        AdminAuthenticationService.hashPassword(password, salt);
+
+		AdminAuthenticationService authentication =
+		        new AdminAuthenticationService(
+		                username, salt, passwordHash);
+
+		if (!authentication.login(username, password)) {
+		    throw new AssertionError("Test administrator login failed.");
+		}
+		
 		Path originalKey = Path.of("local-config", "questions.key").toAbsolutePath();
 
 		Path testDirectory = Files.createTempDirectory("question-bank-check-");
@@ -29,7 +46,7 @@ public class QuestionBankFactoryCheck {
 			Files.copy(originalKey, testKey);
 
 			// Initialize the repository using the real seed.
-			EncryptedQuestionRepository repository = QuestionBankFactory.create(testDirectory);
+			EncryptedQuestionRepository repository = QuestionBankFactory.create(testDirectory, authentication);
 
 			verify(Files.exists(activePath), "Active question bank created");
 
@@ -75,7 +92,7 @@ public class QuestionBankFactoryCheck {
 			}
 
 			// Verify that the existing bank can be reopened.
-			EncryptedQuestionRepository reopened = QuestionBankFactory.create(testDirectory);
+			EncryptedQuestionRepository reopened = QuestionBankFactory.create(testDirectory, authentication);
 
 			verify(reopened.getAllQuestions().size() == 30, "Existing question bank reopened successfully");
 
