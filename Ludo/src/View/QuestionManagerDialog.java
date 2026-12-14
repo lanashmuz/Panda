@@ -1,8 +1,13 @@
-
 package View;
 
 import java.awt.Dimension;
+import java.awt.BorderLayout;
+import java.awt.Component;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.function.BiPredicate;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JFrame;
@@ -12,6 +17,9 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
 import javax.swing.ListSelectionModel;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JPanel;
 
 import Model.Question;
 
@@ -22,67 +30,185 @@ public final class QuestionManagerDialog {
 
     private QuestionManagerDialog() {
     }
-
+	
     public static void showQuestions(
-            JFrame parent, List<Question> questions) {
+            JFrame parent,
+            Supplier<List<Question>> questionSupplier,
+            Predicate<Component> onAdd,
+            BiPredicate<Component, Question> onEdit,
+            BiPredicate<Component, Question> onDelete) {
+	
+	    JDialog dialog = new JDialog(
+	            parent, "Question Manager", true);
+	
+	    dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+	
+	    List<Question> questions = new ArrayList<>();
+	
+	    DefaultListModel<String> listModel =
+	            new DefaultListModel<>();
+	
+	    JList<String> questionList = new JList<>(listModel);
+	
+	    questionList.setSelectionMode(
+	            ListSelectionModel.SINGLE_SELECTION);
+	
+	    JTextArea detailsArea = new JTextArea();
+	
+	    detailsArea.setEditable(false);
+	    detailsArea.setLineWrap(true);
+	    detailsArea.setWrapStyleWord(true);
+	
+	    questionList.addListSelectionListener(e -> {
+	
+	        if (!e.getValueIsAdjusting()) {
+	
+	            int index = questionList.getSelectedIndex();
+	
+	            if (index >= 0 && index < questions.size()) {
+	
+	                detailsArea.setText(
+	                        formatQuestion(questions.get(index)));
+	
+	                detailsArea.setCaretPosition(0);
+	
+	            } else {
+	                detailsArea.setText("");
+	            }
+	        }
+	    });
+	
+	    // Reloads questions from the repository.
+	    Runnable refreshQuestions = () -> {
+	
+	        questionList.clearSelection();
+	
+	        questions.clear();
+	        questions.addAll(questionSupplier.get());
+	
+	        listModel.clear();
+	
+	        for (Question question : questions) {
+	
+	            listModel.addElement(
+	                    question.getQuestionId()
+	                    + " - "
+	                    + question.getDifficulty());
+	        }
+	
+	        dialog.setTitle(
+	                "Question Manager - "
+	                + questions.size()
+	                + " Questions");
+	
+	        if (!questions.isEmpty()) {
+	            questionList.setSelectedIndex(0);
+	        } else {
+	            detailsArea.setText("No questions available.");
+	        }
+	    };
+	
+	    JSplitPane splitPane = new JSplitPane(
+	            JSplitPane.HORIZONTAL_SPLIT,
+	            new JScrollPane(questionList),
+	            new JScrollPane(detailsArea));
+	
+	    splitPane.setDividerLocation(220);
+	
+	    JButton addButton = new JButton("Add Question");
+	    JButton editButton = new JButton("Edit Question");
+	    JButton deleteButton = new JButton("Delete Question");
+	    deleteButton.setEnabled(false);
+	    editButton.setEnabled(false);
+	    JButton closeButton = new JButton("Close");
+	
+	    addButton.addActionListener(e -> {
+	
+	        if (onAdd.test(dialog)) {
+	            refreshQuestions.run();
+	        }
+	    });
+			
+		
+	    questionList.addListSelectionListener(e -> {
 
-        DefaultListModel<String> listModel =
-                new DefaultListModel<>();
+	        int index = questionList.getSelectedIndex();
 
-        for (Question question : questions) {
-            listModel.addElement(
-                    question.getQuestionId()
-                    + " - "
-                    + question.getDifficulty());
-        }
+	        boolean hasSelection =
+	                index >= 0 && index < questions.size();
 
-        JList<String> questionList = new JList<>(listModel);
+	        editButton.setEnabled(hasSelection);
+	        deleteButton.setEnabled(hasSelection);
+	    });
+		
+		editButton.addActionListener(e -> {
+		
+		    int index = questionList.getSelectedIndex();
+		
+		    if (index >= 0 && index < questions.size()) {
+		
+		        Question selectedQuestion = questions.get(index);
+		
+		        if (onEdit.test(dialog, selectedQuestion)) {
+		            refreshQuestions.run();
+		        }
+		    }
+		});
 
-        questionList.setSelectionMode(
-                ListSelectionModel.SINGLE_SELECTION);
+		
+		deleteButton.addActionListener(e -> {
+		
+		    int index = questionList.getSelectedIndex();
+		
+		    if (index < 0 || index >= questions.size()) {
+		        return;
+		    }
+		
+		    Question selectedQuestion = questions.get(index);
+		
+		    int confirmation = JOptionPane.showConfirmDialog(
+		            dialog,
+		            "Are you sure you want to delete question "
+		                    + selectedQuestion.getQuestionId()
+		                    + "?\n\n"
+		                    + selectedQuestion.getQuestionText()
+		                    + "\n\nThis action cannot be undone.",
+		            "Confirm Deletion",
+		            JOptionPane.YES_NO_OPTION,
+		            JOptionPane.WARNING_MESSAGE);
+		
+		    if (confirmation != JOptionPane.YES_OPTION) {
+		        return;
+		    }
+		
+		    if (onDelete.test(dialog, selectedQuestion)) {
+		        refreshQuestions.run();
+		    }
+		});
 
-        JTextArea detailsArea = new JTextArea();
+		
+	    
+	    closeButton.addActionListener(e -> dialog.dispose());
+	
+	    JPanel buttonsPanel = new JPanel();
+	
+	    buttonsPanel.add(addButton);
+	    buttonsPanel.add(editButton);
+	    buttonsPanel.add(deleteButton);
+	    buttonsPanel.add(closeButton);
+	
+	    dialog.setLayout(new BorderLayout());
+	
+	    dialog.add(splitPane, BorderLayout.CENTER);
+	    dialog.add(buttonsPanel, BorderLayout.SOUTH);
+	
+	    refreshQuestions.run();
+	
+	    dialog.setSize(new Dimension(900, 600));
+	    dialog.setLocationRelativeTo(parent);
+	    dialog.setVisible(true);
+	}
 
-        detailsArea.setEditable(false);
-        detailsArea.setLineWrap(true);
-        detailsArea.setWrapStyleWord(true);
-
-        questionList.addListSelectionListener(e -> {
-
-            if (!e.getValueIsAdjusting()) {
-
-                int index = questionList.getSelectedIndex();
-
-                if (index >= 0) {
-                    detailsArea.setText(
-                            formatQuestion(questions.get(index)));
-
-                    detailsArea.setCaretPosition(0);
-                }
-            }
-        });
-
-        JSplitPane splitPane = new JSplitPane(
-                JSplitPane.HORIZONTAL_SPLIT,
-                new JScrollPane(questionList),
-                new JScrollPane(detailsArea));
-
-        splitPane.setPreferredSize(new Dimension(850, 500));
-        splitPane.setDividerLocation(220);
-
-        if (!questions.isEmpty()) {
-            questionList.setSelectedIndex(0);
-        } else {
-            detailsArea.setText("No questions available.");
-        }
-
-        JOptionPane.showMessageDialog(
-                parent,
-                splitPane,
-                "Question Manager - " + questions.size()
-                        + " Questions",
-                JOptionPane.PLAIN_MESSAGE);
-    }
 
     private static String formatQuestion(Question question) {
 
