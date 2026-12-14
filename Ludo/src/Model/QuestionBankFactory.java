@@ -20,30 +20,39 @@ public final class QuestionBankFactory {
     }
 
     // Initializes the repository using the application directory.
-    public static EncryptedQuestionRepository create(
-            Path applicationDirectory)
-            throws IOException, GeneralSecurityException {
+	public static EncryptedQuestionRepository create(
+	        Path applicationDirectory)
+	        throws IOException, GeneralSecurityException {
+	
+	    return create(applicationDirectory, null);
+	}
+	
+	public static EncryptedQuestionRepository create(
+	        Path applicationDirectory,
+	        AdminAuthenticationService authentication)
+	        throws IOException, GeneralSecurityException {
+	
+	    Path keyPath = applicationDirectory
+	            .resolve("local-config")
+	            .resolve("questions.key");
+	
+	    Path activePath = applicationDirectory
+	            .resolve("data")
+	            .resolve("questions.enc");
+	
+	    SecretKey key = EncryptionKeyFile.loadKey(keyPath);
+	
+	    EncryptedQuestionStore store =
+	            new EncryptedQuestionStore(activePath, key);
+	
+	    try (InputStream seed = QuestionBankFactory.class
+	            .getResourceAsStream(SEED_RESOURCE)) {
+	
+	        return new EncryptedQuestionRepository(
+	                store, seed, authentication);
+	    }
+	}
 
-        Path keyPath = applicationDirectory
-                .resolve("local-config")
-                .resolve("questions.key");
-
-        Path activePath = applicationDirectory
-                .resolve("data")
-                .resolve("questions.enc");
-
-        SecretKey key = EncryptionKeyFile.loadKey(keyPath);
-
-        EncryptedQuestionStore store =
-                new EncryptedQuestionStore(activePath, key);
-
-        // Load the seed from the application resources.
-        try (InputStream seed = QuestionBankFactory.class
-                .getResourceAsStream(SEED_RESOURCE)) {
-
-            return new EncryptedQuestionRepository(store, seed);
-        }
-    }
     
  // Resolves the application directory from the compiled code location.
     private static Path resolveApplicationDirectory() throws IOException {
@@ -85,4 +94,15 @@ public final class QuestionBankFactory {
 
         return create(resolveApplicationDirectory());
     }
+	    
+	public static EncryptedQuestionRepository create(
+	        AdminAuthenticationService authentication)
+	        throws IOException, GeneralSecurityException {
+	
+	    return create(
+	            resolveApplicationDirectory(),
+	            authentication);
+	}
+
+    
 }

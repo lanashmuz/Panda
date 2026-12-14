@@ -9,7 +9,6 @@ import java.security.GeneralSecurityException;
 import java.util.Locale;
 
 import Model.AdminAuthenticationService;
-import Model.AdminCredentialsFile;
 import Model.EncryptedQuestionRepository;
 import Model.Question;
 import View.AdminLoginDialog;
@@ -24,33 +23,31 @@ public class AdminController {
 
     private final JFrame parent;
     private final EncryptedQuestionRepository repository;
+    private final AdminAuthenticationService authentication;
 
     public AdminController(
             JFrame parent,
-            EncryptedQuestionRepository repository) {
+            EncryptedQuestionRepository repository,
+            AdminAuthenticationService authentication) {
 
         this.parent = parent;
         this.repository = repository;
+        this.authentication = authentication;
     }
 
     public void openQuestionManager() {
 
-        AdminAuthenticationService authentication;
+    	if (authentication == null) {
 
-        try {
-            authentication = AdminCredentialsFile.load();
+    	    JOptionPane.showMessageDialog(
+    	            parent,
+    	            "Administrator configuration is missing or invalid."
+    	            + "\nCheck local-config/admin.properties.",
+    	            "Configuration Error",
+    	            JOptionPane.ERROR_MESSAGE);
 
-        } catch (IOException | IllegalArgumentException e) {
-
-            JOptionPane.showMessageDialog(
-                    parent,
-                    "Administrator configuration is missing or invalid."
-                    + "\nCheck local-config/admin.properties.",
-                    "Configuration Error",
-                    JOptionPane.ERROR_MESSAGE);
-
-            return;
-        }
+    	    return;
+    	}
 
         try {
 

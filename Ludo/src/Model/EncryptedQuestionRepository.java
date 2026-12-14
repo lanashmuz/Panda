@@ -17,26 +17,42 @@ public class EncryptedQuestionRepository implements QuestionRepository {
 
 	private final EncryptedQuestionStore store;
 	private volatile List<Question> questions;
+	private final AdminAuthenticationService authentication;
 
 	// Loads and validates the question bank during initialization.
-	public EncryptedQuestionRepository(EncryptedQuestionStore store, InputStream seed)
-			throws IOException, GeneralSecurityException {
-
-		this.store = store;
-
-		List<Question> loadedQuestions = store.loadOrInitialize(seed, this::validateBank);
-
-		this.questions = List.copyOf(loadedQuestions);
+	public EncryptedQuestionRepository(
+	        EncryptedQuestionStore store,
+	        InputStream seed)
+	        throws IOException, GeneralSecurityException {
+	
+	    this(store, seed, null);
 	}
+	
+	public EncryptedQuestionRepository(
+	        EncryptedQuestionStore store,
+	        InputStream seed,
+	        AdminAuthenticationService authentication)
+	        throws IOException, GeneralSecurityException {
+	
+	    this.store = store;
+	    this.authentication = authentication;
+	
+	    List<Question> loadedQuestions =
+	            store.loadOrInitialize(seed, this::validateBank);
+	
+	    this.questions = List.copyOf(loadedQuestions);
+	}
+
 
 	// Returns all questions without exposing the internal list.
 	public List<Question> getAllQuestions() {
+		requireAdminAccess();
 		return List.copyOf(questions);
 	}
 
 	// Finds a question by its unique ID.
 	public Optional<Question> getQuestionById(String questionId) {
-
+		requireAdminAccess();
 		return questions.stream().filter(question -> question.getQuestionId().equals(questionId)).findFirst();
 	}
 
@@ -54,7 +70,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
 
 	// Adds a new question after validating its data and ID.
 	public synchronized void addQuestion(Question question) throws IOException, GeneralSecurityException {
-
+		requireAdminAccess();
 		QuestionValidator.validate(question);
 
 		if (getQuestionById(question.getQuestionId()).isPresent()) {
@@ -70,7 +86,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
 
 	// Updates an existing question while preserving its ID.
 	public synchronized void updateQuestion(Question question) throws IOException, GeneralSecurityException {
-
+		requireAdminAccess();
 		QuestionValidator.validate(question);
 
 		int index = findQuestionIndex(question.getQuestionId());
@@ -84,7 +100,7 @@ public class EncryptedQuestionRepository implements QuestionRepository {
 
 	// Deletes a question while maintaining the minimum bank size.
 	public synchronized void deleteQuestion(String questionId) throws IOException, GeneralSecurityException {
-
+		requireAdminAccess();
 		int index = findQuestionIndex(questionId);
 
 		if (questions.size() <= MIN_QUESTIONS) {
@@ -152,4 +168,17 @@ public class EncryptedQuestionRepository implements QuestionRepository {
 
 		this.questions = snapshot;
 	}
+	
+	
+	private void requireAdminAccess() {
+	
+	    if (authentication == null) {
+	        throw new SecurityException(
+	                "Administrator authentication is required.");
+	    }
+	
+	    authentication.requireAuthenticated();
+	}
+
+	
 }

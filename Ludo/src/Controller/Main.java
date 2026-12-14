@@ -12,6 +12,8 @@ import javax.swing.SwingUtilities;
 
 import Model.EncryptedQuestionRepository;
 import Model.QuestionBankFactory;
+import Model.AdminAuthenticationService;
+import Model.AdminCredentialsFile;
 import View.ExitConfirmation;
 import View.GameSetupFrame;
 import View.StartScreenFrame;
@@ -22,12 +24,13 @@ public class Main {
 	public static void main(String[] args) {
 		SwingUtilities.invokeLater(() -> {
 			StartScreenFrame startFrame = new StartScreenFrame();
+			AdminAuthenticationService authentication = loadAdminAuthentication();
 
 			// Initialize one shared question repository.
 			EncryptedQuestionRepository questionRepository;
 
 			try {
-				questionRepository = QuestionBankFactory.create();
+				questionRepository = QuestionBankFactory.create(authentication);
 
 			} catch (IOException | GeneralSecurityException | RuntimeException e) {
 
@@ -43,7 +46,11 @@ public class Main {
 
 			new GameController(setupFrame, questionRepository);
 			
-			AdminController adminController = new AdminController(startFrame, questionRepository);
+			AdminController adminController =
+			        new AdminController(
+			                startFrame,
+			                questionRepository,
+			                authentication);
 
 			startFrame.setOnQuestionManager(
 			        adminController::openQuestionManager);
@@ -93,4 +100,21 @@ public class Main {
 			}
 		});
 	}
+	
+	private static AdminAuthenticationService loadAdminAuthentication() {
+	
+	    try {
+	
+	        return AdminCredentialsFile.load();
+	
+	    } catch (IOException | IllegalArgumentException e) {
+	
+	        System.err.println(
+	                "Administrator configuration is missing or invalid.");
+	
+	        return null;
+	    }
+	}
+
+	
 }
