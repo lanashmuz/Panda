@@ -42,6 +42,11 @@ public class Main {
 			GameSetupFrame setupFrame = new GameSetupFrame();
 
 			new GameController(setupFrame, questionRepository);
+			
+			AdminController adminController = new AdminController(startFrame, questionRepository);
+
+			startFrame.setOnQuestionManager(
+			        adminController::openQuestionManager);
 
 			startFrame.setOnStartNewGame(() -> WindowManager.switchTo(startFrame, setupFrame));
 
