@@ -703,33 +703,32 @@ public class GameController {
 
 	// Resolves the history file next to the JAR or in the working directory,
 	// seeding from src/History_DataBase.csv if present and no active history file exists yet.
-	public static Path resolveHistoryPath() {
-		Path directory = Path.of("").toAbsolutePath();
-		String classPath = System.getProperty("java.class.path", "");
+	// Resolves the history file path next to the JAR or in the working directory
+		// without requiring the file to exist prior to completing a game.
+		public static Path resolveHistoryPath() {
 
-		if (!classPath.isBlank() && !classPath.contains(java.io.File.pathSeparator)) {
-			Path location = Path.of(classPath).toAbsolutePath().normalize();
-			if (Files.isRegularFile(location)
-					&& location.toString().toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) {
-				directory = location.getParent();
-			}
-		}
+			Path directory = Path.of("").toAbsolutePath();
 
-		Path targetHistory = directory.resolve("data").resolve("game-history.csv");
+			String classPath = System.getProperty("java.class.path", "");
 
-		if (Files.notExists(targetHistory)) {
-			Path seedFile = directory.resolve("src").resolve("History_DataBase.csv");
-			if (Files.isRegularFile(seedFile)) {
-				try {
-					Files.createDirectories(targetHistory.getParent());
-					Files.copy(seedFile, targetHistory, StandardCopyOption.REPLACE_EXISTING);
-				} catch (IOException ignored) {
+			// Locate the executable JAR.
+			if (!classPath.isBlank()
+					&& !classPath.contains(java.io.File.pathSeparator)) {
+
+				Path location = Path.of(classPath)
+						.toAbsolutePath().normalize();
+
+				if (Files.isRegularFile(location)
+						&& location.toString()
+								.toLowerCase(java.util.Locale.ROOT)
+								.endsWith(".jar")) {
+
+					directory = location.getParent();
 				}
 			}
-		}
 
-		return targetHistory;
-	}
+			return directory.resolve("data").resolve("game-history.csv");
+		}
 
 	private String formatTurnNotice(String notice) {
 		return notice == null || notice.isBlank() ? "" : " (" + notice + ")";
