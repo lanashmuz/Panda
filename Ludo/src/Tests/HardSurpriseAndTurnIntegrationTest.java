@@ -6,7 +6,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -275,12 +274,6 @@ public class HardSurpriseAndTurnIntegrationTest {
             attemptMove.setAccessible(true);
             attemptMove.invoke(controller, finalRedPiece, boardPanel);
 
-            // Allow EDT secondary/dialog loop to finish
-            long deadline = System.currentTimeMillis() + 8000;
-            while (!red.hasFinishedGame() && System.currentTimeMillis() < deadline) {
-                Thread.sleep(50);
-            }
-
             check("Hard E2E chain (UltraBoost -> Question -> Surprise -> Finish) completed Red",
                     red.hasFinishedGame()
                             && state.getPiecePosition(finalRedPiece).getZone() == PieceZone.FINISHED);
@@ -300,20 +293,28 @@ public class HardSurpriseAndTurnIntegrationTest {
     private static GameBoard createHardFixtureBoard(GameConfiguration config) {
         return new GameBoard(config) {
             {
+                String[] colors = { "Red", "Green", "Yellow", "Blue" };
+                int[] starts72 = { 0, 18, 36, 54 };
+                int[] arrows72 = { 65, 11, 29, 47 };
+                int[] arrows64 = { 57, 9, 25, 41 };
+                int[] arrows52 = { 50, 11, 24, 37 };
+
                 List<Square> p72 = createRegularPath(BoardPathId.PATH_72);
-                p72.set(0, new Square(0, SquareType.START, "Red"));
-                p72.set(18, new Square(18, SquareType.START, "Green"));
-                p72.set(65, new Square(65, SquareType.ARROW, "Red"));
+                List<Square> p64 = createRegularPath(BoardPathId.PATH_64);
+                List<Square> p52 = createRegularPath(BoardPathId.PATH_52);
+
+                for (int i = 0; i < colors.length; i++) {
+                    p72.set(starts72[i], new Square(starts72[i], SquareType.START, colors[i]));
+                    p72.set(arrows72[i], new Square(arrows72[i], SquareType.ARROW, colors[i]));
+                    p64.set(arrows64[i], new Square(arrows64[i], SquareType.ARROW, colors[i]));
+                    p52.set(arrows52[i], new Square(arrows52[i], SquareType.ARROW, colors[i]));
+                }
+
                 p72.set(7, new Square(7, SquareType.QUESTION_HARD, null));
                 p72.set(10, new Square(10, SquareType.SURPRISE, null));
+
                 registerPath(BoardPathId.PATH_72, p72);
-
-                List<Square> p64 = createRegularPath(BoardPathId.PATH_64);
-                p64.set(57, new Square(57, SquareType.ARROW, "Red"));
                 registerPath(BoardPathId.PATH_64, p64);
-
-                List<Square> p52 = createRegularPath(BoardPathId.PATH_52);
-                p52.set(50, new Square(50, SquareType.ARROW, "Red"));
                 registerPath(BoardPathId.PATH_52, p52);
             }
         };
