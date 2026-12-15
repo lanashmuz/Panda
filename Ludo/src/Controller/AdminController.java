@@ -14,6 +14,7 @@ import Model.Question;
 import View.AdminLoginDialog;
 import View.QuestionManagerDialog;
 import View.QuestionFormDialog;
+import View.AdminMessageDialog;
 
 /**
  * Coordinates administrator authentication
@@ -39,7 +40,7 @@ public class AdminController {
 
     	if (authentication == null) {
 
-    	    JOptionPane.showMessageDialog(
+    		AdminMessageDialog.showMessageDialog(
     	            parent,
     	            "Administrator configuration is missing or invalid."
     	            + "\nCheck local-config/admin.properties.",
@@ -130,7 +131,7 @@ public class AdminController {
 	            repository.addQuestion(question);
 	        }
 	
-	        JOptionPane.showMessageDialog(
+	        AdminMessageDialog.showMessageDialog(
 	                dialogParent,
 	                editing ? "Question updated successfully."
 	                        : "Question added successfully.",
@@ -141,7 +142,7 @@ public class AdminController {
 	
 	    } catch (SecurityException e) {
 	
-	        JOptionPane.showMessageDialog(
+	    	AdminMessageDialog.showMessageDialog(
 	                dialogParent,
 	                "Administrator authentication is required.",
 	                "Access Denied",
@@ -149,7 +150,7 @@ public class AdminController {
 	
 	    } catch (IllegalArgumentException | IllegalStateException e) {
 	
-	        JOptionPane.showMessageDialog(
+	    	AdminMessageDialog.showMessageDialog(
 	                dialogParent,
 	                e.getMessage(),
 	                "Validation Error",
@@ -157,7 +158,7 @@ public class AdminController {
 	
 	    } catch (IOException | GeneralSecurityException e) {
 	
-	        JOptionPane.showMessageDialog(
+	    	AdminMessageDialog.showMessageDialog(
 	                dialogParent,
 	                "The question could not be saved.",
 	                "Storage Error",
@@ -198,7 +199,7 @@ public class AdminController {
 	        repository.deleteQuestion(
 	                question.getQuestionId());
 	
-	        JOptionPane.showMessageDialog(
+	        AdminMessageDialog.showMessageDialog(
 	                dialogParent,
 	                "Question deleted successfully.",
 	                "Success",
@@ -208,7 +209,7 @@ public class AdminController {
 	
 	    } catch (SecurityException e) {
 	
-	        JOptionPane.showMessageDialog(
+	    	AdminMessageDialog.showMessageDialog(
 	                dialogParent,
 	                "Administrator authentication is required.",
 	                "Access Denied",
@@ -216,7 +217,7 @@ public class AdminController {
 	
 	    } catch (IllegalStateException e) {
 	
-	        JOptionPane.showMessageDialog(
+	    	AdminMessageDialog.showMessageDialog(
 	                dialogParent,
 	                e.getMessage(),
 	                "Deletion Not Allowed",
@@ -224,7 +225,7 @@ public class AdminController {
 	
 	    } catch (IllegalArgumentException e) {
 	
-	        JOptionPane.showMessageDialog(
+	    	AdminMessageDialog.showMessageDialog(
 	                dialogParent,
 	                e.getMessage(),
 	                "Question Error",
@@ -232,15 +233,15 @@ public class AdminController {
 	
 	    } catch (IOException | GeneralSecurityException e) {
 	
-	        JOptionPane.showMessageDialog(
+	    	AdminMessageDialog.showMessageDialog(
 	                dialogParent,
 	                "The question could not be deleted.",
 	                "Storage Error",
 	                JOptionPane.ERROR_MESSAGE);
 	    }
 
-    return false;
-}
+	    return false;
+	}
 
 	
 }
