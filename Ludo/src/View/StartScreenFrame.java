@@ -28,11 +28,8 @@ public class StartScreenFrame extends JFrame {
         private static final long serialVersionUID = 1L;
 
         private Runnable onStartNewGame;
-<<<<<<< HEAD
         private Runnable onOpenGameHistory;
-=======
         private Runnable onQuestionManager;
->>>>>>> main
 
         public StartScreenFrame() {
                 setTitle("Panda Ludo");
@@ -59,9 +56,10 @@ public class StartScreenFrame extends JFrame {
         public void setOnStartNewGame(Runnable onStartNewGame) {
                 this.onStartNewGame = onStartNewGame;
         }
-        
+
+        // Called by Main.java when the Question Manager is opened
         public void setOnQuestionManager(Runnable onQuestionManager) {
-            this.onQuestionManager = onQuestionManager;
+                this.onQuestionManager = onQuestionManager;
         }
 
         // Called by Main.java when the Game History screen is opened
@@ -102,15 +100,9 @@ public class StartScreenFrame extends JFrame {
 
                         artwork = loadArtwork();
 
-<<<<<<< HEAD
                         historyButton.setEnabled(true);
-                        questionsButton.setEnabled(false);
-=======
-                        // Features that are not yet implemented
-                        historyButton.setEnabled(false);
                         questionsButton.setEnabled(true);
                         questionsButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
->>>>>>> main
 
                         questionsButton.setToolTipText(
                                 "Administrator question management");
@@ -135,11 +127,11 @@ public class StartScreenFrame extends JFrame {
                                         WindowEvent.WINDOW_CLOSING)));
 
                         questionsButton.addActionListener(e -> {
-                            if (onQuestionManager != null) {
-                                onQuestionManager.run();
-                            }
+                                if (onQuestionManager != null) {
+                                        onQuestionManager.run();
+                                }
                         });
-                        
+
                         add(startButton);
                         add(historyButton);
                         add(questionsButton);

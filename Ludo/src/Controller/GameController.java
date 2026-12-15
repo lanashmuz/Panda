@@ -704,23 +704,13 @@ public class GameController {
 	// Resolves the history file next to the JAR or in the working directory,
 	// seeding from src/History_DataBase.csv if present and no active history file exists yet.
 	public static Path resolveHistoryPath() {
-
 		Path directory = Path.of("").toAbsolutePath();
-
 		String classPath = System.getProperty("java.class.path", "");
 
-		// Locate the executable JAR.
-		if (!classPath.isBlank()
-				&& !classPath.contains(java.io.File.pathSeparator)) {
-
-			Path location = Path.of(classPath)
-					.toAbsolutePath().normalize();
-
+		if (!classPath.isBlank() && !classPath.contains(java.io.File.pathSeparator)) {
+			Path location = Path.of(classPath).toAbsolutePath().normalize();
 			if (Files.isRegularFile(location)
-					&& location.toString()
-							.toLowerCase(java.util.Locale.ROOT)
-							.endsWith(".jar")) {
-
+					&& location.toString().toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) {
 				directory = location.getParent();
 			}
 		}
@@ -734,7 +724,6 @@ public class GameController {
 					Files.createDirectories(targetHistory.getParent());
 					Files.copy(seedFile, targetHistory, StandardCopyOption.REPLACE_EXISTING);
 				} catch (IOException ignored) {
-					// Fall back to empty/newly created history file if seed copy fails.
 				}
 			}
 		}
