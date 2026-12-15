@@ -198,7 +198,7 @@ public class HardSurpriseAndTurnIntegrationTest {
         state.setBoardPathPosition(finalRedPiece, BoardPathId.PATH_72, 1);
 
         GameSetupFrame setup = new GameSetupFrame();
-        GameController controller = new GameController(setup);
+        GameController controller = new GameController(setup, diff -> List.of());
         InstantBoardPanel boardPanel = new InstantBoardPanel(board);
         boardPanel.setGameState(state);
         state.addObserver(boardPanel);
