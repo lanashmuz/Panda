@@ -1,9 +1,10 @@
 package Model;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.ArrayList;
+
 import Model.GameState.BoardPathId;
 import Model.GameState.PiecePosition;
 import Model.GameState.PieceZone;
@@ -263,19 +264,22 @@ public class PieceMovement {
 
         boolean easy = isDifficulty(state, "Easy");
         boolean medium = isDifficulty(state, "Medium");
+        boolean hard = isDifficulty(state, "Hard");
         BoardPathId startPath = getOutermostPath(board);
 
         boolean validDifficulty = switch (startPath) {
             case PATH_52 -> easy;
             case PATH_64 -> medium;
-            case PATH_72 -> isDifficulty(state, "Hard") && ultraBoost;
+            case PATH_72 -> hard;
         };
 
         if (!validDifficulty) {
             return null;
         }
 
-        if (ultraBoost) {
+        boolean effectiveUltraBoost = ultraBoost || hard;
+
+        if (effectiveUltraBoost) {
             if (boostResult == null || boostResult < 1 || boostResult > 6) {
                 return null;
             }
@@ -308,7 +312,7 @@ public class PieceMovement {
         int steps;
         if (position.getZone() == PieceZone.HOME_PATH) {
             steps = stepsResult;
-        } else if (ultraBoost) {
+        } else if (effectiveUltraBoost) {
             steps = calculateUltraBoostSteps(stepsResult, boostResult);
         } else if (easy) {
             steps = calculateEasySteps(stepsResult);
@@ -758,4 +762,5 @@ public class PieceMovement {
                 piece, target, target.actualStepsMoved,
                 board, state).isMoved();
     }
+    
 }

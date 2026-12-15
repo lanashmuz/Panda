@@ -1,4 +1,3 @@
-
 package View;
 
 import java.awt.BasicStroke;
@@ -19,7 +18,6 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.io.IOException;
 import java.net.URL;
-import java.awt.GraphicsEnvironment;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -30,6 +28,7 @@ public class StartScreenFrame extends JFrame {
         private static final long serialVersionUID = 1L;
 
         private Runnable onStartNewGame;
+        private Runnable onOpenGameHistory;
         private Runnable onQuestionManager;
 
         public StartScreenFrame() {
@@ -57,9 +56,15 @@ public class StartScreenFrame extends JFrame {
         public void setOnStartNewGame(Runnable onStartNewGame) {
                 this.onStartNewGame = onStartNewGame;
         }
-        
+
+        // Called by Main.java when the Question Manager is opened
         public void setOnQuestionManager(Runnable onQuestionManager) {
-            this.onQuestionManager = onQuestionManager;
+                this.onQuestionManager = onQuestionManager;
+        }
+
+        // Called by Main.java when the Game History screen is opened
+        public void setOnOpenGameHistory(Runnable onOpenGameHistory) {
+                this.onOpenGameHistory = onOpenGameHistory;
         }
 
         // Main menu panel
@@ -95,13 +100,9 @@ public class StartScreenFrame extends JFrame {
 
                         artwork = loadArtwork();
 
-                        // Features that are not yet implemented
-                        historyButton.setEnabled(false);
+                        historyButton.setEnabled(true);
                         questionsButton.setEnabled(true);
                         questionsButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-                        historyButton.setToolTipText(
-                                        "Available in a future iteration");
 
                         questionsButton.setToolTipText(
                                 "Administrator question management");
@@ -113,17 +114,24 @@ public class StartScreenFrame extends JFrame {
                                 }
                         });
 
+                        // Open the Game History screen
+                        historyButton.addActionListener(e -> {
+                                if (onOpenGameHistory != null) {
+                                        onOpenGameHistory.run();
+                                }
+                        });
+
                         // Close the application
                         exitButton.addActionListener(e -> StartScreenFrame.this.dispatchEvent(new WindowEvent(
                                         StartScreenFrame.this,
                                         WindowEvent.WINDOW_CLOSING)));
 
                         questionsButton.addActionListener(e -> {
-                            if (onQuestionManager != null) {
-                                onQuestionManager.run();
-                            }
+                                if (onQuestionManager != null) {
+                                        onQuestionManager.run();
+                                }
                         });
-                        
+
                         add(startButton);
                         add(historyButton);
                         add(questionsButton);
@@ -240,7 +248,9 @@ public class StartScreenFrame extends JFrame {
                         setRolloverEnabled(true);
 
                         setCursor(
-                                        type == ButtonType.START || type == ButtonType.EXIT
+                                        type == ButtonType.START
+                                                        || type == ButtonType.HISTORY
+                                                        || type == ButtonType.EXIT
                                                         ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                                                         : Cursor.getDefaultCursor());
 
@@ -310,8 +320,12 @@ public class StartScreenFrame extends JFrame {
                                 outline = red;
 
                         } else {
-                                top = new Color(248, 251, 254);
-                                bottom = new Color(210, 224, 236);
+                                top = over
+                                                ? new Color(255, 255, 255)
+                                                : new Color(248, 251, 254);
+                                bottom = pressed
+                                                ? new Color(195, 214, 232)
+                                                : new Color(210, 224, 236);
                                 outline = new Color(204, 219, 232);
                         }
 

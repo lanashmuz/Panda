@@ -1,18 +1,23 @@
 package Controller;
 
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-import java.util.Map;
-import Model.PieceMovement.MovementStep;
+
 import Model.BoardCreator;
 import Model.BoostDie;
 import Model.GameBoard;
@@ -24,6 +29,7 @@ import Model.GameState.PiecePosition;
 import Model.GameTimer;
 import Model.Piece;
 import Model.PieceMovement;
+import Model.PieceMovement.MovementStep;
 import Model.Player;
 import Model.QuestionRepository;
 import Model.QuestionService;
@@ -40,11 +46,7 @@ import View.ExitConfirmation;
 import View.GameFrame;
 import View.GameSetupFrame;
 import View.GameSidebarPanel;
-import java.awt.SecondaryLoop;
-import java.awt.Toolkit;
 import View.WindowManager;
-import java.util.Objects;
-
 
 public class GameController {
 
@@ -69,13 +71,13 @@ public class GameController {
 	private final SurpriseManager surpriseManager = new SurpriseManager();
 
 	public GameController(GameSetupFrame setupFrame,
-	        QuestionRepository questionRepository) {
+			QuestionRepository questionRepository) {
 
-	    this.setupFrame = setupFrame;
-	    this.questionRepository =
-	            Objects.requireNonNull(questionRepository);
+		this.setupFrame = setupFrame;
+		this.questionRepository =
+				Objects.requireNonNull(questionRepository);
 
-	    setupFrame.setOnStartGame(this::startGame);
+		setupFrame.setOnStartGame(this::startGame);
 	}
 
 	private void startGame(GameConfiguration configuration) {
@@ -88,7 +90,7 @@ public class GameController {
 
 		// Initialize the question system for Medium and Hard games.
 		if (medium || hard) {
-		    initializeQuestionSystem();
+			initializeQuestionSystem();
 		}
 
 		// Each new game has its own timer.
@@ -189,8 +191,8 @@ public class GameController {
 
 	// Initializes the question system using the shared repository.
 	private void initializeQuestionSystem() {
-	    QuestionService service = new QuestionService(questionRepository);
-	    this.questionController = new QuestionController(service);
+		QuestionService service = new QuestionService(questionRepository);
+		this.questionController = new QuestionController(service);
 	}
 
 	public void initializeGame(List<Player> players) {
@@ -699,32 +701,34 @@ public class GameController {
 		}
 	}
 
-	// Resolves the history file next to the JAR or in the working directory.
-	private static Path resolveHistoryPath() {
+	// Resolves the history file next to the JAR or in the working directory,
+	// seeding from src/History_DataBase.csv if present and no active history file exists yet.
+	// Resolves the history file path next to the JAR or in the working directory
+		// without requiring the file to exist prior to completing a game.
+		public static Path resolveHistoryPath() {
 
-		Path directory = Path.of("").toAbsolutePath();
+			Path directory = Path.of("").toAbsolutePath();
 
-		String classPath = System.getProperty("java.class.path", "");
+			String classPath = System.getProperty("java.class.path", "");
 
-		// Locate the executable JAR.
-		if (!classPath.isBlank()
-				&& !classPath.contains(java.io.File.pathSeparator)) {
+			// Locate the executable JAR.
+			if (!classPath.isBlank()
+					&& !classPath.contains(java.io.File.pathSeparator)) {
 
-			Path location = Path.of(classPath)
-					.toAbsolutePath().normalize();
+				Path location = Path.of(classPath)
+						.toAbsolutePath().normalize();
 
-			if (Files.isRegularFile(location)
-					&& location.toString()
-							.toLowerCase(java.util.Locale.ROOT)
-							.endsWith(".jar")) {
+				if (Files.isRegularFile(location)
+						&& location.toString()
+								.toLowerCase(java.util.Locale.ROOT)
+								.endsWith(".jar")) {
 
-				directory = location.getParent();
+					directory = location.getParent();
+				}
 			}
-		}
 
-		return directory.resolve("data")
-				.resolve("game-history.csv");
-	}
+			return directory.resolve("data").resolve("game-history.csv");
+		}
 
 	private String formatTurnNotice(String notice) {
 		return notice == null || notice.isBlank() ? "" : " (" + notice + ")";

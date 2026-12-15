@@ -15,6 +15,7 @@ import Model.QuestionBankFactory;
 import Model.AdminAuthenticationService;
 import Model.AdminCredentialsFile;
 import View.ExitConfirmation;
+import View.GameHistoryFrame;
 import View.GameSetupFrame;
 import View.StartScreenFrame;
 import View.WindowManager;
@@ -43,6 +44,7 @@ public class Main {
 			}
 
 			GameSetupFrame setupFrame = new GameSetupFrame();
+			GameHistoryFrame historyFrame = new GameHistoryFrame(GameController.resolveHistoryPath());
 
 			new GameController(setupFrame, questionRepository);
 			
@@ -56,11 +58,17 @@ public class Main {
 			        adminController::openQuestionManager);
 
 			startFrame.setOnStartNewGame(() -> WindowManager.switchTo(startFrame, setupFrame));
+			startFrame.setOnOpenGameHistory(() -> {
+				historyFrame.refreshHistory();
+				WindowManager.switchTo(startFrame, historyFrame);
+			});
 
 			setupFrame.setOnBackToStart(() -> WindowManager.switchTo(setupFrame, startFrame));
+			historyFrame.setOnBackToMainMenu(() -> WindowManager.switchTo(historyFrame, startFrame));
 
 			installExitConfirmation(startFrame);
 			installExitConfirmation(setupFrame);
+			installExitConfirmation(historyFrame);
 
 			WindowManager.showMaximized(startFrame);
 		});
