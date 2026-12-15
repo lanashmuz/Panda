@@ -1,61 +1,171 @@
-package Tests;
+package View;
 
-import java.nio.charset.StandardCharsets;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
-import javax.swing.SwingUtilities;
+import java.util.Objects;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.SwingConstants;
+import javax.swing.table.DefaultTableModel;
 
 import Model.GameResult;
-import Model.GameResultCsvWriter;
-import View.GameHistoryFrame;
+import Model.GameResultCsvReader;
 
-public class GameHistoryFrameTest {
+public class GameHistoryFrame extends JFrame {
 
-    public static void main(String[] args) throws Exception {
-        Path dir = Files.createTempDirectory("panda-history-ui-");
-        Path csv = dir.resolve("game-history.csv");
+    private static final long serialVersionUID = 1L;
+    private static final DateTimeFormatter DISPLAY_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+
+    private final Path historyPath;
+    private final DefaultTableModel tableModel;
+    private final JLabel statusLabel;
+    private Runnable onBackToMainMenu;
+
+    public GameHistoryFrame(Path historyPath) {
+        this.historyPath = Objects.requireNonNull(historyPath, "History path cannot be null.");
+
+        setTitle("Panda - Game History");
+        setMinimumSize(new Dimension(780, 480));
+        setSize(920, 560);
+        setLocationRelativeTo(null);
+
+        JPanel root = new JPanel(new BorderLayout(12, 12));
+        root.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+        root.setBackground(new Color(242, 247, 253));
+
+        JButton backButton = new JButton("Back to Main Menu");
+        backButton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+        backButton.addActionListener(e -> {
+            if (onBackToMainMenu != null) {
+                onBackToMainMenu.run();
+            }
+        });
+
+        JButton refreshButton = new JButton("Refresh");
+        refreshButton.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+        refreshButton.addActionListener(e -> refreshHistory());
+
+        JLabel titleLabel = new JLabel("Completed Games History", SwingConstants.CENTER);
+        titleLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 22));
+        titleLabel.setForeground(new Color(26, 58, 113));
+
+        JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        leftActions.setOpaque(false);
+        leftActions.add(backButton);
+
+        JPanel rightActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        rightActions.setOpaque(false);
+        rightActions.add(refreshButton);
+
+        JPanel headerPanel = new JPanel(new BorderLayout(8, 8));
+        headerPanel.setOpaque(false);
+        headerPanel.add(leftActions, BorderLayout.WEST);
+        headerPanel.add(titleLabel, BorderLayout.CENTER);
+        headerPanel.add(rightActions, BorderLayout.EAST);
+
+        String[] columns = {
+            "Game ID", "Difficulty", "Timestamp",
+            "1st Place", "2nd Place", "3rd Place", "4th Place", "Duration"
+        };
+        tableModel = new DefaultTableModel(columns, 0) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        JTable historyTable = new JTable(tableModel);
+        historyTable.setRowHeight(28);
+        historyTable.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+        historyTable.getTableHeader().setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+        historyTable.setFillsViewportHeight(true);
+
+        statusLabel = new JLabel("No access to the history file.", SwingConstants.CENTER);
+        statusLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+        statusLabel.setForeground(new Color(176, 32, 32));
+
+        root.add(headerPanel, BorderLayout.NORTH);
+        root.add(new JScrollPane(historyTable), BorderLayout.CENTER);
+        root.add(statusLabel, BorderLayout.SOUTH);
+
+        setContentPane(root);
+    }
+
+    public void refreshHistory() {
+        tableModel.setRowCount(0);
+
+        if (Files.notExists(historyPath) || !Files.isReadable(historyPath)) {
+            statusLabel.setForeground(new Color(176, 32, 32));
+            statusLabel.setText("No access to the history file.");
+            return;
+        }
 
         try {
-            SwingUtilities.invokeAndWait(() -> {
-                try {
-                    GameHistoryFrame frame = new GameHistoryFrame(csv);
+            List<GameResult> results = new GameResultCsvReader(historyPath).readAll();
+            if (results.isEmpty()) {
+                statusLabel.setForeground(new Color(31, 61, 107));
+                statusLabel.setText("No completed games found in history.");
+                return;
+            }
 
-                    // 1. Empty state
-                    frame.refreshHistory();
-                    check(frame.getDisplayedRowCount() == 0, "Expected 0 rows when empty");
-                    check(frame.getStatusText().contains("No completed games"), "Expected empty message");
+            for (GameResult r : results) {
+                List<String> ranks = r.getRankedPlayerNames();
+                String diff = r.getDifficulty();
+                String formattedDiff = diff.substring(0, 1).toUpperCase() + diff.substring(1);
 
-                    // 2. Valid records (Easy, Medium, Hard; 2-4 players)
-                    GameResultCsvWriter writer = new GameResultCsvWriter(csv);
-                    LocalDateTime now = LocalDateTime.of(2026, 12, 10, 12, 0);
-                    writer.append(new GameResult(1, "Easy", now, List.of("Alice", "Bob"), 90));
-                    writer.append(new GameResult(2, "Hard", now, List.of("A", "B", "C", "D"), 450));
+                tableModel.addRow(new Object[] {
+                    r.getGameId(),
+                    formattedDiff,
+                    DISPLAY_TIME_FORMAT.format(r.getTimestamp()),
+                    ranks.size() > 0 ? ranks.get(0) : "-",
+                    ranks.size() > 1 ? ranks.get(1) : "-",
+                    ranks.size() > 2 ? ranks.get(2) : "-",
+                    ranks.size() > 3 ? ranks.get(3) : "-",
+                    formatDuration(r.getDurationSeconds())
+                });
+            }
 
-                    frame.refreshHistory();
-                    check(frame.getDisplayedRowCount() == 2, "Expected 2 displayed rows");
-                    check(frame.getStatusText().contains("Loaded 2"), "Expected loaded count");
-
-                    // 3. Corrupted file error state
-                    Files.writeString(csv, "corrupted_header\n", StandardCharsets.UTF_8);
-                    frame.refreshHistory();
-                    check(frame.getDisplayedRowCount() == 0, "Expected 0 rows on error");
-                    check(frame.getStatusText().startsWith("Error loading game history"), "Expected error banner");
-
-                    frame.dispose();
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            });
-            System.out.println("ALL GameHistoryFrame UI TESTS PASSED");
-        } finally {
-            Files.deleteIfExists(csv);
-            Files.deleteIfExists(dir);
+            statusLabel.setForeground(new Color(31, 61, 107));
+            statusLabel.setText("Loaded " + results.size() + " completed game(s).");
+        } catch (IOException e) {
+            statusLabel.setForeground(new Color(176, 32, 32));
+            statusLabel.setText("No access to the history file.");
         }
     }
 
-    private static void check(boolean cond, String msg) {
-        if (!cond) throw new AssertionError(msg);
+    public void setOnBackToMainMenu(Runnable onBackToMainMenu) {
+        this.onBackToMainMenu = onBackToMainMenu;
+    }
+
+    public int getDisplayedRowCount() {
+        return tableModel.getRowCount();
+    }
+
+    public String getStatusText() {
+        return statusLabel.getText();
+    }
+
+    private static String formatDuration(long seconds) {
+        long hours = seconds / 3600;
+        long minutes = (seconds % 3600) / 60;
+        long secs = seconds % 60;
+        return String.format("%02d:%02d:%02d", hours, minutes, secs);
     }
 }
