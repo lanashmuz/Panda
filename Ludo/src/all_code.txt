@@ -1,4 +1,6 @@
-﻿=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Controller\GameController.java ===
+﻿
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Controller\GameController.java ===
+
 package Controller;
 
 import java.awt.event.WindowAdapter;
@@ -186,7 +188,19 @@ public class GameController {
 		clockRefresh.start();
 
 		WindowManager.switchTo(setupFrame, gameFrame);
-	}
+	
+		String diffTrimmed = configuration.getDifficulty().trim();
+		if ("Medium".equalsIgnoreCase(diffTrimmed) || "Hard".equalsIgnoreCase(diffTrimmed)) {
+			try {
+				initializeQuestionSystem();
+			} catch (IOException | RuntimeException e) {
+				ExitConfirmation.showWarning(setupFrame, "Question Repository Error",
+						"Failed to load the question repository.");
+				return;
+			}
+			boolean hasSecondDie = "Medium".equalsIgnoreCase(diffTrimmed) || "Hard".equalsIgnoreCase(diffTrimmed);
+			this.dicePanel = new DicePanel(this, hasSecondDie);
+		}}
 
 	// Initializes the question system using the Excel question repository.
 	private void initializeQuestionSystem() throws IOException {
@@ -231,21 +245,23 @@ public class GameController {
 	public void attemptDiceRoll(Player playerRequestingRoll) {
 		if (gameEnded || movementInProgress || !hasMovementSupport() || turnManager == null
 				|| playerRequestingRoll == null || !turnManager.canRollDice(playerRequestingRoll)) {
-			return;
-		}
+			return;}
+		
 
 		dicePanel.setRollEnabled(false);
 		Player rollingPlayer = turnManager.getActivePlayer();
 
 		int stepsResult = stepsDie.roll();
-		boolean isUltraBoostTurn = turnManager.isSpecialUltraBoostTurnActive();
-
-		boolean medium = "Medium".equalsIgnoreCase(gameState.getConfiguration().getDifficulty().trim());
+		boolean isSpecialUltraBoost = turnManager.isSpecialUltraBoostTurnActive();
+		String difficulty = gameState.getConfiguration().getDifficulty().trim();
+		boolean medium = "Medium".equalsIgnoreCase(difficulty);
+		boolean hard = "Hard".equalsIgnoreCase(difficulty);
+		boolean useUltraBoost = isSpecialUltraBoost || hard;
 
 		Integer boostResult;
 		int sharedSteps;
 
-		if (isUltraBoostTurn) {
+		if (useUltraBoost) {
 			boostResult = ultraBoostDie.roll();
 			sharedSteps = pieceMovement.calculateUltraBoostSteps(stepsResult, boostResult);
 			dicePanel.updateUltraBoostResults(stepsResult, boostResult, sharedSteps);
@@ -271,7 +287,7 @@ public class GameController {
 			return;
 		}
 
-		if (isUltraBoostTurn) {
+		if (useUltraBoost) {
 			gameState.setPendingUltraBoostResults(stepsResult, boostResult);
 		} else if (boostResult == null) {
 			gameState.setPendingDiceResult(stepsResult);
@@ -712,7 +728,7 @@ public class GameController {
 	}
 
 	// Resolves the history file next to the JAR or in the working directory.
-	private static Path resolveHistoryPath() {
+		public static Path resolveHistoryPath() {
 
 	    Path directory = Path.of("").toAbsolutePath();
 
@@ -767,7 +783,9 @@ public class GameController {
 		String difficulty = gameState.getConfiguration().getDifficulty();
 
 		return difficulty != null
-				&& ("Easy".equalsIgnoreCase(difficulty.trim()) || "Medium".equalsIgnoreCase(difficulty.trim()));
+				&& ("Easy".equalsIgnoreCase(difficulty.trim())
+						|| "Medium".equalsIgnoreCase(difficulty.trim())
+						|| "Hard".equalsIgnoreCase(difficulty.trim()));
 	}
 
 	public TurnManager getTurnManager() {
@@ -775,7 +793,10 @@ public class GameController {
 	}
 
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Controller\Main.java ===
+
 package Controller;
 
 import java.awt.event.WindowAdapter;
@@ -784,6 +805,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 import View.ExitConfirmation;
+import View.GameHistoryFrame;
 import View.GameSetupFrame;
 import View.StartScreenFrame;
 import View.WindowManager;
@@ -794,15 +816,22 @@ public class Main {
 		SwingUtilities.invokeLater(() -> {
 			StartScreenFrame startFrame = new StartScreenFrame();
 			GameSetupFrame setupFrame = new GameSetupFrame();
+			GameHistoryFrame historyFrame = new GameHistoryFrame(GameController.resolveHistoryPath());
 
 			new GameController(setupFrame);
 
 			startFrame.setOnStartNewGame(() -> WindowManager.switchTo(startFrame, setupFrame));
+			startFrame.setOnOpenGameHistory(() -> {
+				historyFrame.refreshHistory();
+				WindowManager.switchTo(startFrame, historyFrame);
+			});
 
 			setupFrame.setOnBackToStart(() -> WindowManager.switchTo(setupFrame, startFrame));
+			historyFrame.setOnBackToMainMenu(() -> WindowManager.switchTo(historyFrame, startFrame));
 
 			installExitConfirmation(startFrame);
 			installExitConfirmation(setupFrame);
+			installExitConfirmation(historyFrame);
 
 			WindowManager.showMaximized(startFrame);
 		});
@@ -821,7 +850,9 @@ public class Main {
 		});
 	}
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Controller\QuestionController.java ===
+
 
 package Controller;
 
@@ -931,7 +962,10 @@ public class QuestionController {
 		return askQuestion(owner, square.getType().getQuestionDifficulty(), playerName);
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Controller\TurnManager.java ===
+
 package Controller;
 
 import java.util.ArrayDeque;
@@ -1163,10 +1197,8 @@ public class TurnManager {
 
         Player previousPlayer = getActivePlayer();
 
-        // Preserve the existing rule for an own special roll.
-        if (hasNewExtraTurn(previousPlayer, stepsDieResult)
-                && !pendingUltraBoostPlayers.contains(previousPlayer)) {
-
+     // Preserve the existing rule for an own special roll.
+        if (hasNewExtraTurn(previousPlayer, stepsDieResult)) {
             scheduledRolls.addFirst(
                     new RollRequest(previousPlayer, false));
         }
@@ -1312,7 +1344,10 @@ public class TurnManager {
                         piece, activePlayer, board, gameState));
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\BoardCreator.java ===
+
 package Model;
 
 import java.util.Locale;
@@ -1370,7 +1405,9 @@ public abstract class BoardCreator {
         }
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\BoostDie.java ===
+
 package Model;
 
 public class BoostDie extends Die {
@@ -1379,7 +1416,10 @@ public class BoostDie extends Die {
         super(3);
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\Castle.java ===
+
 package Model;
 
 import java.util.ArrayList;
@@ -1409,7 +1449,9 @@ public class Castle {
         return List.copyOf(pieces);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\Die.java ===
+
 package Model;
 
 import java.util.Objects;
@@ -1439,7 +1481,9 @@ public abstract class Die {
         return random.nextInt(sides) + 1;
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\EasyBoard.java ===
+
 package Model;
 
 import java.util.List;
@@ -1490,7 +1534,9 @@ public class EasyBoard extends GameBoard {
                 new Square(37, SquareType.ARROW, "Red"));
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\EasyBoardCreator.java ===
+
 package Model;
 
 /** Concrete Factory Method creator for Easy boards. */
@@ -1508,7 +1554,9 @@ public class EasyBoardCreator extends BoardCreator {
         return new EasyBoard(configuration);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\ExcelQuestionAdapter.java ===
+
 
 package Model;
 
@@ -1618,7 +1666,10 @@ public class ExcelQuestionAdapter implements QuestionRepository {
                 .toList();
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\GameBoard.java ===
+
 
 package Model;
 
@@ -1758,7 +1809,9 @@ public abstract class GameBoard {
         return homePaths;
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\GameConfiguration.java ===
+
 package Model;
 
 import java.util.List;
@@ -1784,7 +1837,10 @@ public class GameConfiguration {
 		return difficulty;
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\GameEvent.java ===
+
 package Model;
 
 // Represents a change that occurred during the game.
@@ -1815,7 +1871,9 @@ public final class GameEvent {
         return player;
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\GameObserver.java ===
+
 package Model;
 
 /**
@@ -1830,7 +1888,9 @@ public interface GameObserver {
      */
     void update(GameEvent event);
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\GameResult.java ===
+
 
 package Model;
 
@@ -1936,7 +1996,226 @@ public class GameResult {
         return durationSeconds;
     }
 }
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\GameResultCsvReader.java ===
+
+package Model;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Reads and validates completed game results from the official CSV history file.
+ */
+public class GameResultCsvReader {
+
+    public static final String HEADER =
+            "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),"
+            + "1st_place_name,2nd_place_name,3rd_place_name,"
+            + "4rd_place_name,game_duration(HH:MM:SS)";
+
+    private static final DateTimeFormatter TIMESTAMP_FORMAT =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu;HH:mm:ss", Locale.ROOT);
+
+    private final Path filePath;
+
+    public GameResultCsvReader(Path filePath) {
+        this.filePath = Objects.requireNonNull(filePath, "CSV file path cannot be null.");
+    }
+
+    /**
+     * Reads all stored game results from CSV.
+     * Returns an empty list if the file does not exist or is empty.
+     *
+     * @throws IOException if the file cannot be read or violates the CSV schema
+     */
+    public List<GameResult> readAll() throws IOException {
+        if (Files.notExists(filePath) || Files.size(filePath) == 0) {
+            return List.of();
+        }
+
+        List<GameResult> results = new ArrayList<>();
+        Set<Long> seenIds = new HashSet<>();
+
+        try (BufferedReader reader = Files.newBufferedReader(filePath, StandardCharsets.UTF_8)) {
+            String headerLine = reader.readLine();
+            if (!HEADER.equals(headerLine)) {
+                throw new IOException("CSV header does not match the expected schema.");
+            }
+
+            List<String> logicalRecords = readLogicalRecords(reader);
+
+            for (String record : logicalRecords) {
+                if (record.isBlank()) {
+                    continue;
+                }
+                GameResult result = parseRecord(record, seenIds);
+                results.add(result);
+            }
+        }
+
+        return Collections.unmodifiableList(results);
+    }
+
+    private List<String> readLogicalRecords(BufferedReader reader) throws IOException {
+        List<String> records = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean insideQuotes = false;
+        String line;
+
+        while ((line = reader.readLine()) != null) {
+            if (current.length() > 0) {
+                current.append('\n');
+            }
+            current.append(line);
+
+            for (int i = 0; i < line.length(); i++) {
+                if (line.charAt(i) == '"') {
+                    if (insideQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                        i++;
+                    } else {
+                        insideQuotes = !insideQuotes;
+                    }
+                }
+            }
+
+            if (!insideQuotes) {
+                records.add(current.toString());
+                current.setLength(0);
+            }
+        }
+
+        if (insideQuotes) {
+            throw new IOException("Unclosed quoted field in CSV history.");
+        }
+
+        return records;
+    }
+
+    private GameResult parseRecord(String record, Set<Long> seenIds) throws IOException {
+        List<String> cols = splitCsvColumns(record);
+        if (cols.size() != 8) {
+            throw new IOException("Expected 8 CSV columns, found " + cols.size());
+        }
+
+        long gameId;
+        try {
+            gameId = Long.parseLong(cols.get(0).trim());
+        } catch (NumberFormatException e) {
+            throw new IOException("Invalid game ID: " + cols.get(0), e);
+        }
+
+        if (gameId <= 0 || !seenIds.add(gameId)) {
+            throw new IOException("Invalid or duplicate game ID: " + gameId);
+        }
+
+        String difficulty = cols.get(1).trim();
+
+        LocalDateTime timestamp;
+        try {
+            timestamp = LocalDateTime.parse(cols.get(2).trim(), TIMESTAMP_FORMAT);
+        } catch (DateTimeParseException e) {
+            throw new IOException("Invalid timestamp format: " + cols.get(2), e);
+        }
+
+        List<String> rankedPlayers = new ArrayList<>();
+        boolean foundEmptySlot = false;
+        for (int i = 3; i <= 6; i++) {
+            String name = cols.get(i);
+            if (name == null || name.isBlank()) {
+                foundEmptySlot = true;
+            } else {
+                if (foundEmptySlot) {
+                    throw new IOException("Non-contiguous player rankings in CSV record " + gameId);
+                }
+                rankedPlayers.add(name);
+            }
+        }
+
+        long durationSeconds = parseDuration(cols.get(7).trim());
+
+        try {
+            return new GameResult(gameId, difficulty, timestamp, rankedPlayers, durationSeconds);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid game result data in CSV: " + e.getMessage(), e);
+        }
+    }
+
+    private List<String> splitCsvColumns(String record) throws IOException {
+        List<String> columns = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean inQuotes = false;
+
+        for (int i = 0; i < record.length(); i++) {
+            char c = record.charAt(i);
+            if (inQuotes) {
+                if (c == '"') {
+                    if (i + 1 < record.length() && record.charAt(i + 1) == '"') {
+                        field.append('"');
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                } else {
+                    field.append(c);
+                }
+            } else {
+                if (c == '"') {
+                    if (field.length() != 0) {
+                        throw new IOException("Unexpected quote inside unquoted CSV field.");
+                    }
+                    inQuotes = true;
+                } else if (c == ',') {
+                    columns.add(field.toString());
+                    field.setLength(0);
+                } else {
+                    field.append(c);
+                }
+            }
+        }
+
+        if (inQuotes) {
+            throw new IOException("Unclosed quote in CSV record.");
+        }
+        columns.add(field.toString());
+        return columns;
+    }
+
+    private long parseDuration(String text) throws IOException {
+        String[] parts = text.split(":");
+        if (parts.length != 3) {
+            throw new IOException("Invalid duration format: " + text);
+        }
+        try {
+            long hours = Long.parseLong(parts[0]);
+            long minutes = Long.parseLong(parts[1]);
+            long seconds = Long.parseLong(parts[2]);
+            if (hours < 0 || minutes < 0 || minutes >= 60 || seconds < 0 || seconds >= 60) {
+                throw new IOException("Out-of-range duration values: " + text);
+            }
+            return hours * 3600 + minutes * 60 + seconds;
+        } catch (NumberFormatException e) {
+            throw new IOException("Non-numeric duration: " + text, e);
+        }
+    }
+}
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\GameResultCsvWriter.java ===
+
 
 package Model;
 
@@ -2199,7 +2478,10 @@ public class GameResultCsvWriter {
 		return String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60);
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\GameState.java ===
+
 package Model;
 
 import java.util.ArrayList;
@@ -2576,7 +2858,9 @@ public class GameState {
 	            GameEvent.Type.PIECE_CAPTURED);
 	}
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\GameTimer.java ===
+
 
 package Model;
 
@@ -2625,7 +2909,9 @@ public final class GameTimer {
         return running;
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\HomePath.java ===
+
 package Model;
 
 import java.util.ArrayList;
@@ -2658,7 +2944,9 @@ public class HomePath {
 		return squares;
 	}
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\LoseNextTurnStrategy.java ===
+
 package Model;
 
 /**
@@ -2687,7 +2975,9 @@ public class LoseNextTurnStrategy implements SurpriseStrategy {
         return new SurpriseOutcome(getName(), msg, false);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\MediumBoard.java ===
+
 package Model;
 
 import java.util.ArrayList;
@@ -2801,7 +3091,9 @@ public class MediumBoard extends GameBoard {
                 squares, QUESTIONS_PER_DIFFICULTY);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\MediumBoardCreator.java ===
+
 package Model;
 
 /** Concrete Factory Method creator for Medium boards. */
@@ -2819,7 +3111,10 @@ public class MediumBoardCreator extends BoardCreator {
         return new MediumBoard(configuration);
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\MoveBackwardThreeStrategy.java ===
+
 package Model;
 
 /**
@@ -2858,7 +3153,9 @@ public class MoveBackwardThreeStrategy implements SurpriseStrategy {
                 getName(), msg, outcome.isMoved(), outcome);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\MoveOpponentBackStrategy.java ===
+
 package Model;
 
 import java.util.List;
@@ -2962,7 +3259,9 @@ public class MoveOpponentBackStrategy implements SurpriseStrategy {
                 && a.getIndex() == b.getIndex();
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\MoveToFinishStrategy.java ===
+
 package Model;
 
 /**
@@ -2990,7 +3289,9 @@ public class MoveToFinishStrategy implements SurpriseStrategy {
         return new SurpriseOutcome(getName(), msg, moved);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\ObserverSupport.java ===
+
 package Model;
 
 import java.util.Set;
@@ -3022,7 +3323,9 @@ public class ObserverSupport {
         }
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\Piece.java ===
+
 package Model;
 
 // Represents one piece belonging to a player color.
@@ -3044,7 +3347,9 @@ public class Piece {
 		return playerColor;
 	}
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\PieceMovement.java ===
+
 package Model;
 
 import java.util.HashMap;
@@ -3174,10 +3479,18 @@ public class PieceMovement {
             throw new IllegalArgumentException(
                     "Board and piece cannot be null");
         }
-        BoardPathId path = board.getPaths().containsKey(
-                BoardPathId.PATH_64)
-                ? BoardPathId.PATH_64 : BoardPathId.PATH_52;
+        BoardPathId path = getOuterPathId(board);
         return findSquare(board, path, SquareType.START, piece);
+    }
+
+    private BoardPathId getOuterPathId(GameBoard board) {
+        if (board.getPaths().containsKey(BoardPathId.PATH_72)) {
+            return BoardPathId.PATH_72;
+        }
+        if (board.getPaths().containsKey(BoardPathId.PATH_64)) {
+            return BoardPathId.PATH_64;
+        }
+        return BoardPathId.PATH_52;
     }
 
     private Square findSquare(
@@ -3299,15 +3612,20 @@ public class PieceMovement {
 
         boolean easy = isDifficulty(state, "Easy");
         boolean medium = isDifficulty(state, "Medium");
-        if (!easy && !medium) {
+        boolean hard = isDifficulty(state, "Hard");
+        if (!easy && !medium && !hard) {
             return null;
         }
-        if (medium != board.getPaths().containsKey(
-                BoardPathId.PATH_64)) {
+        if (hard != board.getPaths().containsKey(BoardPathId.PATH_72)) {
+            return null;
+        }
+        if (medium != (!hard && board.getPaths().containsKey(BoardPathId.PATH_64))) {
             return null;
         }
 
-        if (ultraBoost) {
+        boolean effectiveUltraBoost = ultraBoost || hard;
+
+        if (effectiveUltraBoost) {
             if (boostResult == null || boostResult < 1 || boostResult > 6) {
                 return null;
             }
@@ -3323,8 +3641,7 @@ public class PieceMovement {
             if (!canExitCastle(stepsResult)) {
                 return null;
             }
-            BoardPathId path = medium
-                    ? BoardPathId.PATH_64 : BoardPathId.PATH_52;
+            BoardPathId path = getOuterPathId(board);
             Square start = findStartSquare(board, piece);
             if (hasOpposingDoubleBlock(
                     piece, path, start.getIndex(), state)) {
@@ -3341,7 +3658,7 @@ public class PieceMovement {
         int steps;
         if (position.getZone() == PieceZone.HOME_PATH) {
             steps = stepsResult;
-        } else if (ultraBoost) {
+        } else if (effectiveUltraBoost) {
             steps = calculateUltraBoostSteps(stepsResult, boostResult);
         } else if (easy) {
             steps = calculateEasySteps(stepsResult);
@@ -3377,7 +3694,7 @@ public class PieceMovement {
                 target.zone, target.path, target.index, steps);
     }
 
-    private MoveTarget nextStep(
+private MoveTarget nextStep(
             MoveTarget current, Piece piece, GameBoard board) {
 
         if (current.zone == PieceZone.HOME_PATH) {
@@ -3399,6 +3716,16 @@ public class PieceMovement {
                         square.getPlayerColor());
 
         if (ownArrow) {
+            if (current.path == BoardPathId.PATH_72) {
+                Square midArrow = findSquare(
+                        board, BoardPathId.PATH_64,
+                        SquareType.ARROW, piece);
+                int entry = (midArrow.getIndex() + 1)
+                        % board.getPath(BoardPathId.PATH_64).size();
+                return new MoveTarget(
+                        PieceZone.BOARD_PATH,
+                        BoardPathId.PATH_64, entry);
+            }
             if (current.path == BoardPathId.PATH_64) {
                 Square innerArrow = findSquare(
                         board, BoardPathId.PATH_52,
@@ -3417,12 +3744,26 @@ public class PieceMovement {
         return new MoveTarget(
                 PieceZone.BOARD_PATH, current.path, next);
     }
-    
     // Resolves one backward step along the board paths.
+// Resolves one backward step along the board paths.
     private MoveTarget previousStep(MoveTarget current, Piece piece, GameBoard board) {
 
         if (current.zone != PieceZone.BOARD_PATH) {
             return null;
+        }
+
+        if (current.path == BoardPathId.PATH_64
+                && board.getPaths().containsKey(BoardPathId.PATH_72)) {
+            Square midArrow = findSquare(
+                    board, BoardPathId.PATH_64, SquareType.ARROW, piece);
+            int entry = (midArrow.getIndex() + 1)
+                    % board.getPath(BoardPathId.PATH_64).size();
+            if (current.index == entry) {
+                Square outerArrow = findSquare(
+                        board, BoardPathId.PATH_72, SquareType.ARROW, piece);
+                return new MoveTarget(
+                        PieceZone.BOARD_PATH, BoardPathId.PATH_72, outerArrow.getIndex());
+            }
         }
 
         if (current.path == BoardPathId.PATH_52
@@ -3432,18 +3773,15 @@ public class PieceMovement {
             int entry = (innerArrow.getIndex() + 1)
                     % board.getPath(BoardPathId.PATH_52).size();
             if (current.index == entry) {
-                Square outerArrow = findSquare(
+                Square midArrow = findSquare(
                         board, BoardPathId.PATH_64, SquareType.ARROW, piece);
                 return new MoveTarget(
-                        PieceZone.BOARD_PATH, BoardPathId.PATH_64, outerArrow.getIndex());
+                        PieceZone.BOARD_PATH, BoardPathId.PATH_64, midArrow.getIndex());
             }
         }
-        Square square = board.getPath(current.path).get(current.index);
 
-        BoardPathId startPath = board.getPaths()
-                .containsKey(BoardPathId.PATH_64)
-                ? BoardPathId.PATH_64
-                : BoardPathId.PATH_52;
+        Square square = board.getPath(current.path).get(current.index);
+        BoardPathId startPath = getOuterPathId(board);
 
         if (current.path == startPath
                 && square.getType() == SquareType.START
@@ -3799,8 +4137,12 @@ public class PieceMovement {
                 piece, target, target.actualStepsMoved,
                 board, state).isMoved();
     }
+    
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\Player.java ===
+
 package Model;
 
 // Represents a player with a name and selected color
@@ -3837,7 +4179,10 @@ public class Player {
 		this.finishedGame = finishedGame;
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\Question.java ===
+
 
 package Model;
 
@@ -3917,7 +4262,10 @@ public class Question {
 	}
 
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\QuestionRepository.java ===
+
 
 package Model;
 
@@ -3930,7 +4278,10 @@ public interface QuestionRepository {
 
     List<Question> getQuestionsByDifficulty(String difficulty);
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\QuestionService.java ===
+
 
 package Model;
 
@@ -3982,7 +4333,10 @@ public class QuestionService {
 	}
 
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\QuestionSquarePlacement.java ===
+
 
 package Model;
 
@@ -4055,7 +4409,10 @@ public class QuestionSquarePlacement {
         return List.copyOf(result);
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\ReturnToCastleStrategy.java ===
+
 package Model;
 
 /**
@@ -4083,7 +4440,10 @@ public class ReturnToCastleStrategy implements SurpriseStrategy {
         return new SurpriseOutcome(getName(), msg, moved);
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\SpecialUltraBoostTurnStrategy.java ===
+
 package Model;
 
 /**
@@ -4108,7 +4468,9 @@ public class SpecialUltraBoostTurnStrategy implements SurpriseStrategy {
         return new SurpriseOutcome(getName(), msg, false);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\Square.java ===
+
 package Model;
 
 public class Square {
@@ -4135,7 +4497,9 @@ public class Square {
         return playerColor;
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\SquareType.java ===
+
 
 package Model;
 
@@ -4180,7 +4544,9 @@ public enum SquareType {
 		};
 	}
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\StepsDie.java ===
+
 package Model;
 
 public class StepsDie extends Die {
@@ -4189,7 +4555,9 @@ public class StepsDie extends Die {
         super(6);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\SurpriseContext.java ===
+
 package Model;
 
 import java.util.List;
@@ -4279,7 +4647,9 @@ public final class SurpriseContext {
         return opponentPieceSelector;
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\SurpriseManager.java ===
+
 package Model;
 
 import java.util.ArrayList;
@@ -4407,7 +4777,9 @@ public class SurpriseManager {
         return chosen.execute(context);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\SurpriseOutcome.java ===
+
 package Model;
 
 import java.util.Objects;
@@ -4489,7 +4861,9 @@ public final class SurpriseOutcome {
         return triggeringMoveOutcome;
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\SurpriseStrategy.java ===
+
 package Model;
 
 /**
@@ -4527,7 +4901,9 @@ public interface SurpriseStrategy {
      */
     SurpriseOutcome execute(SurpriseContext context);
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\UltraBoostDie.java ===
+
 package Model;
 
 import java.util.Random;
@@ -4545,7 +4921,9 @@ public class UltraBoostDie extends Die {
         super(6, random);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\AllTestsRunner.java ===
+
 package Tests;
 
 import java.nio.file.Path;
@@ -4639,7 +5017,9 @@ public class AllTestsRunner {
         System.out.println("ALL SELECTED TEST CLASSES PASSED");
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\BackwardMovementCheck.java ===
+
 
 package Tests;
 
@@ -4876,7 +5256,10 @@ public class BackwardMovementCheck {
         System.out.println("\nAll " + passed + " tests passed!");
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\BoardModelCheck.java ===
+
 package Tests;
 
 import Model.Castle;
@@ -5031,7 +5414,10 @@ public class BoardModelCheck {
 		}
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\BoardObserverCheck.java ===
+
 package Tests;
 
 import java.lang.reflect.Method;
@@ -5214,7 +5600,9 @@ public class BoardObserverCheck {
         System.out.println("PASS: " + message);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\BoardPreview.java ===
+
 package Tests;
 
 import java.awt.BorderLayout;
@@ -5345,7 +5733,9 @@ public class BoardPreview {
         frame.setVisible(true);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\ChainedSurpriseIntegrationCheck.java ===
+
 package Tests;
 
 import java.awt.Window;
@@ -5752,7 +6142,10 @@ public class ChainedSurpriseIntegrationCheck {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\ChainedTurnAcceptanceCheck.java ===
+
 package Tests;
 
 import java.util.ArrayList;
@@ -6036,7 +6429,10 @@ public class ChainedTurnAcceptanceCheck {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\DiceModelCheck.java ===
+
 package Tests;
 
 import Model.BoostDie;
@@ -6118,7 +6514,10 @@ public class DiceModelCheck {
                         + steps + ", " + boost);
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\DoubleBlockBreakCheck.java ===
+
 package Tests;
 
 import java.util.List;
@@ -6267,7 +6666,10 @@ public class DoubleBlockBreakCheck {
         System.out.println("PASS: " + name);
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\ExcelConnectionSmokeTest.java ===
+
 
 package Tests;
 
@@ -6297,7 +6699,10 @@ public class ExcelConnectionSmokeTest {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\ExcelInvalidDataTest.java ===
+
 
 package Tests;
 
@@ -6344,7 +6749,10 @@ public class ExcelInvalidDataTest {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\ExcelQuestionAdapterSmokeTest.java ===
+
 
 package Tests;
 
@@ -6394,7 +6802,10 @@ public class ExcelQuestionAdapterSmokeTest {
         System.out.println("PASS: Excel adapter validation completed");
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameCompletionIntegrationCheck.java ===
+
 package Tests;
 
 import Controller.GameController;
@@ -6656,7 +7067,10 @@ public class GameCompletionIntegrationCheck {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameEndDialogSmokeTest.java ===
+
 package Tests;
 
 import Controller.GameController;
@@ -6797,7 +7211,74 @@ public class GameEndDialogSmokeTest {
         if (!condition) throw new AssertionError(message);
     }
 }
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameHistoryFrameTest.java ===
+
+package Tests;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.List;
+import javax.swing.SwingUtilities;
+
+import Model.GameResult;
+import Model.GameResultCsvWriter;
+import View.GameHistoryFrame;
+
+public class GameHistoryFrameTest {
+
+    public static void main(String[] args) throws Exception {
+        Path dir = Files.createTempDirectory("panda-history-ui-");
+        Path csv = dir.resolve("game-history.csv");
+
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    GameHistoryFrame frame = new GameHistoryFrame(csv);
+
+                    // 1. Empty state
+                    frame.refreshHistory();
+                    check(frame.getDisplayedRowCount() == 0, "Expected 0 rows when empty");
+                    check(frame.getStatusText().contains("No completed games"), "Expected empty message");
+
+                    // 2. Valid records (Easy, Medium, Hard; 2-4 players)
+                    GameResultCsvWriter writer = new GameResultCsvWriter(csv);
+                    LocalDateTime now = LocalDateTime.of(2026, 12, 10, 12, 0);
+                    writer.append(new GameResult(1, "Easy", now, List.of("Alice", "Bob"), 90));
+                    writer.append(new GameResult(2, "Hard", now, List.of("A", "B", "C", "D"), 450));
+
+                    frame.refreshHistory();
+                    check(frame.getDisplayedRowCount() == 2, "Expected 2 displayed rows");
+                    check(frame.getStatusText().contains("Loaded 2"), "Expected loaded count");
+
+                    // 3. Corrupted file error state
+                    Files.writeString(csv, "corrupted_header\n", StandardCharsets.UTF_8);
+                    frame.refreshHistory();
+                    check(frame.getDisplayedRowCount() == 0, "Expected 0 rows on error");
+                    check(frame.getStatusText().startsWith("Error loading game history"), "Expected error banner");
+
+                    frame.dispose();
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            System.out.println("ALL GameHistoryFrame UI TESTS PASSED");
+        } finally {
+            Files.deleteIfExists(csv);
+            Files.deleteIfExists(dir);
+        }
+    }
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError(msg);
+    }
+}
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameRankingCheck.java ===
+
 package Tests;
 
 import java.util.ArrayList;
@@ -6985,7 +7466,82 @@ public class GameRankingCheck {
         passed++;
     }
 }
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameResultCsvReaderTest.java ===
+
+package Tests;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import Model.GameResult;
+import Model.GameResultCsvReader;
+import Model.GameResultCsvWriter;
+
+public class GameResultCsvReaderTest {
+
+    public static void main(String[] args) throws IOException {
+        Path dir = Files.createTempDirectory("panda-reader-test-");
+        Path csv = dir.resolve("game-history.csv");
+        Path emptyCsv = dir.resolve("empty.csv");
+        Path badCsv = dir.resolve("bad.csv");
+
+        try {
+            // 1. Missing file returns empty list
+            GameResultCsvReader reader = new GameResultCsvReader(csv);
+            check(reader.readAll().isEmpty(), "Missing file should return empty list");
+
+            // 2. Empty file returns empty list
+            Files.writeString(emptyCsv, "", StandardCharsets.UTF_8);
+            check(new GameResultCsvReader(emptyCsv).readAll().isEmpty(), "Empty file should return empty list");
+
+            // 3. Round-trip 2, 3, and 4 players + escaped characters + persistence across instances
+            LocalDateTime ts = LocalDateTime.of(2026, 12, 10, 14, 25, 30);
+            GameResultCsvWriter writer = new GameResultCsvWriter(csv);
+            writer.append(new GameResult(1, "Easy", ts, List.of("Alice", "Bob"), 125));
+            writer.append(new GameResult(2, "Medium", ts, List.of("Alice", "Bob", "Charlie"), 3665));
+            writer.append(new GameResult(3, "Hard", ts, List.of("Alice, \"Pro\"", "Bob\nJr", "Charlie", "Dana"), 7200));
+
+            List<GameResult> loaded = new GameResultCsvReader(csv).readAll();
+            check(loaded.size() == 3, "Expected 3 loaded games");
+            check(loaded.get(0).getRankedPlayerNames().equals(List.of("Alice", "Bob")), "2-player ranks mismatch");
+            check(loaded.get(1).getRankedPlayerNames().equals(List.of("Alice", "Bob", "Charlie")), "3-player ranks mismatch");
+            check(loaded.get(2).getRankedPlayerNames().equals(List.of("Alice, \"Pro\"", "Bob\nJr", "Charlie", "Dana")),
+                    "4-player escaped ranks mismatch");
+            check(loaded.get(2).getDifficulty().equals("hard"), "Difficulty mismatch");
+            check(loaded.get(2).getDurationSeconds() == 7200, "Duration mismatch");
+
+            // 4. Corrupted schema throws IOException
+            Files.writeString(badCsv, "wrong,header\n", StandardCharsets.UTF_8);
+            boolean threw = false;
+            try {
+                new GameResultCsvReader(badCsv).readAll();
+            } catch (IOException expected) {
+                threw = true;
+            }
+            check(threw, "Invalid header must throw IOException");
+
+            System.out.println("ALL GameResultCsvReader TESTS PASSED");
+        } finally {
+            Files.deleteIfExists(csv);
+            Files.deleteIfExists(emptyCsv);
+            Files.deleteIfExists(badCsv);
+            Files.deleteIfExists(dir);
+        }
+    }
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError(msg);
+    }
+}
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameResultCsvWriterSmokeTest.java ===
+
 
 package Tests;
 
@@ -7223,7 +7779,10 @@ public class GameResultCsvWriterSmokeTest {
 		}
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameResultIdSmokeTest.java ===
+
 
 package Tests;
 
@@ -7361,7 +7920,10 @@ public class GameResultIdSmokeTest {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameResultRestartSmokeTest.java ===
+
 
 package Tests;
 
@@ -7450,7 +8012,10 @@ public class GameResultRestartSmokeTest {
 		}
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameResultSmokeTest.java ===
+
 
 package Tests;
 
@@ -7638,7 +8203,10 @@ public class GameResultSmokeTest {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\GameStateObserverCheck.java ===
+
 package Tests;
 
 import java.util.ArrayList;
@@ -7920,7 +8488,235 @@ public class GameStateObserverCheck {
         System.out.println("PASS: " + message);
     }
 }
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\HardHistoryIntegrationCheck.java ===
+
+package Tests;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import Model.GameResult;
+import Model.GameResultCsvReader;
+import Model.GameResultCsvWriter;
+
+public class HardHistoryIntegrationCheck {
+
+    public static void main(String[] args) throws Exception {
+        Path tempDir = Files.createTempDirectory("panda-hard-integration-");
+        Path historyFile = tempDir.resolve("data").resolve("game-history.csv");
+
+        try {
+            GameResultCsvWriter writer = new GameResultCsvWriter(historyFile);
+            long id = writer.getNextGameId();
+            GameResult hardGame = new GameResult(
+                    id, "Hard", LocalDateTime.now(),
+                    List.of("Lana", "Stav", "Hila", "Shira"), 1420);
+            writer.append(hardGame);
+
+            List<GameResult> loaded = new GameResultCsvReader(historyFile).readAll();
+            if (loaded.size() != 1 || !"hard".equals(loaded.get(0).getDifficulty())
+                    || loaded.get(0).getRankedPlayerNames().size() != 4) {
+                throw new AssertionError("Hard game history round-trip failed.");
+            }
+
+            System.out.println("PASS: Hard game saved and retrieved from game-history.csv");
+        } finally {
+            Files.deleteIfExists(historyFile);
+            Files.deleteIfExists(historyFile.getParent());
+            Files.deleteIfExists(tempDir);
+        }
+    }
+}
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\HardUltraBoostAndTurnTest.java ===
+
+package Tests;
+
+import static org.junit.Assert.*;
+
+import java.util.List;
+import org.junit.Before;
+import org.junit.Test;
+
+import Controller.TurnManager;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.GameState.BoardPathId;
+import Model.GameState.PieceZone;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.Square;
+import Model.SquareType;
+
+public class HardUltraBoostAndTurnTest {
+
+    private Player red;
+    private Player green;
+    private GameConfiguration hardConfig;
+    private GameBoard hardBoard;
+    private GameState hardState;
+    private PieceMovement movement;
+
+    @Before
+    public void setUp() {
+        red = new Player("Alice", "Red");
+        green = new Player("Bob", "Green");
+        hardConfig = new GameConfiguration(List.of(red, green), "Hard");
+
+        // Self-contained Hard board fixture with PATH_72, PATH_64, PATH_52
+        hardBoard = new GameBoard(hardConfig) {
+            {
+                List<Square> p72 = createRegularPath(BoardPathId.PATH_72);
+                p72.set(0, new Square(0, SquareType.START, "Red"));
+                p72.set(18, new Square(18, SquareType.START, "Green"));
+                p72.set(65, new Square(65, SquareType.ARROW, "Red"));
+                p72.set(10, new Square(10, SquareType.SURPRISE, null));
+                registerPath(BoardPathId.PATH_72, p72);
+
+                List<Square> p64 = createRegularPath(BoardPathId.PATH_64);
+                p64.set(57, new Square(57, SquareType.ARROW, "Red"));
+                registerPath(BoardPathId.PATH_64, p64);
+
+                List<Square> p52 = createRegularPath(BoardPathId.PATH_52);
+                p52.set(50, new Square(50, SquareType.ARROW, "Red"));
+                registerPath(BoardPathId.PATH_52, p52);
+            }
+        };
+
+        hardState = new GameState(hardConfig, hardBoard.getCastles());
+        movement = new PieceMovement();
+    }
+
+    private Piece redPiece(int idx) {
+        return hardBoard.getCastles().get(0).getPieces().get(idx);
+    }
+
+    @Test
+    public void testUltraBoostFormulaBoundaries() {
+        assertEquals(0, movement.calculateUltraBoostSteps(1, 1));
+        assertEquals(0, movement.calculateUltraBoostSteps(6, 1));
+        assertEquals(25, movement.calculateUltraBoostSteps(5, 6));
+        assertEquals(30, movement.calculateUltraBoostSteps(6, 6));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testUltraBoostRejectsOutOfRangeDie() {
+        movement.calculateUltraBoostSteps(4, 7);
+    }
+
+    @Test
+    public void testHardCastleExitOnSixWithZeroMultiplier() {
+        Piece p = redPiece(0);
+        hardState.setPendingUltraBoostResults(6, 1); // 6 * (1 - 1) = 0 shared steps, but Steps == 6
+        assertTrue(movement.canMove(p, red, hardBoard, hardState));
+        assertTrue(movement.movePiece(p, red, hardBoard, hardState));
+        assertEquals(PieceZone.BOARD_PATH, hardState.getPiecePosition(p).getZone());
+        assertEquals(BoardPathId.PATH_72, hardState.getPiecePosition(p).getPath());
+        assertEquals(0, hardState.getPiecePosition(p).getIndex());
+    }
+
+    @Test
+    public void testHardCastleExitBlockedWithoutSix() {
+        Piece p = redPiece(0);
+        hardState.setPendingUltraBoostResults(5, 6); // 25 steps, but Steps != 6
+        assertFalse(movement.canMove(p, red, hardBoard, hardState));
+    }
+
+    @Test
+    public void testZeroMultiplierOnBoardDoesNotMoveOrRetriggerSquare() {
+        Piece p = redPiece(0);
+        hardState.setBoardPathPosition(p, BoardPathId.PATH_72, 10); // SURPRISE square
+        hardState.setPendingUltraBoostResults(4, 1); // 4 * 0 = 0
+        assertFalse(movement.canMove(p, red, hardBoard, hardState));
+        PieceMovement.MoveOutcome outcome = movement.movePieceWithOutcome(p, red, hardBoard, hardState);
+        assertFalse(outcome.isMoved());
+        assertNull(outcome.getLandedSquare());
+    }
+
+    @Test
+    public void testHardSharedPathFullMultiplierMovement() {
+        Piece p = redPiece(0);
+        hardState.setBoardPathPosition(p, BoardPathId.PATH_72, 1);
+        hardState.setPendingUltraBoostResults(4, 5); // 4 * 4 = 16 steps
+        assertTrue(movement.movePiece(p, red, hardBoard, hardState));
+        assertEquals(17, hardState.getPiecePosition(p).getIndex());
+    }
+
+    @Test
+    public void testHomePathIgnoresUltraBoostMultiplier() {
+        Piece p = redPiece(0);
+        hardState.setHomePathPosition(p, 1);
+        hardState.setPendingUltraBoostResults(3, 6); // Would be 15 if multiplied, must move 3
+        assertTrue(movement.movePiece(p, red, hardBoard, hardState));
+        assertEquals(PieceZone.HOME_PATH, hardState.getPiecePosition(p).getZone());
+        assertEquals(4, hardState.getPiecePosition(p).getIndex());
+    }
+
+    @Test
+    public void testHomePathExactFinishWithUltraBoostPending() {
+        Piece p = redPiece(0);
+        hardState.setHomePathPosition(p, 3);
+        hardState.setPendingUltraBoostResults(2, 1); // Multiplier is 0, Steps is 2 -> reaches finish (index 5)
+        assertTrue(movement.movePiece(p, red, hardBoard, hardState));
+        assertEquals(PieceZone.FINISHED, hardState.getPiecePosition(p).getZone());
+    }
+
+    @Test
+    public void testThreeConsecutiveSixesInHardCancelsTurn() {
+        TurnManager tm = new TurnManager(List.of(red, green));
+        assertTrue(tm.processDiceRoll(6));
+        tm.finalizeTurn(6);
+        assertEquals(red, tm.getActivePlayer());
+
+        assertTrue(tm.processDiceRoll(6));
+        tm.finalizeTurn(6);
+        assertEquals(red, tm.getActivePlayer());
+
+        assertFalse(tm.processDiceRoll(6));
+        assertEquals(green, tm.getActivePlayer());
+        assertEquals(0, tm.getConsecutiveSixes());
+    }
+
+    @Test
+    public void testSpecialUltraBoostTurnDoesNotAffectRegularSixCounter() {
+        TurnManager tm = new TurnManager(List.of(red, green));
+        assertTrue(tm.processDiceRoll(6)); // 1st regular 6
+        tm.grantSpecialUltraBoostTurn(red);
+        tm.finalizeTurn(6);
+
+        assertTrue(tm.isSpecialUltraBoostTurnActive());
+        assertTrue(tm.processDiceRoll(6)); // Special 6
+        tm.finalizeTurn(6);
+
+        assertFalse(tm.isSpecialUltraBoostTurnActive());
+        assertEquals(1, tm.getConsecutiveSixes());
+    }
+
+    @Test
+    public void testNoLegalMoveOnSixStillGrantsExtraRoll() {
+        TurnManager tm = new TurnManager(List.of(red, green));
+        assertTrue(tm.processDiceRoll(6));
+        tm.finalizeTurn(6);
+        assertEquals(red, tm.getActivePlayer());
+        assertTrue(tm.canRollDice(red));
+    }
+
+    @Test
+    public void testNoLegalMoveOnNonSixPassesTurn() {
+        TurnManager tm = new TurnManager(List.of(red, green));
+        assertTrue(tm.processDiceRoll(4));
+        tm.finalizeTurn(4);
+        assertEquals(green, tm.getActivePlayer());
+    }
+}
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\HistorySaveWarningCheck.java ===
+
 package Tests;
 
 import Controller.GameController;
@@ -8197,7 +8993,10 @@ public class HistorySaveWarningCheck {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\Iteration2AcceptanceCheck.java ===
+
 package Tests;
 
 import Controller.GameController;
@@ -8611,7 +9410,10 @@ public final class Iteration2AcceptanceCheck {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\MediumBoardModelCheck.java ===
+
 package Tests;
 
 import java.util.ArrayList;
@@ -8817,7 +9619,9 @@ public class MediumBoardModelCheck {
         }
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\MediumMovementCheck.java ===
+
 package Tests;
 
 import java.util.ArrayList;
@@ -8970,7 +9774,10 @@ public class MediumMovementCheck {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\MoveOpponentBackAcceptanceCheck.java ===
+
 package Tests;
 
 import java.util.ArrayList;
@@ -9230,7 +10037,10 @@ public class MoveOpponentBackAcceptanceCheck {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\ObserverCheck.java ===
+
 package Tests;
 
 import java.util.ArrayList;
@@ -9366,7 +10176,9 @@ public class ObserverCheck {
         System.out.println("PASS: " + message);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\PendingDiceStateCheck.java ===
+
 package Tests;
 
 import java.util.List;
@@ -9448,7 +10260,9 @@ public class PendingDiceStateCheck {
         System.out.println("PASS: " + name);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\PieceMovementSmokeTest.java ===
+
 
 package Tests;
 
@@ -9588,7 +10402,10 @@ public class PieceMovementSmokeTest {
 		System.out.println("\nAll " + passed + " tests passed!");
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\QuestionCaptureSmokeTest.java ===
+
 package Tests;
 
 import java.util.List;
@@ -9693,7 +10510,9 @@ public class QuestionCaptureSmokeTest {
                 "All six question square capture checks passed.");
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\QuestionControllerSmokeTest.java ===
+
 
 package Tests;
 
@@ -9742,7 +10561,10 @@ public class QuestionControllerSmokeTest {
 		});
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\QuestionDialogSmokeTest.java ===
+
 package Tests;
 
 import java.util.List;
@@ -9804,7 +10626,9 @@ public class QuestionDialogSmokeTest {
         });
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\QuestionExcelEndToEndSmokeTest.java ===
+
 
 package Tests;
 
@@ -9861,7 +10685,10 @@ public class QuestionExcelEndToEndSmokeTest {
         });
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\QuestionMovementSmokeTest.java ===
+
 package Tests;
 
 import java.util.List;
@@ -10105,7 +10932,9 @@ public class QuestionMovementSmokeTest {
         System.out.println("PASS: " + name);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\QuestionServiceSmokeTest.java ===
+
 
 package Tests;
 
@@ -10181,7 +11010,10 @@ public class QuestionServiceSmokeTest {
 	}
 
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\QuestionSmokeTest.java ===
+
 
 package Tests;
 
@@ -10234,7 +11066,10 @@ public class QuestionSmokeTest {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\QuestionSquarePlacementSmokeTest.java ===
+
 
 package Tests;
 
@@ -10397,7 +11232,10 @@ public class QuestionSquarePlacementSmokeTest {
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\QuestionSquareTypeSmokeTest.java ===
+
 
 package Tests;
 
@@ -10464,7 +11302,9 @@ public class QuestionSquareTypeSmokeTest {
 		System.out.println("PASS: " + type);
 	}
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\SurpriseAndTurnManagerTest.java ===
+
 package Tests;
 
 import java.util.HashMap;
@@ -10850,7 +11690,9 @@ public class SurpriseAndTurnManagerTest {
         }
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\TurnObserverCheck.java ===
+
 package Tests;
 
 import java.util.ArrayList;
@@ -11017,7 +11859,9 @@ public class TurnObserverCheck {
         System.out.println("PASS: " + message);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\TurnUIObserverCheck.java ===
+
 package Tests;
 
 import java.lang.reflect.Field;
@@ -11198,7 +12042,9 @@ public class TurnUIObserverCheck {
         System.out.println("PASS: " + message);
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\BoardPanel.java ===
+
 package View;
 
 import java.awt.BasicStroke;
@@ -12211,7 +13057,9 @@ public class BoardPanel extends JPanel implements GameObserver{
         return bounds;
     }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\DicePanel.java ===
+
 package View;
 
 import java.awt.BasicStroke;
@@ -12528,7 +13376,9 @@ public class DicePanel extends JPanel implements GameObserver{
 		}
 	}
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\ExitConfirmation.java ===
+
 
 package View;
 
@@ -12785,7 +13635,10 @@ public final class ExitConfirmation {
 		return button;
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\GameFrame.java ===
+
 package View;
 
 import java.util.Locale;
@@ -13083,7 +13936,287 @@ public class GameFrame extends JFrame {
 		}
 	}
 }
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\GameHistoryFrame.java ===
+
+package View;
+
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GradientPaint;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
+import java.io.IOException;
+import java.net.URL;
+import java.nio.file.Path;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+
+import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.SwingConstants;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
+
+import Model.GameResult;
+import Model.GameResultCsvReader;
+
+/**
+ * Displays completed games loaded from the CSV history repository.
+ */
+public class GameHistoryFrame extends JFrame {
+
+    private static final long serialVersionUID = 1L;
+    private static final Color NAVY = new Color(25, 57, 112);
+
+    private static final DateTimeFormatter DISPLAY_TIMESTAMP =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss", Locale.ROOT);
+
+    private final Path historyPath;
+    private final DefaultTableModel tableModel;
+    private final JLabel statusLabel;
+    private Runnable onBackToMainMenu;
+
+    public GameHistoryFrame(Path historyPath) {
+        super("Panda Ludo - Game History");
+        this.historyPath = historyPath;
+
+        URL icon = getClass().getResource("/View/Images/panda_app_icon.png");
+        if (icon != null) {
+            setIconImage(new ImageIcon(icon).getImage());
+        }
+
+        SkyBackground root = new SkyBackground();
+        root.setLayout(new BorderLayout(12, 12));
+        root.setBorder(BorderFactory.createEmptyBorder(16, 24, 20, 24));
+
+        // Top bar with Back button and Title
+        JPanel header = new JPanel(new BorderLayout(12, 0));
+        header.setOpaque(false);
+
+        PillButton backButton = new PillButton("\u2190  Back to Main Menu");
+        backButton.setPreferredSize(new Dimension(250, 50));
+        backButton.addActionListener(e -> {
+            if (onBackToMainMenu != null) {
+                onBackToMainMenu.run();
+            }
+        });
+        header.add(backButton, BorderLayout.WEST);
+
+        JLabel titleLabel = new JLabel("GAME HISTORY", SwingConstants.CENTER);
+        titleLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 34));
+        titleLabel.setForeground(NAVY);
+        header.add(titleLabel, BorderLayout.CENTER);
+
+        // Spacer on the right to keep title truly centered
+        JPanel spacer = new JPanel();
+        spacer.setOpaque(false);
+        spacer.setPreferredSize(new Dimension(250, 50));
+        header.add(spacer, BorderLayout.EAST);
+
+        root.add(header, BorderLayout.NORTH);
+
+        // Rounded white card holding the table
+        RoundedCard tableCard = new RoundedCard();
+        tableCard.setLayout(new BorderLayout(0, 10));
+        tableCard.setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
+
+        String[] columns = {
+                "Game ID", "Difficulty", "Date & Time",
+                "1st Place", "2nd Place", "3rd Place", "4th Place", "Duration"
+        };
+
+        tableModel = new DefaultTableModel(columns, 0) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        JTable historyTable = new JTable(tableModel);
+        historyTable.setRowHeight(32);
+        historyTable.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
+        historyTable.setForeground(NAVY);
+        historyTable.setGridColor(new Color(220, 234, 248));
+        historyTable.setSelectionBackground(new Color(220, 236, 255));
+        historyTable.setSelectionForeground(NAVY);
+        historyTable.getTableHeader().setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+        historyTable.getTableHeader().setBackground(new Color(232, 244, 255));
+        historyTable.getTableHeader().setForeground(NAVY);
+        historyTable.setFillsViewportHeight(true);
+
+        DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
+        centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+        for (int i = 0; i < columns.length; i++) {
+            historyTable.getColumnModel().getColumn(i).setCellRenderer(centerRenderer);
+        }
+
+        JScrollPane scrollPane = new JScrollPane(historyTable);
+        scrollPane.setBorder(BorderFactory.createLineBorder(new Color(195, 218, 240), 1));
+        tableCard.add(scrollPane, BorderLayout.CENTER);
+
+        statusLabel = new JLabel(" ", SwingConstants.LEFT);
+        statusLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+        tableCard.add(statusLabel, BorderLayout.SOUTH);
+
+        root.add(tableCard, BorderLayout.CENTER);
+        setContentPane(root);
+
+        setMinimumSize(new Dimension(900, 560));
+        WindowManager.prepare(this);
+    }
+
+    public void setOnBackToMainMenu(Runnable onBackToMainMenu) {
+        this.onBackToMainMenu = onBackToMainMenu;
+    }
+
+    /**
+     * Reloads game records from disk and updates the table and status banner.
+     */
+    public void refreshHistory() {
+        tableModel.setRowCount(0);
+        try {
+            List<GameResult> results = new GameResultCsvReader(historyPath).readAll();
+            if (results.isEmpty()) {
+                statusLabel.setForeground(new Color(80, 95, 115));
+                statusLabel.setText("No completed games found in history yet.");
+                return;
+            }
+
+            for (GameResult r : results) {
+                List<String> ranks = r.getRankedPlayerNames();
+                tableModel.addRow(new Object[] {
+                        r.getGameId(),
+                        capitalize(r.getDifficulty()),
+                        DISPLAY_TIMESTAMP.format(r.getTimestamp()),
+                        ranks.size() > 0 ? ranks.get(0) : "-",
+                        ranks.size() > 1 ? ranks.get(1) : "-",
+                        ranks.size() > 2 ? ranks.get(2) : "-",
+                        ranks.size() > 3 ? ranks.get(3) : "-",
+                        formatDuration(r.getDurationSeconds())
+                });
+            }
+
+            statusLabel.setForeground(new Color(24, 119, 73));
+            statusLabel.setText("Loaded " + results.size() + " completed game(s).");
+
+        } catch (IOException ex) {
+            statusLabel.setForeground(new Color(183, 49, 67));
+            statusLabel.setText("Error loading game history: " + ex.getMessage());
+        }
+    }
+
+    public int getDisplayedRowCount() {
+        return tableModel.getRowCount();
+    }
+
+    public String getStatusText() {
+        return statusLabel.getText();
+    }
+
+    private static String capitalize(String s) {
+        if (s == null || s.isEmpty()) return "";
+        return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1).toLowerCase(Locale.ROOT);
+    }
+
+    private static String formatDuration(long seconds) {
+        return String.format(Locale.ROOT, "%02d:%02d:%02d",
+                seconds / 3600, (seconds % 3600) / 60, seconds % 60);
+    }
+
+    private static final class SkyBackground extends JPanel {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            g.setPaint(new GradientPaint(0, 0, new Color(152, 216, 252), 0, h, new Color(193, 235, 255)));
+            g.fillRect(0, 0, w, h);
+            g.setColor(new Color(255, 255, 255, 52));
+            g.fill(new Ellipse2D.Double(-120, h * .18, 360, 275));
+            g.fill(new Ellipse2D.Double(w - 230, h * .60, 460, 290));
+            g.dispose();
+        }
+    }
+
+    private static final class RoundedCard extends JPanel {
+        private static final long serialVersionUID = 1L;
+
+        RoundedCard() {
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            g.setColor(new Color(26, 76, 131, 47));
+            g.fill(new RoundRectangle2D.Double(3, 6, w - 7, h - 9, 35, 35));
+            g.setColor(new Color(252, 254, 255));
+            g.fill(new RoundRectangle2D.Double(2, 2, w - 6, h - 10, 34, 34));
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke(3));
+            g.draw(new RoundRectangle2D.Double(4, 4, w - 10, h - 14, 32, 32));
+            g.dispose();
+            super.paintComponent(graphics);
+        }
+    }
+
+    private static final class PillButton extends JButton {
+        private static final long serialVersionUID = 1L;
+
+        PillButton(String text) {
+            super(text);
+            setFont(new Font(Font.SANS_SERIF, Font.BOLD, 17));
+            setForeground(NAVY);
+            setBorderPainted(false);
+            setContentAreaFilled(false);
+            setFocusPainted(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            g.setColor(new Color(29, 84, 130, 42));
+            g.fillRoundRect(4, 6, w - 8, h - 8, h, h);
+            g.setPaint(new GradientPaint(0, 0, Color.WHITE, 0, h,
+                    getModel().isRollover() ? new Color(210, 232, 250) : new Color(232, 245, 255)));
+            g.fillRoundRect(2, 1, w - 6, h - 9, h, h);
+            g.setColor(new Color(177, 211, 239));
+            g.setStroke(new BasicStroke(2));
+            g.drawRoundRect(2, 1, w - 6, h - 9, h, h);
+            g.dispose();
+            super.paintComponent(graphics);
+        }
+    }
+}
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\GameSetupFrame.java ===
+
 
 package View;
 
@@ -13933,7 +15066,10 @@ public class GameSetupFrame extends JFrame {
 		g.fillOval(x - 8, y - 32, 11, 11);
 	}
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\GameSidebarPanel.java ===
+
 package View;
 
 import java.awt.BasicStroke;
@@ -14143,7 +15279,10 @@ public class GameSidebarPanel extends JPanel implements GameObserver{
         }
     }
 }
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\QuestionDialog.java ===
+
 package View;
 
 import java.awt.*;
@@ -15005,6 +16144,7 @@ public class QuestionDialog extends JDialog {
 		}
 	}
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\StartScreenFrame.java ===
 
 package View;
@@ -15027,7 +16167,6 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.io.IOException;
 import java.net.URL;
-import java.awt.GraphicsEnvironment;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -15038,6 +16177,7 @@ public class StartScreenFrame extends JFrame {
         private static final long serialVersionUID = 1L;
 
         private Runnable onStartNewGame;
+        private Runnable onOpenGameHistory;
 
         public StartScreenFrame() {
                 setTitle("Panda Ludo");
@@ -15063,6 +16203,11 @@ public class StartScreenFrame extends JFrame {
         // Called by Main.java when the game starts
         public void setOnStartNewGame(Runnable onStartNewGame) {
                 this.onStartNewGame = onStartNewGame;
+        }
+
+        // Called by Main.java when the Game History screen is opened
+        public void setOnOpenGameHistory(Runnable onOpenGameHistory) {
+                this.onOpenGameHistory = onOpenGameHistory;
         }
 
         // Main menu panel
@@ -15098,12 +16243,8 @@ public class StartScreenFrame extends JFrame {
 
                         artwork = loadArtwork();
 
-                        // Features that are not yet implemented
-                        historyButton.setEnabled(false);
+                        historyButton.setEnabled(true);
                         questionsButton.setEnabled(false);
-
-                        historyButton.setToolTipText(
-                                        "Available in a future iteration");
 
                         questionsButton.setToolTipText(
                                         "Available in a future iteration");
@@ -15112,6 +16253,13 @@ public class StartScreenFrame extends JFrame {
                         startButton.addActionListener(e -> {
                                 if (onStartNewGame != null) {
                                         onStartNewGame.run();
+                                }
+                        });
+
+                        // Open the Game History screen
+                        historyButton.addActionListener(e -> {
+                                if (onOpenGameHistory != null) {
+                                        onOpenGameHistory.run();
                                 }
                         });
 
@@ -15236,7 +16384,9 @@ public class StartScreenFrame extends JFrame {
                         setRolloverEnabled(true);
 
                         setCursor(
-                                        type == ButtonType.START || type == ButtonType.EXIT
+                                        type == ButtonType.START
+                                                        || type == ButtonType.HISTORY
+                                                        || type == ButtonType.EXIT
                                                         ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                                                         : Cursor.getDefaultCursor());
 
@@ -15306,8 +16456,12 @@ public class StartScreenFrame extends JFrame {
                                 outline = red;
 
                         } else {
-                                top = new Color(248, 251, 254);
-                                bottom = new Color(210, 224, 236);
+                                top = over
+                                                ? new Color(255, 255, 255)
+                                                : new Color(248, 251, 254);
+                                bottom = pressed
+                                                ? new Color(195, 214, 232)
+                                                : new Color(210, 224, 236);
                                 outline = new Color(204, 219, 232);
                         }
 
@@ -15476,7 +16630,9 @@ public class StartScreenFrame extends JFrame {
                 }
         }
 }
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\WindowManager.java ===
+
 package View;
 
 import java.awt.GraphicsEnvironment;

@@ -5,6 +5,7 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,19 +78,18 @@ public class GameController {
 		// Reset the question controller for each new game.
 		this.questionController = null;
 
-		// Initialize questions only for supported games
-		// that contain question squares.
-		if ("Medium".equalsIgnoreCase(configuration.getDifficulty().trim())) {
+		String diffTrimmed = configuration.getDifficulty().trim();
+		boolean isMediumOrHard = "Medium".equalsIgnoreCase(diffTrimmed)
+				|| "Hard".equalsIgnoreCase(diffTrimmed);
 
+		// Initialize questions for Medium and Hard games that contain question squares.
+		if (isMediumOrHard) {
 			try {
 				initializeQuestionSystem();
-
 			} catch (IOException | RuntimeException e) {
-
 				// Prevent starting a game without a valid question repository.
 				ExitConfirmation.showWarning(setupFrame, "Question Repository Error",
 						"Failed to load the question repository.");
-
 				return;
 			}
 		}
@@ -109,7 +109,7 @@ public class GameController {
 		boardPanel.setGameState(gameState);
 		gameState.addObserver(boardPanel); // Register the board as an observer of game state changes
 
-		this.dicePanel = new DicePanel(this, "Medium".equalsIgnoreCase(configuration.getDifficulty().trim()));
+		this.dicePanel = new DicePanel(this, isMediumOrHard);
 
 		this.sidebarPanel = new GameSidebarPanel(configuration.getPlayers(), dicePanel);
 
@@ -185,19 +185,7 @@ public class GameController {
 		clockRefresh.start();
 
 		WindowManager.switchTo(setupFrame, gameFrame);
-	
-		String diffTrimmed = configuration.getDifficulty().trim();
-		if ("Medium".equalsIgnoreCase(diffTrimmed) || "Hard".equalsIgnoreCase(diffTrimmed)) {
-			try {
-				initializeQuestionSystem();
-			} catch (IOException | RuntimeException e) {
-				ExitConfirmation.showWarning(setupFrame, "Question Repository Error",
-						"Failed to load the question repository.");
-				return;
-			}
-			boolean hasSecondDie = "Medium".equalsIgnoreCase(diffTrimmed) || "Hard".equalsIgnoreCase(diffTrimmed);
-			this.dicePanel = new DicePanel(this, hasSecondDie);
-		}}
+	}
 
 	// Initializes the question system using the Excel question repository.
 	private void initializeQuestionSystem() throws IOException {
@@ -242,8 +230,8 @@ public class GameController {
 	public void attemptDiceRoll(Player playerRequestingRoll) {
 		if (gameEnded || movementInProgress || !hasMovementSupport() || turnManager == null
 				|| playerRequestingRoll == null || !turnManager.canRollDice(playerRequestingRoll)) {
-			return;}
-		
+			return;
+		}
 
 		dicePanel.setRollEnabled(false);
 		Player rollingPlayer = turnManager.getActivePlayer();
@@ -724,31 +712,45 @@ public class GameController {
 		}
 	}
 
-	// Resolves the history file next to the JAR or in the working directory.
-		public static Path resolveHistoryPath() {
+	// Resolves the history file next to the JAR or in the working directory,
+	// seeding from src/History_DataBase.csv if present and no active history file exists yet.
+	public static Path resolveHistoryPath() {
 
-	    Path directory = Path.of("").toAbsolutePath();
+		Path directory = Path.of("").toAbsolutePath();
 
-	    String classPath = System.getProperty("java.class.path", "");
+		String classPath = System.getProperty("java.class.path", "");
 
-	    // Locate the executable JAR.
-	    if (!classPath.isBlank()
-	            && !classPath.contains(java.io.File.pathSeparator)) {
+		// Locate the executable JAR.
+		if (!classPath.isBlank()
+				&& !classPath.contains(java.io.File.pathSeparator)) {
 
-	        Path location = Path.of(classPath)
-	                .toAbsolutePath().normalize();
+			Path location = Path.of(classPath)
+					.toAbsolutePath().normalize();
 
-	        if (Files.isRegularFile(location)
-	                && location.toString()
-	                    .toLowerCase(java.util.Locale.ROOT)
-	                    .endsWith(".jar")) {
+			if (Files.isRegularFile(location)
+					&& location.toString()
+							.toLowerCase(java.util.Locale.ROOT)
+							.endsWith(".jar")) {
 
-	            directory = location.getParent();
-	        }
-	    }
+				directory = location.getParent();
+			}
+		}
 
-	    return directory.resolve("data")
-	                    .resolve("game-history.csv");
+		Path targetHistory = directory.resolve("data").resolve("game-history.csv");
+
+		if (Files.notExists(targetHistory)) {
+			Path seedFile = directory.resolve("src").resolve("History_DataBase.csv");
+			if (Files.isRegularFile(seedFile)) {
+				try {
+					Files.createDirectories(targetHistory.getParent());
+					Files.copy(seedFile, targetHistory, StandardCopyOption.REPLACE_EXISTING);
+				} catch (IOException ignored) {
+					// Fall back to empty/newly created history file if seed copy fails.
+				}
+			}
+		}
+
+		return targetHistory;
 	}
 
 	private String formatTurnNotice(String notice) {
