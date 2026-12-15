@@ -25,7 +25,11 @@ public class AllTestsRunner {
             "MediumMovementCheck",
             "QuestionCaptureSmokeTest",
             "QuestionMovementSmokeTest",
-            "SurpriseAndTurnManagerTest"
+            "SurpriseAndTurnManagerTest",
+            "GameResultCsvReaderTest",
+            "GameHistoryFrameTest",
+            "HardHistoryIntegrationCheck",
+            "HardSurpriseAndTurnIntegrationTest"
         };
 
         String java = Path.of(
