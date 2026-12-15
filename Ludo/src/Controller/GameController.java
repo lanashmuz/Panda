@@ -1,5 +1,7 @@
 package Controller;
 
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
@@ -9,14 +11,15 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-import java.util.Map;
-import Model.PieceMovement.MovementStep;
+
 import Model.BoardCreator;
 import Model.BoostDie;
-import Model.ExcelQuestionAdapter;
 import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.GameResult;
@@ -26,6 +29,7 @@ import Model.GameState.PiecePosition;
 import Model.GameTimer;
 import Model.Piece;
 import Model.PieceMovement;
+import Model.PieceMovement.MovementStep;
 import Model.Player;
 import Model.QuestionRepository;
 import Model.QuestionService;
@@ -42,14 +46,12 @@ import View.ExitConfirmation;
 import View.GameFrame;
 import View.GameSetupFrame;
 import View.GameSidebarPanel;
-import java.awt.SecondaryLoop;
-import java.awt.Toolkit;
 import View.WindowManager;
-import java.io.InputStream;
 
 public class GameController {
 
 	private final GameSetupFrame setupFrame;
+	private final QuestionRepository questionRepository;
 	private TurnManager turnManager;
 	private DicePanel dicePanel;
 	private GameSidebarPanel sidebarPanel;
@@ -68,8 +70,13 @@ public class GameController {
 	private final UltraBoostDie ultraBoostDie = new UltraBoostDie();
 	private final SurpriseManager surpriseManager = new SurpriseManager();
 
-	public GameController(GameSetupFrame setupFrame) {
+	public GameController(GameSetupFrame setupFrame,
+			QuestionRepository questionRepository) {
+
 		this.setupFrame = setupFrame;
+		this.questionRepository =
+				Objects.requireNonNull(questionRepository);
+
 		setupFrame.setOnStartGame(this::startGame);
 	}
 
@@ -77,21 +84,13 @@ public class GameController {
 
 		// Reset the question controller for each new game.
 		this.questionController = null;
+		String difficulty = configuration.getDifficulty().trim();
+		boolean medium = "Medium".equalsIgnoreCase(difficulty);
+		boolean hard = "Hard".equalsIgnoreCase(difficulty);
 
-		String diffTrimmed = configuration.getDifficulty().trim();
-		boolean isMediumOrHard = "Medium".equalsIgnoreCase(diffTrimmed)
-				|| "Hard".equalsIgnoreCase(diffTrimmed);
-
-		// Initialize questions for Medium and Hard games that contain question squares.
-		if (isMediumOrHard) {
-			try {
-				initializeQuestionSystem();
-			} catch (IOException | RuntimeException e) {
-				// Prevent starting a game without a valid question repository.
-				ExitConfirmation.showWarning(setupFrame, "Question Repository Error",
-						"Failed to load the question repository.");
-				return;
-			}
+		// Initialize the question system for Medium and Hard games.
+		if (medium || hard) {
+			initializeQuestionSystem();
 		}
 
 		// Each new game has its own timer.
@@ -109,7 +108,10 @@ public class GameController {
 		boardPanel.setGameState(gameState);
 		gameState.addObserver(boardPanel); // Register the board as an observer of game state changes
 
-		this.dicePanel = new DicePanel(this, isMediumOrHard);
+		this.dicePanel = new DicePanel(this, medium || hard);
+		if (hard) {
+			this.dicePanel.showUltraBoostCaption();
+		}
 
 		this.sidebarPanel = new GameSidebarPanel(configuration.getPlayers(), dicePanel);
 
@@ -187,22 +189,10 @@ public class GameController {
 		WindowManager.switchTo(setupFrame, gameFrame);
 	}
 
-	// Initializes the question system using the Excel question repository.
-	private void initializeQuestionSystem() throws IOException {
-		try (InputStream input = GameController.class
-				.getResourceAsStream("/question_Panda.xlsx")) {
-
-			if (input == null) {
-				throw new IOException(
-						"Missing question_Panda.xlsx in the application.");
-			}
-
-			QuestionRepository repository = new ExcelQuestionAdapter(input);
-
-			QuestionService service = new QuestionService(repository);
-
-			this.questionController = new QuestionController(service);
-		}
+	// Initializes the question system using the shared repository.
+	private void initializeQuestionSystem() {
+		QuestionService service = new QuestionService(questionRepository);
+		this.questionController = new QuestionController(service);
 	}
 
 	public void initializeGame(List<Player> players) {
@@ -237,11 +227,10 @@ public class GameController {
 		Player rollingPlayer = turnManager.getActivePlayer();
 
 		int stepsResult = stepsDie.roll();
-		boolean isSpecialUltraBoost = turnManager.isSpecialUltraBoostTurnActive();
 		String difficulty = gameState.getConfiguration().getDifficulty().trim();
 		boolean medium = "Medium".equalsIgnoreCase(difficulty);
-		boolean hard = "Hard".equalsIgnoreCase(difficulty);
-		boolean useUltraBoost = isSpecialUltraBoost || hard;
+		boolean useUltraBoost = "Hard".equalsIgnoreCase(difficulty)
+				|| turnManager.isSpecialUltraBoostTurnActive();
 
 		Integer boostResult;
 		int sharedSteps;
@@ -780,11 +769,14 @@ public class GameController {
 		}
 
 		String difficulty = gameState.getConfiguration().getDifficulty();
+		if (difficulty == null) {
+			return false;
+		}
 
-		return difficulty != null
-				&& ("Easy".equalsIgnoreCase(difficulty.trim())
-						|| "Medium".equalsIgnoreCase(difficulty.trim())
-						|| "Hard".equalsIgnoreCase(difficulty.trim()));
+		String mode = difficulty.trim();
+		return "Easy".equalsIgnoreCase(mode)
+				|| "Medium".equalsIgnoreCase(mode)
+				|| "Hard".equalsIgnoreCase(mode);
 	}
 
 	public TurnManager getTurnManager() {

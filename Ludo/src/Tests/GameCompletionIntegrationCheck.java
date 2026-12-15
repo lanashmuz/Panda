@@ -77,7 +77,8 @@ public class GameCompletionIntegrationCheck {
         GameBoard board = BoardCreator.forDifficulty(difficulty).createBoard(config);
         GameState state = new GameState(config, board.getCastles());
         GameSetupFrame setup = new GameSetupFrame();
-        GameController controller = new GameController(setup);
+        GameController controller = new GameController(
+                setup, questionDifficulty -> java.util.List.of());        
         TrackingBoard boardPanel = new TrackingBoard(board);
         boardPanel.setGameState(state);
         DicePanel dice = new DicePanel(controller, difficulty.equals("Medium"));

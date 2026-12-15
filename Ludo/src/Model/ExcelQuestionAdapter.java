@@ -94,7 +94,12 @@ public class ExcelQuestionAdapter implements QuestionRepository {
 
         return options;
     }
-
+    
+ // Returns all imported questions for development validation.
+    public List<Question> getAllQuestions() {
+        return List.copyOf(questions);
+    }
+    
     @Override
     public List<Question> getQuestionsByDifficulty(String difficulty) {
         if (difficulty == null) {

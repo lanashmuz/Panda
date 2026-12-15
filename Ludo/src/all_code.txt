@@ -1,4 +1,254 @@
 ﻿
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Controller\AdminController.java ===
+
+package Controller;
+
+import java.io.IOException;
+
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import java.awt.Component;
+import java.security.GeneralSecurityException;
+import java.util.Locale;
+
+import Model.AdminAuthenticationService;
+import Model.EncryptedQuestionRepository;
+import Model.Question;
+import View.AdminLoginDialog;
+import View.QuestionManagerDialog;
+import View.QuestionFormDialog;
+
+/**
+ * Coordinates administrator authentication
+ * and question bank management.
+ */
+public class AdminController {
+
+    private final JFrame parent;
+    private final EncryptedQuestionRepository repository;
+    private final AdminAuthenticationService authentication;
+
+    public AdminController(
+            JFrame parent,
+            EncryptedQuestionRepository repository,
+            AdminAuthenticationService authentication) {
+
+        this.parent = parent;
+        this.repository = repository;
+        this.authentication = authentication;
+    }
+
+    public void openQuestionManager() {
+
+    	if (authentication == null) {
+
+    	    JOptionPane.showMessageDialog(
+    	            parent,
+    	            "Administrator configuration is missing or invalid."
+    	            + "\nCheck local-config/admin.properties.",
+    	            "Configuration Error",
+    	            JOptionPane.ERROR_MESSAGE);
+
+    	    return;
+    	}
+
+        try {
+
+            boolean loggedIn = AdminLoginDialog.showLogin(
+                    parent, authentication::login);
+
+            if (!loggedIn) {
+                return;
+            }
+
+            authentication.requireAuthenticated();
+
+			QuestionManagerDialog.showQuestions(
+			        parent,
+			        () -> {
+			            authentication.requireAuthenticated();
+			            return repository.getAllQuestions();
+			        },
+			        dialogParent -> openAddQuestion(
+			                dialogParent, authentication),
+			        (dialogParent, question) -> openEditQuestion(
+			                dialogParent, authentication, question),
+			        (dialogParent, question) -> deleteQuestion(
+			                dialogParent, authentication, question));
+
+
+
+        } finally {
+            authentication.logout();
+        }
+    }
+    
+    private String generateQuestionId() {
+
+        int number = 1;
+
+        while (true) {
+
+            String id = String.format(
+                    Locale.ROOT, "Q%03d", number);
+
+            if (repository.getQuestionById(id).isEmpty()) {
+                return id;
+            }
+
+            number++;
+        }
+    }
+    
+    private boolean openAddQuestion(
+            Component dialogParent,
+            AdminAuthenticationService authentication) {
+
+        authentication.requireAuthenticated();
+
+        return QuestionFormDialog.showAdd(
+                dialogParent,
+                generateQuestionId(),
+                question -> saveQuestion(
+                        dialogParent,
+                        authentication,
+                        question,
+                        false));
+    }
+	    
+	
+    private boolean saveQuestion(
+            Component dialogParent,
+            AdminAuthenticationService authentication,
+            Question question,
+            boolean editing) {
+	
+	    try {
+	
+	        authentication.requireAuthenticated();
+	
+	        if (editing) {
+	            repository.updateQuestion(question);
+	        } else {
+	            repository.addQuestion(question);
+	        }
+	
+	        JOptionPane.showMessageDialog(
+	                dialogParent,
+	                editing ? "Question updated successfully."
+	                        : "Question added successfully.",
+	                "Success",
+	                JOptionPane.INFORMATION_MESSAGE);
+	
+	        return true;
+	
+	    } catch (SecurityException e) {
+	
+	        JOptionPane.showMessageDialog(
+	                dialogParent,
+	                "Administrator authentication is required.",
+	                "Access Denied",
+	                JOptionPane.ERROR_MESSAGE);
+	
+	    } catch (IllegalArgumentException | IllegalStateException e) {
+	
+	        JOptionPane.showMessageDialog(
+	                dialogParent,
+	                e.getMessage(),
+	                "Validation Error",
+	                JOptionPane.WARNING_MESSAGE);
+	
+	    } catch (IOException | GeneralSecurityException e) {
+	
+	        JOptionPane.showMessageDialog(
+	                dialogParent,
+	                "The question could not be saved.",
+	                "Storage Error",
+	                JOptionPane.ERROR_MESSAGE);
+	    }
+	
+	    return false;
+	}
+	
+	
+	private boolean openEditQuestion(
+	        Component dialogParent,
+	        AdminAuthenticationService authentication,
+	        Question existingQuestion) {
+	
+	    authentication.requireAuthenticated();
+	
+	    return QuestionFormDialog.showEdit(
+	            dialogParent,
+	            existingQuestion,
+	            question -> saveQuestion(
+	                    dialogParent,
+	                    authentication,
+	                    question,
+	                    true));
+	}
+		
+	
+	private boolean deleteQuestion(
+	        Component dialogParent,
+	        AdminAuthenticationService authentication,
+	        Question question) {
+	
+	    try {
+	
+	        authentication.requireAuthenticated();
+	
+	        repository.deleteQuestion(
+	                question.getQuestionId());
+	
+	        JOptionPane.showMessageDialog(
+	                dialogParent,
+	                "Question deleted successfully.",
+	                "Success",
+	                JOptionPane.INFORMATION_MESSAGE);
+	
+	        return true;
+	
+	    } catch (SecurityException e) {
+	
+	        JOptionPane.showMessageDialog(
+	                dialogParent,
+	                "Administrator authentication is required.",
+	                "Access Denied",
+	                JOptionPane.ERROR_MESSAGE);
+	
+	    } catch (IllegalStateException e) {
+	
+	        JOptionPane.showMessageDialog(
+	                dialogParent,
+	                e.getMessage(),
+	                "Deletion Not Allowed",
+	                JOptionPane.WARNING_MESSAGE);
+	
+	    } catch (IllegalArgumentException e) {
+	
+	        JOptionPane.showMessageDialog(
+	                dialogParent,
+	                e.getMessage(),
+	                "Question Error",
+	                JOptionPane.WARNING_MESSAGE);
+	
+	    } catch (IOException | GeneralSecurityException e) {
+	
+	        JOptionPane.showMessageDialog(
+	                dialogParent,
+	                "The question could not be deleted.",
+	                "Storage Error",
+	                JOptionPane.ERROR_MESSAGE);
+	    }
+
+    return false;
+}
+
+	
+}
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Controller\GameController.java ===
 
 package Controller;
@@ -8,6 +258,7 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +269,6 @@ import java.util.Map;
 import Model.PieceMovement.MovementStep;
 import Model.BoardCreator;
 import Model.BoostDie;
-import Model.ExcelQuestionAdapter;
 import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.GameResult;
@@ -47,11 +297,13 @@ import View.GameSidebarPanel;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import View.WindowManager;
-import java.io.InputStream;
+import java.util.Objects;
+
 
 public class GameController {
 
 	private final GameSetupFrame setupFrame;
+	private final QuestionRepository questionRepository;
 	private TurnManager turnManager;
 	private DicePanel dicePanel;
 	private GameSidebarPanel sidebarPanel;
@@ -70,31 +322,44 @@ public class GameController {
 	private final UltraBoostDie ultraBoostDie = new UltraBoostDie();
 	private final SurpriseManager surpriseManager = new SurpriseManager();
 
-	public GameController(GameSetupFrame setupFrame) {
-		this.setupFrame = setupFrame;
-		setupFrame.setOnStartGame(this::startGame);
+	public GameController(GameSetupFrame setupFrame,
+	        QuestionRepository questionRepository) {
+
+	    this.setupFrame = setupFrame;
+	    this.questionRepository =
+	            Objects.requireNonNull(questionRepository);
+
+	    setupFrame.setOnStartGame(this::startGame);
 	}
 
 	private void startGame(GameConfiguration configuration) {
 
 		// Reset the question controller for each new game.
 		this.questionController = null;
+		String difficulty = configuration.getDifficulty().trim();
+		boolean medium = "Medium".equalsIgnoreCase(difficulty);
+		boolean hard = "Hard".equalsIgnoreCase(difficulty);
 
-		// Initialize questions only for supported games
-		// that contain question squares.
-		if ("Medium".equalsIgnoreCase(configuration.getDifficulty().trim())) {
+<<<<<<< HEAD
+		String diffTrimmed = configuration.getDifficulty().trim();
+		boolean isMediumOrHard = "Medium".equalsIgnoreCase(diffTrimmed)
+				|| "Hard".equalsIgnoreCase(diffTrimmed);
 
+		// Initialize questions for Medium and Hard games that contain question squares.
+		if (isMediumOrHard) {
 			try {
 				initializeQuestionSystem();
-
 			} catch (IOException | RuntimeException e) {
-
 				// Prevent starting a game without a valid question repository.
 				ExitConfirmation.showWarning(setupFrame, "Question Repository Error",
 						"Failed to load the question repository.");
-
 				return;
 			}
+=======
+		// Initialize the question system for Medium and Hard games.
+		if (medium || hard) {
+		    initializeQuestionSystem();
+>>>>>>> main
 		}
 
 		// Each new game has its own timer.
@@ -112,7 +377,14 @@ public class GameController {
 		boardPanel.setGameState(gameState);
 		gameState.addObserver(boardPanel); // Register the board as an observer of game state changes
 
-		this.dicePanel = new DicePanel(this, "Medium".equalsIgnoreCase(configuration.getDifficulty().trim()));
+<<<<<<< HEAD
+		this.dicePanel = new DicePanel(this, isMediumOrHard);
+=======
+		this.dicePanel = new DicePanel(this, medium || hard);
+		if (hard) {
+			this.dicePanel.showUltraBoostCaption();
+		}
+>>>>>>> main
 
 		this.sidebarPanel = new GameSidebarPanel(configuration.getPlayers(), dicePanel);
 
@@ -188,36 +460,12 @@ public class GameController {
 		clockRefresh.start();
 
 		WindowManager.switchTo(setupFrame, gameFrame);
-	
-		String diffTrimmed = configuration.getDifficulty().trim();
-		if ("Medium".equalsIgnoreCase(diffTrimmed) || "Hard".equalsIgnoreCase(diffTrimmed)) {
-			try {
-				initializeQuestionSystem();
-			} catch (IOException | RuntimeException e) {
-				ExitConfirmation.showWarning(setupFrame, "Question Repository Error",
-						"Failed to load the question repository.");
-				return;
-			}
-			boolean hasSecondDie = "Medium".equalsIgnoreCase(diffTrimmed) || "Hard".equalsIgnoreCase(diffTrimmed);
-			this.dicePanel = new DicePanel(this, hasSecondDie);
-		}}
+	}
 
-	// Initializes the question system using the Excel question repository.
-	private void initializeQuestionSystem() throws IOException {
-		try (InputStream input = GameController.class
-				.getResourceAsStream("/question_Panda.xlsx")) {
-
-			if (input == null) {
-				throw new IOException(
-						"Missing question_Panda.xlsx in the application.");
-			}
-
-			QuestionRepository repository = new ExcelQuestionAdapter(input);
-
-			QuestionService service = new QuestionService(repository);
-
-			this.questionController = new QuestionController(service);
-		}
+	// Initializes the question system using the shared repository.
+	private void initializeQuestionSystem() {
+	    QuestionService service = new QuestionService(questionRepository);
+	    this.questionController = new QuestionController(service);
 	}
 
 	public void initializeGame(List<Player> players) {
@@ -245,18 +493,25 @@ public class GameController {
 	public void attemptDiceRoll(Player playerRequestingRoll) {
 		if (gameEnded || movementInProgress || !hasMovementSupport() || turnManager == null
 				|| playerRequestingRoll == null || !turnManager.canRollDice(playerRequestingRoll)) {
-			return;}
-		
+			return;
+		}
 
 		dicePanel.setRollEnabled(false);
 		Player rollingPlayer = turnManager.getActivePlayer();
 
 		int stepsResult = stepsDie.roll();
+<<<<<<< HEAD
 		boolean isSpecialUltraBoost = turnManager.isSpecialUltraBoostTurnActive();
 		String difficulty = gameState.getConfiguration().getDifficulty().trim();
 		boolean medium = "Medium".equalsIgnoreCase(difficulty);
 		boolean hard = "Hard".equalsIgnoreCase(difficulty);
 		boolean useUltraBoost = isSpecialUltraBoost || hard;
+=======
+		String difficulty = gameState.getConfiguration().getDifficulty().trim();
+		boolean medium = "Medium".equalsIgnoreCase(difficulty);
+		boolean useUltraBoost = "Hard".equalsIgnoreCase(difficulty)
+				|| turnManager.isSpecialUltraBoostTurnActive();
+>>>>>>> main
 
 		Integer boostResult;
 		int sharedSteps;
@@ -727,31 +982,50 @@ public class GameController {
 		}
 	}
 
-	// Resolves the history file next to the JAR or in the working directory.
-		public static Path resolveHistoryPath() {
+	// Resolves the history file next to the JAR or in the working directory,
+	// seeding from src/History_DataBase.csv if present and no active history file exists yet.
+	public static Path resolveHistoryPath() {
 
-	    Path directory = Path.of("").toAbsolutePath();
+		Path directory = Path.of("").toAbsolutePath();
 
-	    String classPath = System.getProperty("java.class.path", "");
+		String classPath = System.getProperty("java.class.path", "");
 
-	    // Locate the executable JAR.
-	    if (!classPath.isBlank()
-	            && !classPath.contains(java.io.File.pathSeparator)) {
+		// Locate the executable JAR.
+		if (!classPath.isBlank()
+				&& !classPath.contains(java.io.File.pathSeparator)) {
 
-	        Path location = Path.of(classPath)
-	                .toAbsolutePath().normalize();
+			Path location = Path.of(classPath)
+					.toAbsolutePath().normalize();
 
-	        if (Files.isRegularFile(location)
-	                && location.toString()
-	                    .toLowerCase(java.util.Locale.ROOT)
-	                    .endsWith(".jar")) {
+			if (Files.isRegularFile(location)
+					&& location.toString()
+							.toLowerCase(java.util.Locale.ROOT)
+							.endsWith(".jar")) {
 
-	            directory = location.getParent();
-	        }
-	    }
+				directory = location.getParent();
+			}
+		}
 
-	    return directory.resolve("data")
-	                    .resolve("game-history.csv");
+<<<<<<< HEAD
+		Path targetHistory = directory.resolve("data").resolve("game-history.csv");
+
+		if (Files.notExists(targetHistory)) {
+			Path seedFile = directory.resolve("src").resolve("History_DataBase.csv");
+			if (Files.isRegularFile(seedFile)) {
+				try {
+					Files.createDirectories(targetHistory.getParent());
+					Files.copy(seedFile, targetHistory, StandardCopyOption.REPLACE_EXISTING);
+				} catch (IOException ignored) {
+					// Fall back to empty/newly created history file if seed copy fails.
+				}
+			}
+		}
+
+		return targetHistory;
+=======
+		return directory.resolve("data")
+				.resolve("game-history.csv");
+>>>>>>> main
 	}
 
 	private String formatTurnNotice(String notice) {
@@ -781,11 +1055,21 @@ public class GameController {
 		}
 
 		String difficulty = gameState.getConfiguration().getDifficulty();
+		if (difficulty == null) {
+			return false;
+		}
 
+<<<<<<< HEAD
 		return difficulty != null
 				&& ("Easy".equalsIgnoreCase(difficulty.trim())
 						|| "Medium".equalsIgnoreCase(difficulty.trim())
 						|| "Hard".equalsIgnoreCase(difficulty.trim()));
+=======
+		String mode = difficulty.trim();
+		return "Easy".equalsIgnoreCase(mode)
+				|| "Medium".equalsIgnoreCase(mode)
+				|| "Hard".equalsIgnoreCase(mode);
+>>>>>>> main
 	}
 
 	public TurnManager getTurnManager() {
@@ -794,16 +1078,24 @@ public class GameController {
 
 }
 
-
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Controller\Main.java ===
 
 package Controller;
 
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.NoSuchFileException;
+import java.security.GeneralSecurityException;
+
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
+import Model.EncryptedQuestionRepository;
+import Model.QuestionBankFactory;
+import Model.AdminAuthenticationService;
+import Model.AdminCredentialsFile;
 import View.ExitConfirmation;
 import View.GameHistoryFrame;
 import View.GameSetupFrame;
@@ -815,10 +1107,37 @@ public class Main {
 	public static void main(String[] args) {
 		SwingUtilities.invokeLater(() -> {
 			StartScreenFrame startFrame = new StartScreenFrame();
+			AdminAuthenticationService authentication = loadAdminAuthentication();
+
+			// Initialize one shared question repository.
+			EncryptedQuestionRepository questionRepository;
+
+			try {
+				questionRepository = QuestionBankFactory.create(authentication);
+
+			} catch (IOException | GeneralSecurityException | RuntimeException e) {
+
+				System.err.println("Question bank initialization failed: " + e.getClass().getSimpleName());
+
+				ExitConfirmation.showWarning(startFrame, "Question Repository Error", getQuestionBankErrorMessage(e));
+
+				startFrame.dispose();
+				return;
+			}
+
 			GameSetupFrame setupFrame = new GameSetupFrame();
 			GameHistoryFrame historyFrame = new GameHistoryFrame(GameController.resolveHistoryPath());
 
-			new GameController(setupFrame);
+			new GameController(setupFrame, questionRepository);
+			
+			AdminController adminController =
+			        new AdminController(
+			                startFrame,
+			                questionRepository,
+			                authentication);
+
+			startFrame.setOnQuestionManager(
+			        adminController::openQuestionManager);
 
 			startFrame.setOnStartNewGame(() -> WindowManager.switchTo(startFrame, setupFrame));
 			startFrame.setOnOpenGameHistory(() -> {
@@ -837,6 +1156,28 @@ public class Main {
 		});
 	}
 
+	// Returns a user-friendly message for question bank errors.
+	private static String getQuestionBankErrorMessage(Exception e) {
+
+		if (e instanceof NoSuchFileException) {
+			return "A required question bank file is missing.\n" + "Check local-config/questions.key.";
+		}
+
+		if (e instanceof AccessDeniedException || e instanceof SecurityException) {
+			return "Access to the question bank was denied.\n" + "Check file and folder permissions.";
+		}
+
+		if (e instanceof GeneralSecurityException) {
+			return "The question bank could not be decrypted.\n" + "Check that the encryption key matches the bank.";
+		}
+
+		if (e instanceof IOException) {
+			return "Failed to access the question bank files.\n" + "Check the encryption key and storage location.";
+		}
+
+		return "The question bank could not be loaded.\n" + "The stored data may be invalid.";
+	}
+
 	private static void installExitConfirmation(JFrame frame) {
 		frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
@@ -849,6 +1190,23 @@ public class Main {
 			}
 		});
 	}
+	
+	private static AdminAuthenticationService loadAdminAuthentication() {
+	
+	    try {
+	
+	        return AdminCredentialsFile.load();
+	
+	    } catch (IOException | IllegalArgumentException e) {
+	
+	        System.err.println(
+	                "Administrator configuration is missing or invalid.");
+	
+	        return null;
+	    }
+	}
+
+	
 }
 
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Controller\QuestionController.java ===
@@ -1346,6 +1704,242 @@ public class TurnManager {
 }
 
 
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\AdminAuthenticationService.java ===
+
+
+package Model;
+
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.Arrays;
+
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+
+// Manages administrator authentication and session state.
+public final class AdminAuthenticationService {
+
+    private static final int ITERATIONS = 600_000;
+    private static final int KEY_LENGTH = 256;
+    private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
+
+    private final String adminUsername;
+    private final byte[] salt;
+    private final byte[] passwordHash;
+
+    private boolean authenticated;
+
+    public AdminAuthenticationService(String adminUsername,
+            byte[] salt, byte[] passwordHash) {
+
+        if (adminUsername == null || adminUsername.isBlank()) {
+            throw new IllegalArgumentException("Invalid admin username.");
+        }
+
+        if (salt == null || salt.length < 16) {
+            throw new IllegalArgumentException("Invalid salt.");
+        }
+
+        if (passwordHash == null || passwordHash.length != 32) {
+            throw new IllegalArgumentException("Invalid password hash.");
+        }
+
+        this.adminUsername = adminUsername;
+        this.salt = salt.clone();
+        this.passwordHash = passwordHash.clone();
+        this.authenticated = false;
+    }
+
+    // Authenticates the administrator using the supplied credentials.
+    public boolean login(String username, char[] password) {
+
+        authenticated = false;
+
+        if (username == null || password == null
+                || password.length == 0) {
+            return false;
+        }
+
+        if (!adminUsername.equals(username)) {
+            return false;
+        }
+
+        byte[] enteredHash = hashPassword(password, salt);
+
+        try {
+            authenticated = MessageDigest.isEqual(
+                    passwordHash, enteredHash);
+
+            return authenticated;
+
+        } finally {
+            Arrays.fill(enteredHash, (byte) 0);
+        }
+    }
+
+    // Returns the current authentication state.
+    public boolean isAuthenticated() {
+        return authenticated;
+    }
+
+    // Revokes administrator access.
+    public void logout() {
+        authenticated = false;
+    }
+
+    // Prevents unauthorized administration operations.
+    public void requireAuthenticated() {
+
+        if (!authenticated) {
+            throw new SecurityException(
+                    "Administrator authentication is required.");
+        }
+    }
+
+    // Derives a secure password hash using PBKDF2.
+    public static byte[] hashPassword(char[] password, byte[] salt) {
+
+        PBEKeySpec spec = new PBEKeySpec(
+                password, salt, ITERATIONS, KEY_LENGTH);
+
+        try {
+            SecretKeyFactory factory =
+                    SecretKeyFactory.getInstance(ALGORITHM);
+
+            return factory.generateSecret(spec).getEncoded();
+
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(
+                    "Password verification failed.", e);
+
+        } finally {
+            spec.clearPassword();
+        }
+    }
+}
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\AdminCredentialsFile.java ===
+
+
+package Model;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.Properties;
+
+/**
+ * Creates and loads administrator credential configuration.
+ */
+public final class AdminCredentialsFile {
+
+    private AdminCredentialsFile() {
+    }
+
+    // Resolves the configuration path for Eclipse and JAR execution.
+    public static Path getPath() throws IOException {
+
+        try {
+            Path location = Path.of(AdminCredentialsFile.class
+                    .getProtectionDomain()
+                    .getCodeSource()
+                    .getLocation()
+                    .toURI())
+                    .toAbsolutePath()
+                    .normalize();
+
+            Path applicationDirectory = location.getParent();
+
+            return applicationDirectory
+                    .resolve("local-config")
+                    .resolve("admin.properties");
+
+        } catch (URISyntaxException e) {
+            throw new IOException(
+                    "Cannot resolve application directory.", e);
+        }
+    }
+
+    // Creates the initial administrator configuration.
+    public static void create(String username, char[] password)
+            throws IOException {
+
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Username cannot be empty.");
+        }
+
+        if (password == null || password.length < 6) {
+            throw new IllegalArgumentException(
+                    "Password must contain at least 6 characters.");
+        }
+
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+
+        byte[] hash = AdminAuthenticationService
+                .hashPassword(password, salt);
+
+        Properties properties = new Properties();
+
+        properties.setProperty("username", username.trim());
+
+        properties.setProperty("salt",
+                Base64.getEncoder().encodeToString(salt));
+
+        properties.setProperty("passwordHash",
+                Base64.getEncoder().encodeToString(hash));
+
+        Path path = getPath();
+
+        Files.createDirectories(path.getParent());
+
+        try (OutputStream output = Files.newOutputStream(
+                path, StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE)) {
+
+            properties.store(output,
+                    "Administrator credentials");
+        }
+    }
+
+    // Loads the administrator authentication service.
+    public static AdminAuthenticationService load()
+            throws IOException {
+
+        Properties properties = new Properties();
+
+        try (InputStream input = Files.newInputStream(getPath())) {
+            properties.load(input);
+        }
+
+        try {
+            String username = properties.getProperty("username");
+
+            byte[] salt = Base64.getDecoder().decode(
+                    properties.getProperty("salt", ""));
+
+            byte[] hash = Base64.getDecoder().decode(
+                    properties.getProperty("passwordHash", ""));
+
+            return new AdminAuthenticationService(
+                    username, salt, hash);
+
+        } catch (IllegalArgumentException e) {
+            throw new IOException(
+                    "Invalid administrator configuration.", e);
+        }
+    }
+}
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\BoardCreator.java ===
 
 package Model;
@@ -1383,6 +1977,7 @@ public abstract class BoardCreator {
         return switch (difficulty.trim().toLowerCase(Locale.ROOT)) {
             case "easy" -> new EasyBoardCreator();
             case "medium" -> new MediumBoardCreator();
+            case "hard" -> new HardBoardCreator();
             default -> throw new IllegalArgumentException(
                     "Unsupported difficulty: " + difficulty);
         };
@@ -1555,6 +2150,500 @@ public class EasyBoardCreator extends BoardCreator {
     }
 }
 
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\EncryptedQuestionRepository.java ===
+
+
+package Model;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.GeneralSecurityException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+// Manages questions using persistent encrypted storage.
+public class EncryptedQuestionRepository implements QuestionRepository {
+
+	private static final int MIN_QUESTIONS = 30;
+
+	private final EncryptedQuestionStore store;
+	private volatile List<Question> questions;
+	private final AdminAuthenticationService authentication;
+
+	// Loads and validates the question bank during initialization.
+	public EncryptedQuestionRepository(
+	        EncryptedQuestionStore store,
+	        InputStream seed)
+	        throws IOException, GeneralSecurityException {
+	
+	    this(store, seed, null);
+	}
+	
+	public EncryptedQuestionRepository(
+	        EncryptedQuestionStore store,
+	        InputStream seed,
+	        AdminAuthenticationService authentication)
+	        throws IOException, GeneralSecurityException {
+	
+	    this.store = store;
+	    this.authentication = authentication;
+	
+	    List<Question> loadedQuestions =
+	            store.loadOrInitialize(seed, this::validateBank);
+	
+	    this.questions = List.copyOf(loadedQuestions);
+	}
+
+
+	// Returns all questions without exposing the internal list.
+	public List<Question> getAllQuestions() {
+		requireAdminAccess();
+		return List.copyOf(questions);
+	}
+
+	// Finds a question by its unique ID.
+	public Optional<Question> getQuestionById(String questionId) {
+		requireAdminAccess();
+		return questions.stream().filter(question -> question.getQuestionId().equals(questionId)).findFirst();
+	}
+
+	// Returns questions matching the requested difficulty.
+	@Override
+	public List<Question> getQuestionsByDifficulty(String difficulty) {
+
+		if (difficulty == null) {
+			return List.of();
+		}
+
+		return questions.stream()
+				.filter(question -> question.getDifficulty().trim().equalsIgnoreCase(difficulty.trim())).toList();
+	}
+
+	// Adds a new question after validating its data and ID.
+	public synchronized void addQuestion(Question question) throws IOException, GeneralSecurityException {
+		requireAdminAccess();
+		QuestionValidator.validate(question);
+
+		if (getQuestionById(question.getQuestionId()).isPresent()) {
+			throw new IllegalArgumentException("A question with this ID already exists.");
+		}
+
+		List<Question> updatedQuestions = new ArrayList<>(questions);
+
+		updatedQuestions.add(question);
+
+		saveChanges(updatedQuestions);
+	}
+
+	// Updates an existing question while preserving its ID.
+	public synchronized void updateQuestion(Question question) throws IOException, GeneralSecurityException {
+		requireAdminAccess();
+		QuestionValidator.validate(question);
+
+		int index = findQuestionIndex(question.getQuestionId());
+
+		List<Question> updatedQuestions = new ArrayList<>(questions);
+
+		updatedQuestions.set(index, question);
+
+		saveChanges(updatedQuestions);
+	}
+
+	// Deletes a question while maintaining the minimum bank size.
+	public synchronized void deleteQuestion(String questionId) throws IOException, GeneralSecurityException {
+		requireAdminAccess();
+		int index = findQuestionIndex(questionId);
+
+		if (questions.size() <= MIN_QUESTIONS) {
+			throw new IllegalStateException("The question bank must contain at least 30 questions.");
+		}
+
+		List<Question> updatedQuestions = new ArrayList<>(questions);
+
+		updatedQuestions.remove(index);
+
+		saveChanges(updatedQuestions);
+	}
+
+	// Finds the position of an existing question.
+	private int findQuestionIndex(String questionId) {
+
+		for (int i = 0; i < questions.size(); i++) {
+
+			if (questions.get(i).getQuestionId().equals(questionId)) {
+				return i;
+			}
+		}
+
+		throw new IllegalArgumentException("Question not found: " + questionId);
+	}
+
+	// Validates the complete question bank.
+	private void validateBank(List<Question> bank) {
+
+		if (bank.size() < MIN_QUESTIONS) {
+			throw new IllegalStateException("The question bank must contain at least 30 questions.");
+		}
+
+		Set<String> questionIds = new HashSet<>();
+
+		for (Question question : bank) {
+
+			QuestionValidator.validate(question);
+
+			if (!questionIds.add(question.getQuestionId())) {
+				throw new IllegalArgumentException("Duplicate question ID: " + question.getQuestionId());
+			}
+		}
+
+		// Keep all three difficulty levels available for gameplay.
+		for (String difficulty : List.of("Easy", "Medium", "Hard")) {
+
+			boolean exists = bank.stream()
+					.anyMatch(question -> question.getDifficulty().trim().equalsIgnoreCase(difficulty));
+
+			if (!exists) {
+				throw new IllegalStateException("No questions available for difficulty: " + difficulty);
+			}
+		}
+	}
+
+	// Persists changes before updating the in-memory question bank.
+	private void saveChanges(List<Question> updatedQuestions) throws IOException, GeneralSecurityException {
+
+		validateBank(updatedQuestions);
+
+		List<Question> snapshot = List.copyOf(updatedQuestions);
+
+		store.save(questions, snapshot);
+
+		this.questions = snapshot;
+	}
+	
+	
+	private void requireAdminAccess() {
+	
+	    if (authentication == null) {
+	        throw new SecurityException(
+	                "Administrator authentication is required.");
+	    }
+	
+	    authentication.requireAuthenticated();
+	}
+
+	
+}
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\EncryptedQuestionStore.java ===
+
+
+package Model;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.security.GeneralSecurityException;
+import java.util.List;
+import java.util.function.Consumer;
+
+import javax.crypto.SecretKey;
+
+// Manages persistent storage of the encrypted question bank.
+public class EncryptedQuestionStore {
+
+	private static final Object JVM_LOCK = new Object();
+	private final Path activePath;
+	private final SecretKey key;
+
+	public EncryptedQuestionStore(Path activePath, SecretKey key) {
+
+		this.activePath = activePath.toAbsolutePath().normalize();
+		this.key = key;
+	}
+
+	// Loads the bank using the default storage-level validation.
+	public List<Question> loadOrInitialize(InputStream seed) throws IOException, GeneralSecurityException {
+
+		return loadOrInitialize(seed, questions -> {
+		});
+	}
+
+	// Loads and validates the bank while holding an exclusive lock.
+	List<Question> loadOrInitialize(InputStream seed, Consumer<List<Question>> validator)
+			throws IOException, GeneralSecurityException {
+
+		synchronized (JVM_LOCK) {
+
+			try (FileChannel channel = openLockChannel(); FileLock lock = acquireLock(channel)) {
+
+				if (!Files.notExists(activePath)) {
+
+					List<Question> questions = decode(Files.readAllBytes(activePath));
+
+					validator.accept(questions);
+
+					return questions;
+				}
+
+				if (seed == null) {
+					throw new IOException("Question bank seed not found.");
+				}
+
+				byte[] encryptedSeed = seed.readAllBytes();
+
+				List<Question> questions = decode(encryptedSeed);
+
+				validator.accept(questions);
+
+				writeEncryptedFile(encryptedSeed, false);
+
+				return questions;
+			}
+		}
+	}
+
+	// Saves only if the stored bank matches the expected snapshot.
+	public void save(List<Question> expectedQuestions, List<Question> updatedQuestions)
+			throws IOException, GeneralSecurityException {
+
+		synchronized (JVM_LOCK) {
+
+			try (FileChannel channel = openLockChannel(); FileLock lock = acquireLock(channel)) {
+
+				// Verify the current encrypted bank.
+				List<Question> current = decode(Files.readAllBytes(activePath));
+
+				// Prevent overwriting changes made by another instance.
+				if (!JsonQuestionAdapter.toJson(current).equals(JsonQuestionAdapter.toJson(expectedQuestions))) {
+
+					throw new IOException(
+							"Question bank changed in another instance. " + "Restart the application and try again.");
+				}
+
+				String json = JsonQuestionAdapter.toJson(List.copyOf(updatedQuestions));
+
+				new JsonQuestionAdapter(json);
+
+				byte[] encryptedData = EncryptionService.encrypt(json, key);
+
+				writeEncryptedFile(encryptedData, true);
+			}
+		}
+	}
+
+	// Opens a separate file used for database locking.
+	private FileChannel openLockChannel() throws IOException {
+
+		Files.createDirectories(activePath.getParent());
+
+		Path lockPath = activePath.resolveSibling(activePath.getFileName().toString() + ".lock");
+
+		return FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+	}
+
+	// Attempts to acquire an exclusive database lock.
+	private FileLock acquireLock(FileChannel channel) throws IOException {
+
+		try {
+
+			FileLock lock = channel.tryLock();
+
+			if (lock == null) {
+				throw new IOException("Question bank is busy. Try again.");
+			}
+
+			return lock;
+
+		} catch (OverlappingFileLockException e) {
+
+			throw new IOException("Question bank is busy. Try again.", e);
+		}
+	}
+
+	// Decrypts stored data and converts it into Question objects.
+	private List<Question> decode(byte[] encryptedData) throws GeneralSecurityException {
+
+		String json = EncryptionService.decrypt(encryptedData, key);
+
+		JsonQuestionAdapter adapter = new JsonQuestionAdapter(json);
+
+		return adapter.getAllQuestions();
+	}
+
+	// Writes encrypted data through a temporary file.
+	private void writeEncryptedFile(byte[] encryptedData, boolean replaceExisting) throws IOException {
+
+		Path directory = activePath.getParent();
+
+		Files.createDirectories(directory);
+
+		Path temporaryFile = Files.createTempFile(directory, activePath.getFileName().toString() + ".", ".tmp");
+
+		try {
+
+			Files.write(temporaryFile, encryptedData);
+
+			if (replaceExisting) {
+
+				Files.move(temporaryFile, activePath, StandardCopyOption.ATOMIC_MOVE,
+						StandardCopyOption.REPLACE_EXISTING);
+
+			} else {
+
+				Files.move(temporaryFile, activePath);
+			}
+
+		} finally {
+
+			Files.deleteIfExists(temporaryFile);
+		}
+	}
+}
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\EncryptionKeyFile.java ===
+
+
+package Model;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.GeneralSecurityException;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
+// Manages the external AES encryption key file.
+public final class EncryptionKeyFile {
+
+	private static final int KEY_LENGTH = 32;
+	private static final String ALGORITHM = "AES";
+
+	private EncryptionKeyFile() {
+	}
+
+	// Creates and saves a new key without overwriting an existing key.
+	public static SecretKey createKey(Path path) throws IOException, GeneralSecurityException {
+
+		Files.createDirectories(path.toAbsolutePath().getParent());
+
+		SecretKey key = EncryptionService.generateKey();
+
+		Files.write(path, key.getEncoded(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+
+		return key;
+	}
+
+	// Loads and validates an existing AES-256 key.
+	public static SecretKey loadKey(Path path) throws IOException {
+
+		byte[] keyBytes = Files.readAllBytes(path);
+
+		if (keyBytes.length != KEY_LENGTH) {
+			throw new IOException("Invalid encryption key length.");
+		}
+
+		return new SecretKeySpec(keyBytes, ALGORITHM);
+	}
+}
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\EncryptionService.java ===
+
+
+package Model;
+
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import java.util.Arrays;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+// Provides AES-GCM encryption and decryption for question data.
+public final class EncryptionService {
+
+	private static final String ALGORITHM = "AES";
+	private static final String TRANSFORMATION = "AES/GCM/NoPadding";
+
+	private static final int KEY_SIZE = 256;
+	private static final int IV_LENGTH = 12;
+	private static final int TAG_LENGTH = 128;
+
+	private static final SecureRandom secureRandom = new SecureRandom();
+
+	private EncryptionService() {
+	}
+
+	// Generates a new random AES-256 encryption key.
+	public static SecretKey generateKey() throws GeneralSecurityException {
+
+		KeyGenerator generator = KeyGenerator.getInstance(ALGORITHM);
+		generator.init(KEY_SIZE, secureRandom);
+
+		return generator.generateKey();
+	}
+
+	// Encrypts text and stores the IV alongside the encrypted data.
+	public static byte[] encrypt(String plaintext, SecretKey key) throws GeneralSecurityException {
+
+		// Generate a fresh IV for each encryption operation.
+		byte[] iv = new byte[IV_LENGTH];
+		secureRandom.nextBytes(iv);
+
+		Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+
+		GCMParameterSpec spec = new GCMParameterSpec(TAG_LENGTH, iv);
+
+		cipher.init(Cipher.ENCRYPT_MODE, key, spec);
+
+		byte[] encryptedData = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+
+		// Combine the IV and encrypted data into a single byte array.
+		return ByteBuffer.allocate(iv.length + encryptedData.length).put(iv).put(encryptedData).array();
+	}
+
+	// Decrypts data and verifies its integrity.
+	public static String decrypt(byte[] encryptedData, SecretKey key) throws GeneralSecurityException {
+
+		if (encryptedData == null || encryptedData.length < IV_LENGTH + TAG_LENGTH / 8) {
+			throw new IllegalArgumentException("Invalid encrypted data.");
+		}
+
+		// Extract the IV and encrypted content.
+		byte[] iv = Arrays.copyOfRange(encryptedData, 0, IV_LENGTH);
+
+		byte[] ciphertext = Arrays.copyOfRange(encryptedData, IV_LENGTH, encryptedData.length);
+
+		Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+
+		GCMParameterSpec spec = new GCMParameterSpec(TAG_LENGTH, iv);
+
+		cipher.init(Cipher.DECRYPT_MODE, key, spec);
+
+		byte[] decryptedData = cipher.doFinal(ciphertext);
+
+		return new String(decryptedData, StandardCharsets.UTF_8);
+	}
+}
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\ExcelQuestionAdapter.java ===
 
 
@@ -1653,7 +2742,12 @@ public class ExcelQuestionAdapter implements QuestionRepository {
 
         return options;
     }
-
+    
+ // Returns all imported questions for development validation.
+    public List<Question> getAllQuestions() {
+        return List.copyOf(questions);
+    }
+    
     @Override
     public List<Question> getQuestionsByDifficulty(String difficulty) {
         if (difficulty == null) {
@@ -2910,6 +4004,100 @@ public final class GameTimer {
     }
 }
 
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\HardBoard.java ===
+
+package Model;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import Model.GameState.BoardPathId;
+
+public class HardBoard extends GameBoard {
+
+    private static final String[] COLORS = {
+            "Red", "Green", "Yellow", "Blue"
+    };
+
+    private static final int[] OUTER_STARTS = {0, 18, 36, 54};
+    private static final int[] OUTER_ARROWS = {65, 11, 29, 47};
+    private static final int[] MIDDLE_ARROWS = {57, 9, 25, 41};
+    private static final int[] INNER_ARROWS = {50, 11, 24, 37};
+
+    private static final int SAFE_SQUARES = 12;
+    private static final int SURPRISE_SQUARES = 3;
+    private static final int QUESTIONS_PER_DIFFICULTY = 3;
+
+    public HardBoard(GameConfiguration configuration) {
+        super(configuration);
+
+        List<Square> innerPath = createRegularPath(BoardPathId.PATH_52);
+        List<Square> middlePath = createRegularPath(BoardPathId.PATH_64);
+        List<Square> outerPath = createRegularPath(BoardPathId.PATH_72);
+
+        placeFixedSquares(innerPath, middlePath, outerPath);
+
+        List<Square> completed = placeRandomSpecialSquares(
+                innerPath, middlePath, outerPath);
+
+        int middleStart = innerPath.size();
+        int outerStart = middleStart + middlePath.size();
+
+        registerPath(BoardPathId.PATH_52, completed.subList(0, middleStart));
+        registerPath(BoardPathId.PATH_64, completed.subList(middleStart, outerStart));
+        registerPath(BoardPathId.PATH_72, completed.subList(outerStart, completed.size()));
+    }
+
+    private static void placeFixedSquares(
+            List<Square> innerPath, List<Square> middlePath, List<Square> outerPath) {
+        for (int i = 0; i < COLORS.length; i++) {
+            String color = COLORS[i];
+
+            int start = OUTER_STARTS[i];
+            outerPath.set(start, new Square(start, SquareType.START, color));
+
+            int outerArrow = OUTER_ARROWS[i];
+            outerPath.set(outerArrow, new Square(outerArrow, SquareType.ARROW, color));
+
+            int middleArrow = MIDDLE_ARROWS[i];
+            middlePath.set(middleArrow, new Square(middleArrow, SquareType.ARROW, color));
+
+            int innerArrow = INNER_ARROWS[i];
+            innerPath.set(innerArrow, new Square(innerArrow, SquareType.ARROW, color));
+        }
+    }
+
+    private List<Square> placeRandomSpecialSquares(
+            List<Square> innerPath, List<Square> middlePath, List<Square> outerPath) {
+        List<Square> squares = new ArrayList<>(
+                innerPath.size() + middlePath.size() + outerPath.size());
+
+        squares.addAll(innerPath);
+        squares.addAll(middlePath);
+        squares.addAll(outerPath);
+
+        placeRandomSquares(squares, SquareType.SAFE, SAFE_SQUARES);
+        placeRandomSquares(squares, SquareType.SURPRISE, SURPRISE_SQUARES);
+
+        return new QuestionSquarePlacement().placeQuestions(
+                squares, QUESTIONS_PER_DIFFICULTY);
+    }
+}
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\HardBoardCreator.java ===
+
+package Model;
+
+public class HardBoardCreator extends BoardCreator {
+
+    @Override
+    public GameBoard createBoard(GameConfiguration configuration) {
+        validateConfiguration(configuration, "Hard");
+        return new HardBoard(configuration);
+    }
+}
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\HomePath.java ===
 
 package Model;
@@ -2944,6 +4132,75 @@ public class HomePath {
 		return squares;
 	}
 }
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\JsonQuestionAdapter.java ===
+
+
+package Model;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+
+// Adapts JSON question data to the QuestionRepository interface.
+public class JsonQuestionAdapter implements QuestionRepository {
+
+	private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+
+	private final List<Question> questions;
+
+	// Converts JSON data into validated Question objects.
+	public JsonQuestionAdapter(String json) {
+
+		QuestionData[] data = gson.fromJson(json, QuestionData[].class);
+
+		if (data == null) {
+			throw new IllegalArgumentException("Invalid JSON question bank.");
+		}
+
+		List<Question> loadedQuestions = new ArrayList<>();
+
+		for (QuestionData item : data) {
+			if (item == null || item.correctAnswerIndex() == null) {
+				throw new IllegalArgumentException("Invalid question data.");
+			}
+
+			loadedQuestions.add(new Question(item.questionId(), item.questionText(), item.options(),
+					item.correctAnswerIndex(), item.explanation(), item.difficulty(), item.topic(), item.source()));
+		}
+
+		this.questions = List.copyOf(loadedQuestions);
+	}
+
+	// Converts a list of questions into JSON format.
+	public static String toJson(List<Question> questions) {
+		return gson.toJson(questions);
+	}
+
+	// Returns all questions in the repository.
+	public List<Question> getAllQuestions() {
+		return List.copyOf(questions);
+	}
+
+	// Returns questions matching the requested difficulty.
+	@Override
+	public List<Question> getQuestionsByDifficulty(String difficulty) {
+
+		if (difficulty == null) {
+			return List.of();
+		}
+
+		return questions.stream().filter(q -> difficulty.trim().equalsIgnoreCase(q.getDifficulty())).toList();
+	}
+
+	// Represents the fields stored in the JSON question bank.
+	private record QuestionData(String questionId, String questionText, List<String> options,
+			Integer correctAnswerIndex, String explanation, String difficulty, String topic, String source) {
+	}
+}
+
 
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\LoseNextTurnStrategy.java ===
 
@@ -3363,69 +4620,71 @@ import Model.GameState.PieceZone;
 // Shared movement engine for forward, backward, captures, double blocks, and special square effects.
 public class PieceMovement {
 
-	// Stores one position along the movement path.
-	public record MovementStep(
-	        PieceZone zone, BoardPathId path, int index) {}
+    // Stores one position along the movement path.
+    public record MovementStep(
+            PieceZone zone, BoardPathId path, int index) {
+    }
 
-	public static final class MoveOutcome {
+    public static final class MoveOutcome {
 
-	    private final boolean moved;
-	    private final int actualStepsMoved;
-	    private final Square landedSquare;
-	    private final List<Piece> capturedPieces;
-	    private final List<MovementStep> movementPath;
+        private final boolean moved;
+        private final int actualStepsMoved;
+        private final Square landedSquare;
+        private final List<Piece> capturedPieces;
+        private final List<MovementStep> movementPath;
 
-	    public MoveOutcome(
-	            boolean moved,
-	            int actualStepsMoved,
-	            Square landedSquare,
-	            List<Piece> capturedPieces) {
+        public MoveOutcome(
+                boolean moved,
+                int actualStepsMoved,
+                Square landedSquare,
+                List<Piece> capturedPieces) {
 
-	        this(moved, actualStepsMoved, landedSquare,
-	                capturedPieces, List.of());
-	    }
+            this(moved, actualStepsMoved, landedSquare,
+                    capturedPieces, List.of());
+        }
 
-	    public MoveOutcome(
-	            boolean moved,
-	            int actualStepsMoved,
-	            Square landedSquare,
-	            List<Piece> capturedPieces,
-	            List<MovementStep> movementPath) {
+        public MoveOutcome(
+                boolean moved,
+                int actualStepsMoved,
+                Square landedSquare,
+                List<Piece> capturedPieces,
+                List<MovementStep> movementPath) {
 
-	        this.moved = moved;
-	        this.actualStepsMoved = actualStepsMoved;
-	        this.landedSquare = landedSquare;
+            this.moved = moved;
+            this.actualStepsMoved = actualStepsMoved;
+            this.landedSquare = landedSquare;
 
-	        this.capturedPieces = capturedPieces == null
-	                ? List.of() : List.copyOf(capturedPieces);
+            this.capturedPieces = capturedPieces == null
+                    ? List.of()
+                    : List.copyOf(capturedPieces);
 
-	        this.movementPath = List.copyOf(movementPath);
-	    }
+            this.movementPath = List.copyOf(movementPath);
+        }
 
-	    public static MoveOutcome notMoved() {
-	        return new MoveOutcome(false, 0, null, List.of());
-	    }
+        public static MoveOutcome notMoved() {
+            return new MoveOutcome(false, 0, null, List.of());
+        }
 
-	    public boolean isMoved() {
-	        return moved;
-	    }
+        public boolean isMoved() {
+            return moved;
+        }
 
-	    public int getActualStepsMoved() {
-	        return actualStepsMoved;
-	    }
+        public int getActualStepsMoved() {
+            return actualStepsMoved;
+        }
 
-	    public Square getLandedSquare() {
-	        return landedSquare;
-	    }
+        public Square getLandedSquare() {
+            return landedSquare;
+        }
 
-	    public List<Piece> getCapturedPieces() {
-	        return capturedPieces;
-	    }
+        public List<Piece> getCapturedPieces() {
+            return capturedPieces;
+        }
 
-	    public List<MovementStep> getMovementPath() {
-	        return movementPath;
-	    }
-	}
+        public List<MovementStep> getMovementPath() {
+            return movementPath;
+        }
+    }
 
     public boolean canExitCastle(int diceResult) {
         return diceResult == 6;
@@ -3479,8 +4738,23 @@ public class PieceMovement {
             throw new IllegalArgumentException(
                     "Board and piece cannot be null");
         }
+<<<<<<< HEAD
         BoardPathId path = getOuterPathId(board);
         return findSquare(board, path, SquareType.START, piece);
+=======
+
+        return findSquare(board, getOutermostPath(board), SquareType.START, piece);
+    }
+
+    private BoardPathId getOutermostPath(GameBoard board) {
+        if (board.getPaths().containsKey(BoardPathId.PATH_72)) {
+            return BoardPathId.PATH_72;
+        }
+
+        return board.getPaths().containsKey(BoardPathId.PATH_64)
+                ? BoardPathId.PATH_64
+                : BoardPathId.PATH_52;
+>>>>>>> main
     }
 
     private BoardPathId getOuterPathId(GameBoard board) {
@@ -3545,6 +4819,7 @@ public class PieceMovement {
                 PieceZone zone, BoardPathId path, int index) {
             this(zone, path, index, 0);
         }
+
         private MoveTarget(
                 PieceZone zone, BoardPathId path,
                 int index, int actualStepsMoved) {
@@ -3612,6 +4887,7 @@ public class PieceMovement {
 
         boolean easy = isDifficulty(state, "Easy");
         boolean medium = isDifficulty(state, "Medium");
+<<<<<<< HEAD
         boolean hard = isDifficulty(state, "Hard");
         if (!easy && !medium && !hard) {
             return null;
@@ -3620,6 +4896,17 @@ public class PieceMovement {
             return null;
         }
         if (medium != (!hard && board.getPaths().containsKey(BoardPathId.PATH_64))) {
+=======
+        BoardPathId startPath = getOutermostPath(board);
+
+        boolean validDifficulty = switch (startPath) {
+            case PATH_52 -> easy;
+            case PATH_64 -> medium;
+            case PATH_72 -> isDifficulty(state, "Hard") && ultraBoost;
+        };
+
+        if (!validDifficulty) {
+>>>>>>> main
             return null;
         }
 
@@ -3641,14 +4928,21 @@ public class PieceMovement {
             if (!canExitCastle(stepsResult)) {
                 return null;
             }
+<<<<<<< HEAD
             BoardPathId path = getOuterPathId(board);
             Square start = findStartSquare(board, piece);
             if (hasOpposingDoubleBlock(
                     piece, path, start.getIndex(), state)) {
+=======
+
+            Square start = findSquare(board, startPath, SquareType.START, piece);
+            if (hasOpposingDoubleBlock(piece, startPath, start.getIndex(), state)) {
+>>>>>>> main
                 return null;
             }
+
             return new MoveTarget(
-                    PieceZone.BOARD_PATH, path, start.getIndex(), 1);
+                    PieceZone.BOARD_PATH, startPath, start.getIndex(), 1);
         }
 
         if (position.getZone() == PieceZone.FINISHED) {
@@ -3708,14 +5002,12 @@ private MoveTarget nextStep(
             return null;
         }
 
-        Square square = board.getPath(current.path)
-                .get(current.index);
-
+        Square square = board.getPath(current.path).get(current.index);
         boolean ownArrow = square.getType() == SquareType.ARROW
-                && piece.getPlayerColor().equals(
-                        square.getPlayerColor());
+                && piece.getPlayerColor().equals(square.getPlayerColor());
 
         if (ownArrow) {
+<<<<<<< HEAD
             if (current.path == BoardPathId.PATH_72) {
                 Square midArrow = findSquare(
                         board, BoardPathId.PATH_64,
@@ -3735,15 +5027,34 @@ private MoveTarget nextStep(
                 return new MoveTarget(
                         PieceZone.BOARD_PATH,
                         BoardPathId.PATH_52, entry);
+=======
+            BoardPathId innerPath = switch (current.path) {
+                case PATH_72 -> BoardPathId.PATH_64;
+                case PATH_64 -> BoardPathId.PATH_52;
+                case PATH_52 -> null;
+            };
+
+            if (innerPath == null) {
+                return new MoveTarget(PieceZone.HOME_PATH, null, 0);
+>>>>>>> main
             }
-            return new MoveTarget(PieceZone.HOME_PATH, null, 0);
+
+            int entry = getEntryIndex(board, innerPath, piece);
+            return new MoveTarget(PieceZone.BOARD_PATH, innerPath, entry);
         }
 
-        int next = (current.index + 1)
-                % board.getPath(current.path).size();
-        return new MoveTarget(
-                PieceZone.BOARD_PATH, current.path, next);
+        int next = (current.index + 1) % board.getPath(current.path).size();
+        return new MoveTarget(PieceZone.BOARD_PATH, current.path, next);
     }
+<<<<<<< HEAD
+=======
+
+    private int getEntryIndex(GameBoard board, BoardPathId path, Piece piece) {
+        Square arrow = findSquare(board, path, SquareType.ARROW, piece);
+        return (arrow.getIndex() + 1) % board.getPath(path).size();
+    }
+
+>>>>>>> main
     // Resolves one backward step along the board paths.
 // Resolves one backward step along the board paths.
     private MoveTarget previousStep(MoveTarget current, Piece piece, GameBoard board) {
@@ -3752,6 +5063,7 @@ private MoveTarget nextStep(
             return null;
         }
 
+<<<<<<< HEAD
         if (current.path == BoardPathId.PATH_64
                 && board.getPaths().containsKey(BoardPathId.PATH_72)) {
             Square midArrow = findSquare(
@@ -3784,17 +5096,30 @@ private MoveTarget nextStep(
         BoardPathId startPath = getOuterPathId(board);
 
         if (current.path == startPath
-                && square.getType() == SquareType.START
-                && piece.getPlayerColor().equals(
-                        square.getPlayerColor())) {
+=======
+        BoardPathId outerPath = switch (current.path) {
+            case PATH_52 -> BoardPathId.PATH_64;
+            case PATH_64 -> BoardPathId.PATH_72;
+            case PATH_72 -> null;
+        };
 
+        if (outerPath != null && board.getPaths().containsKey(outerPath)
+                && current.index == getEntryIndex(board, current.path, piece)) {
+            Square outerArrow = findSquare(board, outerPath, SquareType.ARROW, piece);
+            return new MoveTarget(PieceZone.BOARD_PATH, outerPath, outerArrow.getIndex());
+        }
+
+        Square square = board.getPath(current.path).get(current.index);
+        if (current.path == getOutermostPath(board)
+>>>>>>> main
+                && square.getType() == SquareType.START
+                && piece.getPlayerColor().equals(square.getPlayerColor())) {
             return null;
         }
 
-        int prev = Math.floorMod(
-                current.index - 1,
-                board.getPath(current.path).size());
-        return new MoveTarget(PieceZone.BOARD_PATH, current.path, prev);
+        int previous = Math.floorMod(
+                current.index - 1, board.getPath(current.path).size());
+        return new MoveTarget(PieceZone.BOARD_PATH, current.path, previous);
     }
 
     private List<Piece> captureOpponentsIfApplicable(
@@ -3823,8 +5148,8 @@ private MoveTarget nextStep(
 
         return List.of();
     }
-    
- // Rebuilds the accepted route using the existing step rules.
+
+    // Rebuilds the accepted route using the existing step rules.
     private List<MovementStep> buildMovementPath(
             Piece piece,
             PiecePosition before,
@@ -3859,7 +5184,7 @@ private MoveTarget nextStep(
 
         return path;
     }
-    
+
     private MoveOutcome applyMoveWithOutcome(
             Piece piece, MoveTarget target, int stepsMoved,
             GameBoard board, GameState state) {
@@ -3921,6 +5246,7 @@ private MoveTarget nextStep(
         return new MoveOutcome(
                 true, stepsMoved, landedSquare, captured, movementPath);
     }
+
     public boolean canMove(
             Piece piece, Player player,
             GameBoard board, GameState state) {
@@ -4264,6 +5590,117 @@ public class Question {
 }
 
 
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\QuestionBankFactory.java ===
+
+package Model;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.CodeSource;
+import java.security.GeneralSecurityException;
+
+import javax.crypto.SecretKey;
+
+// Creates and initializes the encrypted question repository.
+public final class QuestionBankFactory {
+
+    private static final String SEED_RESOURCE =
+            "/questions_seed.enc";
+
+    private QuestionBankFactory() {
+    }
+
+    // Initializes the repository using the application directory.
+	public static EncryptedQuestionRepository create(
+	        Path applicationDirectory)
+	        throws IOException, GeneralSecurityException {
+	
+	    return create(applicationDirectory, null);
+	}
+	
+	public static EncryptedQuestionRepository create(
+	        Path applicationDirectory,
+	        AdminAuthenticationService authentication)
+	        throws IOException, GeneralSecurityException {
+	
+	    Path keyPath = applicationDirectory
+	            .resolve("local-config")
+	            .resolve("questions.key");
+	
+	    Path activePath = applicationDirectory
+	            .resolve("data")
+	            .resolve("questions.enc");
+	
+	    SecretKey key = EncryptionKeyFile.loadKey(keyPath);
+	
+	    EncryptedQuestionStore store =
+	            new EncryptedQuestionStore(activePath, key);
+	
+	    try (InputStream seed = QuestionBankFactory.class
+	            .getResourceAsStream(SEED_RESOURCE)) {
+	
+	        return new EncryptedQuestionRepository(
+	                store, seed, authentication);
+	    }
+	}
+
+    
+ // Resolves the application directory from the compiled code location.
+    private static Path resolveApplicationDirectory() throws IOException {
+        try {
+            CodeSource source = QuestionBankFactory.class
+                    .getProtectionDomain().getCodeSource();
+
+            if (source == null || source.getLocation() == null) {
+                throw new IOException(
+                        "Application location is unavailable.");
+            }
+
+            Path location = Path.of(source.getLocation().toURI())
+                    .toAbsolutePath().normalize();
+
+            // When running from a JAR, use its parent directory.
+            if (Files.isRegularFile(location)) {
+                return location.getParent();
+            }
+
+            // Eclipse compiles the project into the bin directory.
+            if (Files.isDirectory(location)
+                    && location.getFileName() != null
+                    && "bin".equals(location.getFileName().toString())) {
+                return location.getParent();
+            }
+
+            throw new IOException("Unsupported application location.");
+
+		} catch (URISyntaxException | IllegalArgumentException e) {
+            throw new IOException(
+                    "Cannot resolve application directory.", e);
+        }
+    }
+
+    // Initializes the repository relative to the application location.
+    public static EncryptedQuestionRepository create()
+            throws IOException, GeneralSecurityException {
+
+        return create(resolveApplicationDirectory());
+    }
+	    
+	public static EncryptedQuestionRepository create(
+	        AdminAuthenticationService authentication)
+	        throws IOException, GeneralSecurityException {
+	
+	    return create(
+	            resolveApplicationDirectory(),
+	            authentication);
+	}
+
+    
+}
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\QuestionRepository.java ===
 
 
@@ -4410,6 +5847,74 @@ public class QuestionSquarePlacement {
     }
 }
 
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\QuestionValidator.java ===
+
+package Model;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+public final class QuestionValidator {
+
+	private QuestionValidator() {
+	}
+
+	// Validates an existing Question object.
+	public static void validate(Question question) {
+
+		if (question == null) {
+			throw new IllegalArgumentException("Question cannot be null.");
+		}
+
+		validateFields(question.getQuestionId(), question.getQuestionText(), question.getOptions(),
+				question.getCorrectAnswerIndex(), question.getDifficulty());
+	}
+
+	// Validates question data before creation or modification.
+	public static void validateFields(String questionId, String questionText, List<String> options,
+			int correctAnswerIndex, String difficulty) {
+
+		if (questionId == null || questionId.isBlank()) {
+			throw new IllegalArgumentException("Question ID cannot be empty.");
+		}
+
+		if (questionText == null || questionText.isBlank()) {
+			throw new IllegalArgumentException("Question text cannot be empty.");
+		}
+
+		if (options == null || options.size() != 4) {
+			throw new IllegalArgumentException("A question must have exactly four options.");
+		}
+
+		// Ensure all answer options are non-empty and unique.
+		Set<String> uniqueOptions = new HashSet<>();
+
+		for (String option : options) {
+			if (option == null || option.isBlank()) {
+				throw new IllegalArgumentException("Answer options cannot be empty.");
+			}
+
+			String normalizedOption = option.strip().toLowerCase(Locale.ROOT);
+
+			if (!uniqueOptions.add(normalizedOption)) {
+				throw new IllegalArgumentException("Answer options must be unique.");
+			}
+		}
+
+		if (correctAnswerIndex < 0 || correctAnswerIndex > 3) {
+			throw new IllegalArgumentException("Correct answer index must be between 0 and 3.");
+		}
+
+		if (difficulty == null || !(difficulty.trim().equalsIgnoreCase("Easy")
+				|| difficulty.trim().equalsIgnoreCase("Medium") || difficulty.trim().equalsIgnoreCase("Hard"))) {
+
+			throw new IllegalArgumentException("Invalid question difficulty.");
+		}
+	}
+}
 
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Model\ReturnToCastleStrategy.java ===
 
@@ -4951,7 +6456,11 @@ public class AllTestsRunner {
             "MediumMovementCheck",
             "QuestionCaptureSmokeTest",
             "QuestionMovementSmokeTest",
-            "SurpriseAndTurnManagerTest"
+            "SurpriseAndTurnManagerTest",
+            "GameResultCsvReaderTest",
+            "GameHistoryFrameTest",
+            "HardHistoryIntegrationCheck",
+            "HardSurpriseAndTurnIntegrationTest"
         };
 
         String java = Path.of(
@@ -5816,8 +7325,8 @@ public class ChainedSurpriseIntegrationCheck {
         }
 
         GameSetupFrame setup = new GameSetupFrame();
-        GameController controller = new GameController(setup);
-
+        GameController controller = new GameController(
+                setup, questionDifficulty -> java.util.List.of());
         TestBoardPanel panel =
                 new TestBoardPanel(board, gp, yp);
 
@@ -6668,6 +8177,172 @@ public class DoubleBlockBreakCheck {
 }
 
 
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\EncryptionKeyFileSmokeTest.java ===
+
+
+package Tests;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.FileAlreadyExistsException;
+import java.util.Arrays;
+
+import javax.crypto.SecretKey;
+
+import Model.EncryptionKeyFile;
+import Model.EncryptionService;
+
+public class EncryptionKeyFileSmokeTest {
+
+    public static void main(String[] args) throws Exception {
+
+        // Create an isolated temporary directory for testing.
+        Path directory = Files.createTempDirectory("panda-key-test");
+        Path keyPath = directory.resolve("questions.key");
+
+        try {
+
+            // Create and save a new encryption key.
+            SecretKey originalKey =
+                    EncryptionKeyFile.createKey(keyPath);
+
+            if (!Files.exists(keyPath)
+                    || Files.size(keyPath) != 32) {
+                throw new AssertionError("Key creation failed.");
+            }
+
+            System.out.println("PASS: Key file created");
+
+            // Load the saved key.
+            SecretKey loadedKey =
+                    EncryptionKeyFile.loadKey(keyPath);
+
+            if (!Arrays.equals(
+                    originalKey.getEncoded(),
+                    loadedKey.getEncoded())) {
+
+                throw new AssertionError("Loaded key is different.");
+            }
+
+            System.out.println("PASS: Key loaded correctly");
+
+            // Verify that the loaded key can decrypt existing data.
+            String original = "Panda question bank";
+
+            byte[] encrypted =
+                    EncryptionService.encrypt(original, originalKey);
+
+            String decrypted =
+                    EncryptionService.decrypt(encrypted, loadedKey);
+
+            if (!original.equals(decrypted)) {
+                throw new AssertionError("Decryption failed.");
+            }
+
+            System.out.println("PASS: Loaded key can decrypt data");
+
+            // Verify that an existing key cannot be overwritten.
+            try {
+
+                EncryptionKeyFile.createKey(keyPath);
+
+                throw new AssertionError("Existing key was overwritten.");
+
+            } catch (FileAlreadyExistsException e) {
+
+                System.out.println("PASS: Existing key protected");
+            }
+
+            if (!Arrays.equals(
+                    originalKey.getEncoded(),
+                    EncryptionKeyFile.loadKey(keyPath).getEncoded())) {
+
+                throw new AssertionError("Original key was changed.");
+            }
+
+            System.out.println("All key file checks passed.");
+
+        } finally {
+
+            // Remove temporary test files.
+            Files.deleteIfExists(keyPath);
+            Files.deleteIfExists(directory);
+        }
+    }
+}
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\EncryptionServiceSmokeTest.java ===
+
+
+package Tests;
+
+import java.util.Arrays;
+import javax.crypto.AEADBadTagException;
+import javax.crypto.SecretKey;
+
+import Model.EncryptionService;
+
+public class EncryptionServiceSmokeTest {
+
+    public static void main(String[] args) throws Exception {
+
+        String original = "Panda question bank";
+
+        // Generate a random encryption key for testing.
+        SecretKey key = EncryptionService.generateKey();
+
+        // Test encryption and decryption.
+        byte[] encrypted = EncryptionService.encrypt(original, key);
+
+        String decrypted = EncryptionService.decrypt(encrypted, key);
+
+        if (!original.equals(decrypted)) {
+            throw new AssertionError("Decryption failed.");
+        }
+
+        System.out.println("PASS: Encryption and decryption");
+
+        // Verify that repeated encryption produces different results.
+        byte[] secondEncryption =
+                EncryptionService.encrypt(original, key);
+
+        if (Arrays.equals(encrypted, secondEncryption)) {
+            throw new AssertionError("IV uniqueness test failed.");
+        }
+
+        System.out.println("PASS: Fresh IV for each encryption");
+
+        // Verify that an incorrect key cannot decrypt the data.
+        SecretKey wrongKey = EncryptionService.generateKey();
+
+        try {
+            EncryptionService.decrypt(encrypted, wrongKey);
+
+            throw new AssertionError("Incorrect key was accepted.");
+
+        } catch (AEADBadTagException e) {
+            System.out.println("PASS: Incorrect key rejected");
+        }
+
+        // Verify that modified encrypted data is rejected.
+        byte[] modified = encrypted.clone();
+        modified[modified.length - 1] ^= 1;
+
+        try {
+            EncryptionService.decrypt(modified, key);
+
+            throw new AssertionError("Modified data was accepted.");
+
+        } catch (AEADBadTagException e) {
+            System.out.println("PASS: Modified data rejected");
+        }
+
+        System.out.println("All encryption checks passed.");
+    }
+}
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\ExcelConnectionSmokeTest.java ===
 
 
@@ -6885,7 +8560,8 @@ public class GameCompletionIntegrationCheck {
         GameBoard board = BoardCreator.forDifficulty(difficulty).createBoard(config);
         GameState state = new GameState(config, board.getCastles());
         GameSetupFrame setup = new GameSetupFrame();
-        GameController controller = new GameController(setup);
+        GameController controller = new GameController(
+                setup, questionDifficulty -> java.util.List.of());        
         TrackingBoard boardPanel = new TrackingBoard(board);
         boardPanel.setGameState(state);
         DicePanel dice = new DicePanel(controller, difficulty.equals("Medium"));
@@ -7136,7 +8812,8 @@ public class GameEndDialogSmokeTest {
         GameBoard board = BoardCreator.forDifficulty(difficulty).createBoard(config);
         GameState state = new GameState(config, board.getCastles());
         GameSetupFrame setup = new GameSetupFrame();
-        GameController controller = new GameController(setup);
+        GameController controller = new GameController(
+                setup, questionDifficulty -> java.util.List.of());        
         BoardPanel boardPanel = new BoardPanel(board);
         boardPanel.setGameState(state);
         DicePanel dice = new DicePanel(controller, difficulty.equals("Medium"));
@@ -8531,6 +10208,378 @@ public class HardHistoryIntegrationCheck {
     }
 }
 
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\HardSurpriseAndTurnIntegrationTest.java ===
+
+package Tests;
+
+import java.awt.Window;
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+
+import javax.swing.JDialog;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
+import Controller.GameController;
+import Controller.QuestionController;
+import Controller.TurnManager;
+import Model.*;
+import Model.GameState.BoardPathId;
+import Model.GameState.PieceZone;
+import View.*;
+
+/**
+ * Verifies all six Surprise events in Hard mode as well as full end-to-end
+ * Hard turn flow (UltraBoost dice, Questions, Surprises, and game completion).
+ */
+public class HardSurpriseAndTurnIntegrationTest {
+
+    private static int passed = 0;
+
+    public static void main(String[] args) throws Exception {
+        if (args.length == 1 && "child".equals(args[0])) {
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    try {
+                        testAllSixSurprisesInHardMode();
+                        testHardTurnFlowQuestionsSurprisesAndCompletion();
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                System.out.println("ALL HARD SURPRISE & END-TO-END INTEGRATION CHECKS PASSED: " + passed);
+                System.exit(0);
+            } catch (Throwable t) {
+                t.printStackTrace();
+                System.exit(1);
+            }
+        }
+
+        // Run in an isolated working directory so real game-history.csv is untouched.
+        Path tempDir = Files.createTempDirectory("panda-hard-e2e-");
+        String[] cpEntries = System.getProperty("java.class.path")
+                .split(Pattern.quote(File.pathSeparator), -1);
+        for (int i = 0; i < cpEntries.length; i++) {
+            cpEntries[i] = Path.of(cpEntries[i]).toAbsolutePath().normalize().toString();
+        }
+        String javaBin = Path.of(System.getProperty("java.home"), "bin",
+                System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
+
+        Process process = new ProcessBuilder(
+                javaBin, "-ea", "-cp", String.join(File.pathSeparator, cpEntries),
+                HardSurpriseAndTurnIntegrationTest.class.getName(), "child")
+                .directory(tempDir.toFile())
+                .inheritIO()
+                .start();
+
+        try {
+            if (!process.waitFor(90, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                process.waitFor();
+                throw new AssertionError("Hard integration suite timed out.");
+            }
+            check("Child JVM exited cleanly", process.exitValue() == 0);
+        } finally {
+            Files.deleteIfExists(tempDir.resolve("data").resolve("game-history.csv"));
+            Files.deleteIfExists(tempDir.resolve("data"));
+            Files.deleteIfExists(tempDir);
+        }
+    }
+
+    /**
+     * Verifies all six SurpriseStrategy implementations on a Hard board
+     * (PATH_72 / PATH_64 / PATH_52), including Double Blocks and six-counter rules.
+     */
+    private static void testAllSixSurprisesInHardMode() throws Exception {
+        Player red = new Player("Alice", "Red");
+        Player green = new Player("Bob", "Green");
+        List<Player> players = List.of(red, green);
+        GameConfiguration config = new GameConfiguration(players, "Hard");
+
+        GameBoard board = createHardFixtureBoard(config);
+        GameState state = new GameState(config, board.getCastles());
+        PieceMovement movement = new PieceMovement();
+        TurnManager turns = new TurnManager(players);
+
+        Piece r0 = piece(board, "Red", 0);
+        Piece r1 = piece(board, "Red", 1);
+        Piece g0 = piece(board, "Green", 0);
+        Piece g1 = piece(board, "Green", 1);
+
+        // 1. Instant Finish (10%) on Hard outer path (PATH_72)
+        state.setBoardPathPosition(r0, BoardPathId.PATH_72, 10);
+        SurpriseOutcome finishOut = new MoveToFinishStrategy().execute(
+                new SurpriseContext(board, state, movement, turns, red, r0, false, new StepsDie(), null));
+        check("Hard Surprise 1 (Instant Finish) moves piece to FINISHED",
+                finishOut.isPieceMoved() && state.getPiecePosition(r0).getZone() == PieceZone.FINISHED);
+
+        // 2. Push Opponent Back (10%) on Hard PATH_72
+        state.setBoardPathPosition(r1, BoardPathId.PATH_72, 10);
+        state.setBoardPathPosition(g0, BoardPathId.PATH_72, 25);
+        Die fixedSixDie = new Die(6) {
+            @Override
+            public int roll() {
+                return 6; // ceil(6/2) = 3 steps backward
+            }
+        };
+        SurpriseOutcome pushOut = new MoveOpponentBackStrategy().execute(
+                new SurpriseContext(board, state, movement, turns, red, r1, false, fixedSixDie,
+                        (p, choices) -> Optional.of(g0)));
+        check("Hard Surprise 2 (Push Opponent Back) moves opponent 3 steps back on PATH_72",
+                pushOut.getMovedOpponentPiece() == g0
+                        && state.getPiecePosition(g0).getPath() == BoardPathId.PATH_72
+                        && state.getPiecePosition(g0).getIndex() == 22);
+
+        // 3. Return to Castle (10%) on Hard PATH_64
+        state.setBoardPathPosition(r1, BoardPathId.PATH_64, 15);
+        SurpriseOutcome castleOut = new ReturnToCastleStrategy().execute(
+                new SurpriseContext(board, state, movement, turns, red, r1, false, new StepsDie(), null));
+        check("Hard Surprise 3 (Return to Castle) sends piece back to castle",
+                castleOut.isPieceMoved() && state.isInCastle(r1));
+
+        // 4. Move Back 3 Steps (30%) on Hard PATH_72 respecting Double Block
+        state.setBoardPathPosition(r1, BoardPathId.PATH_72, 30);
+        state.setBoardPathPosition(g0, BoardPathId.PATH_72, 28);
+        state.setBoardPathPosition(g1, BoardPathId.PATH_72, 28);
+        SurpriseOutcome back3Out = new MoveBackwardThreeStrategy().execute(
+                new SurpriseContext(board, state, movement, turns, red, r1, false, new StepsDie(), null));
+        check("Hard Surprise 4 (Move Back 3 Steps) stops before Double Block on PATH_72",
+                back3Out.isPieceMoved()
+                        && state.getPiecePosition(r1).getIndex() == 29
+                        && back3Out.getTriggeringMoveOutcome().getActualStepsMoved() == 1);
+        state.returnToCastle(g0);
+        state.returnToCastle(g1);
+
+        // 5. Lose Next Turn (30%) cancels bonus roll when Steps == 6 in Hard
+        check("Hard regular 6 accepted", turns.processDiceRoll(6));
+        SurpriseOutcome loseTurnOut = new LoseNextTurnStrategy().execute(
+                new SurpriseContext(board, state, movement, turns, red, r1,
+                        turns.hasImmediateExtraTurn(red, 6), new StepsDie(), null));
+        turns.finalizeTurn(6);
+        check("Hard Surprise 5 (Lose Next Turn) cancels immediate extra roll on 6",
+                !loseTurnOut.isPieceMoved() && turns.getActivePlayer() == green);
+
+        // 6. Special UltraBoost Turn (10%) preserves consecutive sixes in Hard
+        TurnManager hardTurns = new TurnManager(players);
+        check("Hard 1st regular 6 recorded", hardTurns.processDiceRoll(6));
+        SurpriseOutcome specialUbOut = new SpecialUltraBoostTurnStrategy().execute(
+                new SurpriseContext(board, state, movement, hardTurns, red, r1, true, new StepsDie(), null));
+        hardTurns.finalizeTurn(6);
+        check("Hard Surprise 6 (Special UltraBoost Turn) activates special roll",
+                !specialUbOut.isPieceMoved()
+                        && hardTurns.isSpecialUltraBoostTurnActive()
+                        && hardTurns.getActivePlayer() == red);
+
+        check("Special UltraBoost roll of 6 does not increment regular sixes",
+                hardTurns.processDiceRoll(6) && hardTurns.getConsecutiveSixes() == 1);
+        hardTurns.finalizeTurn(6);
+        check("Regular Hard bonus turn resumes with consecutiveSixes == 1",
+                !hardTurns.isSpecialUltraBoostTurnActive()
+                        && hardTurns.getActivePlayer() == red
+                        && hardTurns.getConsecutiveSixes() == 1);
+    }
+
+    /**
+     * End-to-end integration test in Hard mode:
+     * UltraBoost dice roll -> landing on Question square -> answering correctly ->
+     * chaining onto Surprise square -> finishing game -> verifying CSV persistence.
+     */
+    private static void testHardTurnFlowQuestionsSurprisesAndCompletion() throws Exception {
+        Player red = new Player("Lana", "Red");
+        Player green = new Player("Stav", "Green");
+        List<Player> players = List.of(red, green);
+        GameConfiguration config = new GameConfiguration(players, "Hard");
+
+        GameBoard board = createHardFixtureBoard(config);
+        GameState state = new GameState(config, board.getCastles());
+
+        // Red has 3 pieces already finished; 4th piece is on PATH_72 index 1.
+        for (int i = 0; i < 3; i++) {
+            state.markPieceFinished(piece(board, "Red", i));
+        }
+        Piece finalRedPiece = piece(board, "Red", 3);
+        state.setBoardPathPosition(finalRedPiece, BoardPathId.PATH_72, 1);
+
+        GameSetupFrame setup = new GameSetupFrame();
+        GameController controller = new GameController(setup);
+        InstantBoardPanel boardPanel = new InstantBoardPanel(board);
+        boardPanel.setGameState(state);
+        state.addObserver(boardPanel);
+
+        DicePanel dice = new DicePanel(controller, true);
+        GameSidebarPanel sidebar = new GameSidebarPanel(players, dice);
+        GameFrame frame = new GameFrame(boardPanel, sidebar);
+        GameTimer timer = new GameTimer();
+        timer.start();
+
+        // Deterministic QuestionService: Hard question grants +3 steps on correct answer (index 0)
+        Question hardQuestion = new Question(
+                "Q_HARD_E2E", "Hard E2E Question",
+                List.of("Correct", "Wrong1", "Wrong2", "Wrong3"), 0,
+                "Explanation", "Hard", "Testing", "Lecture");
+        QuestionController qController = new QuestionController(
+                new QuestionService(diff -> List.of(hardQuestion)));
+
+        setField(controller, "board", board);
+        setField(controller, "gameState", state);
+        setField(controller, "pieceMovement", new PieceMovement());
+        setField(controller, "dicePanel", dice);
+        setField(controller, "sidebarPanel", sidebar);
+        setField(controller, "gameFrame", frame);
+        setField(controller, "gameTimer", timer);
+        setField(controller, "questionController", qController);
+
+        // Roll Steps = 2, UltraBoost = 4 => 2 * (4 - 1) = 6 steps:
+        // Index 1 + 6 = Index 7 (QUESTION_HARD) -> +3 steps = Index 10 (SURPRISE) -> Instant Finish!
+        setField(controller, "stepsDie", new StepsDie() {
+            @Override
+            public int roll() {
+                return 2;
+            }
+        });
+        setField(controller, "ultraBoostDie", new UltraBoostDie() {
+            @Override
+            public int roll() {
+                return 4;
+            }
+        });
+        setField(controller, "surpriseManager", new SurpriseManager(() -> 0.05)); // Instant Finish (0.0..0.10)
+
+        controller.initializeGame(players);
+        dice.setRollEnabled(true);
+
+        // Automatically answer question dialogs (index 0) and close informational popups
+        Timer autoResponder = new Timer(30, e -> {
+            for (Window w : Window.getWindows()) {
+                if (w instanceof QuestionDialog qd && qd.isShowing()) {
+                    try {
+                        Object qPanel = getField(qd, "questionPanel");
+                        javax.swing.JButton[] buttons = (javax.swing.JButton[]) getField(qPanel, "answerButtons");
+                        if (qd.getSelectedAnswerIndex() == -1) {
+                            buttons[0].doClick();
+                        }
+                    } catch (Exception ignored) {
+                    }
+                } else if (w instanceof JDialog d && d.isShowing()) {
+                    d.dispose();
+                }
+            }
+        });
+        autoResponder.start();
+
+        try {
+            controller.attemptDiceRoll(red);
+            check("Hard roll stored Steps=2 and UltraBoost=4",
+                    state.getPendingDiceResult() == 2 && state.getPendingBoostResult() == 4);
+
+            Method attemptMove = GameController.class.getDeclaredMethod(
+                    "attemptPieceMove", Piece.class, BoardPanel.class);
+            attemptMove.setAccessible(true);
+            attemptMove.invoke(controller, finalRedPiece, boardPanel);
+
+            check("Hard E2E chain (UltraBoost -> Question -> Surprise -> Finish) completed Red",
+                    red.hasFinishedGame()
+                            && state.getPiecePosition(finalRedPiece).getZone() == PieceZone.FINISHED);
+
+            List<GameResult> saved = new GameResultCsvReader(GameController.resolveHistoryPath()).readAll();
+            check("Completed Hard game persisted to CSV history",
+                    !saved.isEmpty()
+                            && "hard".equals(saved.get(saved.size() - 1).getDifficulty())
+                            && saved.get(saved.size() - 1).getRankedPlayerNames().equals(List.of("Lana", "Stav")));
+        } finally {
+            autoResponder.stop();
+            frame.dispose();
+            setup.dispose();
+        }
+    }
+
+    private static GameBoard createHardFixtureBoard(GameConfiguration config) {
+        return new GameBoard(config) {
+            {
+                String[] colors = { "Red", "Green", "Yellow", "Blue" };
+                int[] starts72 = { 0, 18, 36, 54 };
+                int[] arrows72 = { 65, 11, 29, 47 };
+                int[] arrows64 = { 57, 9, 25, 41 };
+                int[] arrows52 = { 50, 11, 24, 37 };
+
+                List<Square> p72 = createRegularPath(BoardPathId.PATH_72);
+                List<Square> p64 = createRegularPath(BoardPathId.PATH_64);
+                List<Square> p52 = createRegularPath(BoardPathId.PATH_52);
+
+                for (int i = 0; i < colors.length; i++) {
+                    p72.set(starts72[i], new Square(starts72[i], SquareType.START, colors[i]));
+                    p72.set(arrows72[i], new Square(arrows72[i], SquareType.ARROW, colors[i]));
+                    p64.set(arrows64[i], new Square(arrows64[i], SquareType.ARROW, colors[i]));
+                    p52.set(arrows52[i], new Square(arrows52[i], SquareType.ARROW, colors[i]));
+                }
+
+                p72.set(7, new Square(7, SquareType.QUESTION_HARD, null));
+                p72.set(10, new Square(10, SquareType.SURPRISE, null));
+
+                registerPath(BoardPathId.PATH_72, p72);
+                registerPath(BoardPathId.PATH_64, p64);
+                registerPath(BoardPathId.PATH_52, p52);
+            }
+        };
+    }
+
+    private static Piece piece(GameBoard board, String color, int idx) {
+        return board.getCastles().stream()
+                .filter(c -> color.equals(c.getPlayerColor()))
+                .findFirst().orElseThrow()
+                .getPieces().get(idx);
+    }
+
+    private static Object getField(Object obj, String name) throws Exception {
+        Field f = obj.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(obj);
+    }
+
+    private static void setField(Object obj, String name, Object val) throws Exception {
+        Field f = obj.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        f.set(obj, val);
+    }
+
+    private static void check(String label, boolean cond) {
+        if (!cond) {
+            throw new AssertionError("FAILED: " + label);
+        }
+        passed++;
+        System.out.println("PASS: " + label);
+    }
+
+    private static class InstantBoardPanel extends BoardPanel {
+        InstantBoardPanel(GameBoard board) {
+            super(board);
+        }
+
+        @Override
+        public void animateMovement(
+                Piece piece,
+                List<PieceMovement.MovementStep> steps,
+                Map<Piece, PieceMovement.MovementStep> previous,
+                Runnable onComplete) {
+            onComplete.run();
+        }
+
+        @Override
+        public void beginOpponentSelection(List<Piece> eligible, Consumer<Piece> onSelected) {
+            SwingUtilities.invokeLater(() -> onSelected.accept(eligible.get(0)));
+        }
+    }
+}
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\HardUltraBoostAndTurnTest.java ===
 
 package Tests;
@@ -8845,8 +10894,8 @@ public class HistorySaveWarningCheck {
                 new GameState(config, board.getCastles());
 
         GameSetupFrame setup = new GameSetupFrame();
-        GameController controller = new GameController(setup);
-
+        GameController controller = new GameController(
+                setup, questionDifficulty -> java.util.List.of());
         BoardPanel boardPanel = new BoardPanel(board);
         boardPanel.setGameState(state);
 
@@ -9408,6 +11457,83 @@ public final class Iteration2AcceptanceCheck {
             check(Math.abs(entry.getProbability()-odds[i])<1e-9,"Wrong Surprise probability");
             check(entry.getStrategy() instanceof SurpriseStrategy,"Missing strategy contract");
         }
+    }
+}
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\Tests\JsonQuestionAdapterSmokeTest.java ===
+
+
+package Tests;
+
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import Model.ExcelQuestionAdapter;
+import Model.JsonQuestionAdapter;
+import Model.Question;
+
+public class JsonQuestionAdapterSmokeTest {
+
+    public static void main(String[] args) throws Exception {
+
+    	// Load the original questions from the external Excel file.
+    	InputStream input = Files.newInputStream(
+    	        Path.of("..", "question_Panda.xlsx"));
+
+        ExcelQuestionAdapter excelAdapter =
+                new ExcelQuestionAdapter(input);
+
+        List<Question> originalQuestions = new ArrayList<>();
+
+        originalQuestions.addAll(
+                excelAdapter.getQuestionsByDifficulty("Easy"));
+
+        originalQuestions.addAll(
+                excelAdapter.getQuestionsByDifficulty("Medium"));
+
+        originalQuestions.addAll(
+                excelAdapter.getQuestionsByDifficulty("Hard"));
+
+        // Convert the existing questions to JSON.
+        String json = JsonQuestionAdapter.toJson(originalQuestions);
+
+        // Load questions from the JSON representation.
+        JsonQuestionAdapter jsonAdapter =
+                new JsonQuestionAdapter(json);
+
+        // Verify that all questions were preserved.
+        if (originalQuestions.size() != 30
+                || jsonAdapter.getAllQuestions().size() != 30) {
+            throw new AssertionError("Incorrect question count.");
+        }
+
+        // Verify that all question fields were preserved.
+        String restoredJson = JsonQuestionAdapter.toJson(
+                jsonAdapter.getAllQuestions());
+
+        if (!json.equals(restoredJson)) {
+            throw new AssertionError("Question data was changed.");
+        }
+
+        // Verify question filtering by difficulty.
+        for (String difficulty : List.of("Easy", "Medium", "Hard")) {
+
+            int count = jsonAdapter
+                    .getQuestionsByDifficulty(difficulty).size();
+
+            if (count != 10) {
+                throw new AssertionError(
+                        "Incorrect question count for " + difficulty);
+            }
+
+            System.out.println("PASS: " + difficulty + " - " + count);
+        }
+
+        System.out.println("PASS: All 30 questions preserved.");
+        System.out.println("PASS: JSON conversion successful.");
     }
 }
 
@@ -11880,168 +14006,219 @@ import View.GameSidebarPanel;
 
 public class TurnUIObserverCheck {
 
-    private static int passed;
+	private static int passed;
 
-    public static void main(String[] args) throws Exception {
+	public static void main(String[] args) throws Exception {
 
-        SwingUtilities.invokeAndWait(() -> {
+		SwingUtilities.invokeAndWait(() -> {
 
-            for (boolean medium : new boolean[] {false, true}) {
-                for (int count = 2; count <= 4; count++) {
-                    runScenario(medium, count);
-                }
-            }
-        });
+			for (boolean medium : new boolean[] { false, true }) {
+				for (int count = 2; count <= 4; count++) {
+					runScenario(medium, count);
+				}
+			}
+		});
 
-        System.out.println(
-                "ALL TURN UI CHECKS PASSED: " + passed);
+		System.out.println("ALL TURN UI CHECKS PASSED: " + passed);
+	}
+
+	private static void runScenario(boolean medium, int count) {
+
+		List<Player> players = List.of(new Player("Red Player", "Red"), new Player("Green Player", "Green"),
+				new Player("Blue Player", "Blue"), new Player("Yellow Player", "Yellow")).subList(0, count);
+
+		GameSetupFrame setup = new GameSetupFrame();
+
+		try {
+			GameController controller = new GameController(setup, questionDifficulty -> java.util.List.of());
+			DicePanel dice = new DicePanel(controller, medium);
+
+			GameSidebarPanel sidebar = new GameSidebarPanel(players, dice);
+
+			// Connect the real UI components to the controller.
+			field(controller, "dicePanel").set(controller, dice);
+			field(controller, "sidebarPanel").set(controller, sidebar);
+
+			controller.initializeGame(players);
+
+			TurnManager turns = controller.getTurnManager();
+
+			String scenario = (medium ? "Medium" : "Easy") + " / " + count;
+
+			Player first = players.get(0);
+			Player second = players.get(1);
+
+			// Test 1: Initial active player.
+			checkUI(dice, sidebar, first, scenario + " - initial player");
+
+			// Test 2: Automatic UI update after a turn change.
+			turns.passTurn();
+
+			checkUI(dice, sidebar, second, scenario + " - turn change");
+
+			// Test 3: Extra roll keeps the same active player.
+			turns.processDiceRoll(6);
+			turns.finalizeTurn(6);
+
+			checkUI(dice, sidebar, second, scenario + " - extra roll");
+
+			// Test 4: Remove one observer.
+			turns.removeObserver(dice);
+			turns.passTurn();
+
+			Player next = turns.getActivePlayer();
+
+			check(diceText(dice).equals("Active Player: " + second.getName()) && highlightedOnly(sidebar, next),
+					scenario + " - independent observer removal");
+
+			// Test 5: Register the observer again.
+			turns.addObserver(dice);
+			turns.passTurn();
+
+			checkUI(dice, sidebar, turns.getActivePlayer(), scenario + " - observer registration again");
+
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError("Cannot inspect UI", e);
+
+		} finally {
+			setup.dispose();
+		}
+	}
+
+	// Reads the active player name from DicePanel.
+	private static String diceText(DicePanel dice) throws ReflectiveOperationException {
+
+		JLabel label = (JLabel) field(dice, "activePlayerLabel").get(dice);
+
+		return label.getText();
+	}
+
+	// Verifies that only the expected player is highlighted.
+	private static boolean highlightedOnly(GameSidebarPanel sidebar, Player expected)
+			throws ReflectiveOperationException {
+
+		Map<?, ?> rows = (Map<?, ?>) field(sidebar, "playerRows").get(sidebar);
+
+		if (!rows.containsKey(expected)) {
+			return false;
+		}
+
+		for (Map.Entry<?, ?> row : rows.entrySet()) {
+
+			boolean active = field(row.getValue(), "active").getBoolean(row.getValue());
+
+			if (active != (row.getKey() == expected)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	// Checks that both UI components display the correct player.
+	private static void checkUI(DicePanel dice, GameSidebarPanel sidebar, Player expected, String message)
+			throws ReflectiveOperationException {
+
+		check(diceText(dice).equals("Active Player: " + expected.getName()) && highlightedOnly(sidebar, expected),
+				message);
+	}
+
+	// Provides access to private fields for testing.
+	private static Field field(Object object, String name) throws NoSuchFieldException {
+
+		Field result = object.getClass().getDeclaredField(name);
+		result.setAccessible(true);
+
+		return result;
+	}
+
+	private static void check(boolean condition, String message) {
+
+		if (!condition) {
+			throw new AssertionError("FAIL: " + message);
+		}
+
+		passed++;
+		System.out.println("PASS: " + message);
+	}
+}
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\AdminLoginDialog.java ===
+
+
+package View;
+
+import java.awt.GridLayout;
+import java.util.Arrays;
+import java.util.function.BiPredicate;
+
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
+
+/**
+ * Displays the administrator login dialog.
+ */
+public final class AdminLoginDialog {
+
+    private AdminLoginDialog() {
     }
 
-    private static void runScenario(boolean medium, int count) {
+    public static boolean showLogin(
+            JFrame parent,
+            BiPredicate<String, char[]> authenticate) {
 
-        List<Player> players = List.of(
-                new Player("Red Player", "Red"),
-                new Player("Green Player", "Green"),
-                new Player("Blue Player", "Blue"),
-                new Player("Yellow Player", "Yellow")
-        ).subList(0, count);
+        JTextField usernameField = new JTextField(20);
+        JPasswordField passwordField = new JPasswordField(20);
 
-        GameSetupFrame setup = new GameSetupFrame();
+        JPanel panel = new JPanel(new GridLayout(0, 1, 5, 5));
 
-        try {
-            GameController controller = new GameController(setup);
+        panel.add(new JLabel("Username:"));
+        panel.add(usernameField);
 
-            DicePanel dice = new DicePanel(controller, medium);
+        panel.add(new JLabel("Password:"));
+        panel.add(passwordField);
 
-            GameSidebarPanel sidebar =
-                    new GameSidebarPanel(players, dice);
+        while (true) {
 
-            // Connect the real UI components to the controller.
-            field(controller, "dicePanel").set(controller, dice);
-            field(controller, "sidebarPanel").set(controller, sidebar);
+            int result = JOptionPane.showConfirmDialog(
+                    parent,
+                    panel,
+                    "Administrator Login",
+                    JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.PLAIN_MESSAGE);
 
-            controller.initializeGame(players);
-
-            TurnManager turns = controller.getTurnManager();
-
-            String scenario =
-                    (medium ? "Medium" : "Easy") + " / " + count;
-
-            Player first = players.get(0);
-            Player second = players.get(1);
-
-            // Test 1: Initial active player.
-            checkUI(dice, sidebar, first,
-                    scenario + " - initial player");
-
-            // Test 2: Automatic UI update after a turn change.
-            turns.passTurn();
-
-            checkUI(dice, sidebar, second,
-                    scenario + " - turn change");
-
-            // Test 3: Extra roll keeps the same active player.
-            turns.processDiceRoll(6);
-            turns.finalizeTurn(6);
-
-            checkUI(dice, sidebar, second,
-                    scenario + " - extra roll");
-
-            // Test 4: Remove one observer.
-            turns.removeObserver(dice);
-            turns.passTurn();
-
-            Player next = turns.getActivePlayer();
-
-            check(diceText(dice).equals(
-                    "Active Player: " + second.getName())
-                    && highlightedOnly(sidebar, next),
-                    scenario + " - independent observer removal");
-
-            // Test 5: Register the observer again.
-            turns.addObserver(dice);
-            turns.passTurn();
-
-            checkUI(dice, sidebar, turns.getActivePlayer(),
-                    scenario + " - observer registration again");
-
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("Cannot inspect UI", e);
-
-        } finally {
-            setup.dispose();
-        }
-    }
-
-    // Reads the active player name from DicePanel.
-    private static String diceText(DicePanel dice)
-            throws ReflectiveOperationException {
-
-        JLabel label = (JLabel)
-                field(dice, "activePlayerLabel").get(dice);
-
-        return label.getText();
-    }
-
-    // Verifies that only the expected player is highlighted.
-    private static boolean highlightedOnly(
-            GameSidebarPanel sidebar, Player expected)
-            throws ReflectiveOperationException {
-
-        Map<?, ?> rows = (Map<?, ?>)
-                field(sidebar, "playerRows").get(sidebar);
-
-        if (!rows.containsKey(expected)) {
-            return false;
-        }
-
-        for (Map.Entry<?, ?> row : rows.entrySet()) {
-
-            boolean active = field(row.getValue(), "active")
-                    .getBoolean(row.getValue());
-
-            if (active != (row.getKey() == expected)) {
+            if (result != JOptionPane.OK_OPTION) {
+                passwordField.setText("");
                 return false;
             }
+
+            char[] password = passwordField.getPassword();
+
+            try {
+                if (authenticate.test(
+                        usernameField.getText(), password)) {
+
+                    return true;
+                }
+
+            } finally {
+                Arrays.fill(password, '\0');
+                passwordField.setText("");
+            }
+
+            JOptionPane.showMessageDialog(
+                    parent,
+                    "Invalid username or password.",
+                    "Login Failed",
+                    JOptionPane.ERROR_MESSAGE);
         }
-
-        return true;
-    }
-
-    // Checks that both UI components display the correct player.
-    private static void checkUI(
-            DicePanel dice,
-            GameSidebarPanel sidebar,
-            Player expected,
-            String message)
-            throws ReflectiveOperationException {
-
-        check(diceText(dice).equals(
-                "Active Player: " + expected.getName())
-                && highlightedOnly(sidebar, expected),
-                message);
-    }
-
-    // Provides access to private fields for testing.
-    private static Field field(Object object, String name)
-            throws NoSuchFieldException {
-
-        Field result = object.getClass().getDeclaredField(name);
-        result.setAccessible(true);
-
-        return result;
-    }
-
-    private static void check(boolean condition, String message) {
-
-        if (!condition) {
-            throw new AssertionError("FAIL: " + message);
-        }
-
-        passed++;
-        System.out.println("PASS: " + message);
     }
 }
+
 
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\BoardPanel.java ===
 
@@ -12090,11 +14267,12 @@ import Model.GameObserver;
 /**
  * Shared board display for Easy and Medium difficulty.
  *
- * <p>Draws shared paths, castles, home lanes, and pieces.
+ * <p>
+ * Draws shared paths, castles, home lanes, and pieces.
  * Geometry is calculated once and reused for drawing and piece selection.
  * Piece movement is handled by the game logic.
  */
-public class BoardPanel extends JPanel implements GameObserver{
+public class BoardPanel extends JPanel implements GameObserver {
 
     private final GameBoard board;
     private GameState gameState;
@@ -12109,25 +14287,20 @@ public class BoardPanel extends JPanel implements GameObserver{
     private final int innerOffset;
 
     // Cached coordinates shared by drawing and mouse hit testing.
-    private final Map<BoardPathId, int[][]> pathCells =
-            new EnumMap<>(BoardPathId.class);
+    private final Map<BoardPathId, int[][]> pathCells = new EnumMap<>(BoardPathId.class);
 
-    private final Map<String, Integer> sideByColor =
-            new LinkedHashMap<>();
+    private final Map<String, Integer> sideByColor = new LinkedHashMap<>();
 
     private final int[][] castleCells = new int[4][2];
 
-    private final int[][][] homeCells =
-            new int[4][HomePath.LENGTH - 1][2];
+    private final int[][][] homeCells = new int[4][HomePath.LENGTH - 1][2];
 
     private final int[][] finishCells = new int[4][2];
 
     // Sides are ordered: left, top, right, bottom.
-    private static final int[] HOME_ARROW_INDICES =
-            {50, 11, 24, 37};
+    private static final int[] HOME_ARROW_INDICES = { 50, 11, 24, 37 };
 
-    private static final String[] ARROW_SYMBOLS =
-            {"ג†’", "ג†“", "ג†", "ג†‘"};
+    private static final String[] ARROW_SYMBOLS = { "ג†’", "ג†“", "ג†", "ג†‘" };
 
     private static final Map<String, Color> PLAYER_COLORS = Map.of(
             "Green", new Color(0, 153, 90),
@@ -12135,28 +14308,27 @@ public class BoardPanel extends JPanel implements GameObserver{
             "Blue", new Color(45, 91, 171),
             "Red", new Color(220, 58, 62));
 
-    private static final Map<SquareType, Color> SQUARE_BACKGROUNDS =
-            Map.of(
-                    SquareType.SAFE, new Color(255, 248, 220),
-                    SquareType.QUESTION_EASY, new Color(205, 241, 215),
-                    SquareType.QUESTION_MEDIUM, new Color(255, 235, 160),
-                    SquareType.QUESTION_HARD, new Color(255, 205, 205),
-                    SquareType.SURPRISE, new Color(232, 212, 255));
+    private static final Map<SquareType, Color> SQUARE_BACKGROUNDS = Map.of(
+            SquareType.SAFE, new Color(255, 248, 220),
+            SquareType.QUESTION_EASY, new Color(205, 241, 215),
+            SquareType.QUESTION_MEDIUM, new Color(255, 235, 160),
+            SquareType.QUESTION_HARD, new Color(255, 205, 205),
+            SquareType.SURPRISE, new Color(232, 212, 255));
 
     // Coordinates of the original 52-square path: {row, column}.
     private static final int[][] PATH_CELLS = {
-        {6, 1}, {6, 2}, {6, 3}, {6, 4}, {6, 5},
-        {5, 6}, {4, 6}, {3, 6}, {2, 6}, {1, 6},
-        {0, 6}, {0, 7}, {0, 8},
-        {1, 8}, {2, 8}, {3, 8}, {4, 8}, {5, 8},
-        {6, 9}, {6, 10}, {6, 11}, {6, 12}, {6, 13},
-        {6, 14}, {7, 14}, {8, 14},
-        {8, 13}, {8, 12}, {8, 11}, {8, 10}, {8, 9},
-        {9, 8}, {10, 8}, {11, 8}, {12, 8}, {13, 8},
-        {14, 8}, {14, 7}, {14, 6},
-        {13, 6}, {12, 6}, {11, 6}, {10, 6}, {9, 6},
-        {8, 5}, {8, 4}, {8, 3}, {8, 2}, {8, 1},
-        {8, 0}, {7, 0}, {6, 0}
+            { 6, 1 }, { 6, 2 }, { 6, 3 }, { 6, 4 }, { 6, 5 },
+            { 5, 6 }, { 4, 6 }, { 3, 6 }, { 2, 6 }, { 1, 6 },
+            { 0, 6 }, { 0, 7 }, { 0, 8 },
+            { 1, 8 }, { 2, 8 }, { 3, 8 }, { 4, 8 }, { 5, 8 },
+            { 6, 9 }, { 6, 10 }, { 6, 11 }, { 6, 12 }, { 6, 13 },
+            { 6, 14 }, { 7, 14 }, { 8, 14 },
+            { 8, 13 }, { 8, 12 }, { 8, 11 }, { 8, 10 }, { 8, 9 },
+            { 9, 8 }, { 10, 8 }, { 11, 8 }, { 12, 8 }, { 13, 8 },
+            { 14, 8 }, { 14, 7 }, { 14, 6 },
+            { 13, 6 }, { 12, 6 }, { 11, 6 }, { 10, 6 }, { 9, 6 },
+            { 8, 5 }, { 8, 4 }, { 8, 3 }, { 8, 2 }, { 8, 1 },
+            { 8, 0 }, { 7, 0 }, { 6, 0 }
     };
 
     /**
@@ -12171,8 +14343,13 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         this.board = board;
 
-        innerOffset = board.getPaths()
-                .containsKey(BoardPathId.PATH_64) ? 1 : 0;
+        if (board.getPaths().containsKey(BoardPathId.PATH_72)) {
+            innerOffset = 2;
+        } else if (board.getPaths().containsKey(BoardPathId.PATH_64)) {
+            innerOffset = 1;
+        } else {
+            innerOffset = 0;
+        }
 
         gridSize = 15 + 2 * innerOffset;
 
@@ -12241,17 +14418,18 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         pathCells.put(BoardPathId.PATH_52, inner);
 
-        if (board.getPaths().containsKey(BoardPathId.PATH_64)) {
-            pathCells.put(
-                    BoardPathId.PATH_64, createOuterCells());
+        for (BoardPathId path : board.getPaths().keySet()) {
+            if (path != BoardPathId.PATH_52) {
+                pathCells.put(path, createPerimeterCells(path));
+            }
         }
 
         int[][] castles = {
-            {0, 0}, {0, 9}, {9, 9}, {9, 0}
+                { 0, 0 }, { 0, 9 }, { 9, 9 }, { 9, 0 }
         };
 
         int[][] finishes = {
-            {7, 6}, {6, 7}, {7, 8}, {8, 7}
+                { 7, 6 }, { 6, 7 }, { 7, 8 }, { 8, 7 }
         };
 
         for (int side = 0; side < 4; side++) {
@@ -12267,34 +14445,30 @@ public class BoardPanel extends JPanel implements GameObserver{
 
             sideByColor.put(arrow.getPlayerColor(), side);
 
-            castleCells[side][0] =
-                    castles[side][0] + innerOffset;
+            castleCells[side][0] = castles[side][0] + innerOffset;
 
-            castleCells[side][1] =
-                    castles[side][1] + innerOffset;
+            castleCells[side][1] = castles[side][1] + innerOffset;
 
-            finishCells[side][0] =
-                    finishes[side][0] + innerOffset;
+            finishCells[side][0] = finishes[side][0] + innerOffset;
 
-            finishCells[side][1] =
-                    finishes[side][1] + innerOffset;
+            finishCells[side][1] = finishes[side][1] + innerOffset;
         }
 
         for (int i = 0; i < HomePath.LENGTH - 1; i++) {
             homeCells[0][i] = new int[] {
-                7 + innerOffset, 1 + i + innerOffset
+                    7 + innerOffset, 1 + i + innerOffset
             };
 
             homeCells[1][i] = new int[] {
-                1 + i + innerOffset, 7 + innerOffset
+                    1 + i + innerOffset, 7 + innerOffset
             };
 
             homeCells[2][i] = new int[] {
-                7 + innerOffset, 13 - i + innerOffset
+                    7 + innerOffset, 13 - i + innerOffset
             };
 
             homeCells[3][i] = new int[] {
-                13 - i + innerOffset, 7 + innerOffset
+                    13 - i + innerOffset, 7 + innerOffset
             };
         }
     }
@@ -12303,41 +14477,40 @@ public class BoardPanel extends JPanel implements GameObserver{
      * Builds the 64-cell perimeter clockwise.
      * Each corner appears exactly once.
      */
-    private int[][] createOuterCells() {
-        int[][] cells =
-                new int[BoardPathId.PATH_64.getLength()][2];
-
-        int last = gridSize - 1;
+    private int[][] createPerimeterCells(BoardPathId path) {
+        int[][] cells = new int[path.getLength()][2];
+        int sideLength = path.getLength() / 4 + 1;
+        int first = (gridSize - sideLength) / 2;
+        int last = first + sideLength - 1;
         int next = 0;
 
-        for (int column = 0; column < last; column++) {
-            cells[next++] = new int[] {0, column};
+        for (int column = first; column < last; column++) {
+            cells[next++] = new int[] { first, column };
         }
 
-        for (int row = 0; row < last; row++) {
-            cells[next++] = new int[] {row, last};
+        for (int row = first; row < last; row++) {
+            cells[next++] = new int[] { row, last };
         }
 
-        for (int column = last; column > 0; column--) {
-            cells[next++] = new int[] {last, column};
+        for (int column = last; column > first; column--) {
+            cells[next++] = new int[] { last, column };
         }
 
-        for (int row = last; row > 0; row--) {
-            cells[next++] = new int[] {row, 0};
+        for (int row = last; row > first; row--) {
+            cells[next++] = new int[] { row, first };
         }
 
         return cells;
     }
 
-    /** Returns a player's side using the model's inner arrows. */
     private int sideFor(String playerColor) {
         Integer side = sideByColor.get(playerColor);
-
+    
         if (side == null) {
             throw new IllegalArgumentException(
                     "Unknown color: " + playerColor);
         }
-
+    
         return side;
     }
 
@@ -12355,7 +14528,7 @@ public class BoardPanel extends JPanel implements GameObserver{
         this.gameState = gameState;
         repaint();
     }
-    
+
     // Refreshes the board when the game state changes.
     @Override
     public void update(GameEvent event) {
@@ -12367,14 +14540,13 @@ public class BoardPanel extends JPanel implements GameObserver{
             repaint();
         }
     }
-    
+
     // Captures piece positions before a move.
     public Map<Piece, MovementStep> capturePiecePositions() {
         Map<Piece, MovementStep> positions = new LinkedHashMap<>();
 
         for (Piece piece : gameState.getPieces()) {
-            GameState.PiecePosition position =
-                    gameState.getPiecePosition(piece);
+            GameState.PiecePosition position = gameState.getPiecePosition(piece);
 
             positions.put(piece, new MovementStep(
                     position.getZone(),
@@ -12397,8 +14569,7 @@ public class BoardPanel extends JPanel implements GameObserver{
             return animationPositions.get(piece);
         }
 
-        GameState.PiecePosition position =
-                gameState.getPiecePosition(piece);
+        GameState.PiecePosition position = gameState.getPiecePosition(piece);
 
         return new MovementStep(
                 position.getZone(),
@@ -12457,13 +14628,12 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         timer.start();
     }
-    
+
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
 
-        int cellSize =
-                Math.min(getWidth(), getHeight()) / gridSize;
+        int cellSize = Math.min(getWidth(), getHeight()) / gridSize;
 
         if (cellSize < 1) {
             return;
@@ -12476,11 +14646,9 @@ public class BoardPanel extends JPanel implements GameObserver{
                     RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON);
 
-            int left =
-                    (getWidth() - gridSize * cellSize) / 2;
+            int left = (getWidth() - gridSize * cellSize) / 2;
 
-            int top =
-                    (getHeight() - gridSize * cellSize) / 2;
+            int top = (getHeight() - gridSize * cellSize) / 2;
 
             g2.translate(left, top);
 
@@ -12491,8 +14659,7 @@ public class BoardPanel extends JPanel implements GameObserver{
 
             drawCastles(g2, cellSize);
 
-            for (Map.Entry<BoardPathId, List<Square>> entry
-                    : board.getPaths().entrySet()) {
+            for (Map.Entry<BoardPathId, List<Square>> entry : board.getPaths().entrySet()) {
 
                 int[][] cells = pathCells.get(entry.getKey());
 
@@ -12521,8 +14688,7 @@ public class BoardPanel extends JPanel implements GameObserver{
             Graphics2D g2, Square square,
             int x, int y, int size) {
 
-        Color background =
-                square.getType() == SquareType.START
+        Color background = square.getType() == SquareType.START
                 ? colorFor(square.getPlayerColor())
                 : SQUARE_BACKGROUNDS.getOrDefault(
                         square.getType(), Color.WHITE);
@@ -12538,8 +14704,9 @@ public class BoardPanel extends JPanel implements GameObserver{
             case SAFE -> "ג˜…";
             case ARROW -> arrowFor(square.getPlayerColor());
             case QUESTION_EASY,
-                 QUESTION_MEDIUM,
-                 QUESTION_HARD -> "?";
+                    QUESTION_MEDIUM,
+                    QUESTION_HARD ->
+                "?";
             case SURPRISE -> "!";
             default -> "";
         };
@@ -12559,11 +14726,9 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         FontMetrics metrics = g2.getFontMetrics();
 
-        int textX =
-                x + (size - metrics.stringWidth(symbol)) / 2;
+        int textX = x + (size - metrics.stringWidth(symbol)) / 2;
 
-        int textY =
-                y + (size - metrics.getHeight()) / 2
+        int textY = y + (size - metrics.getHeight()) / 2
                 + metrics.getAscent();
 
         g2.drawString(symbol, textX, textY);
@@ -12613,23 +14778,20 @@ public class BoardPanel extends JPanel implements GameObserver{
         }
 
         for (Castle castle : board.getCastles()) {
-            int[] origin =
-                    castleCell(castle.getPlayerColor());
+            int[] origin = castleCell(castle.getPlayerColor());
 
             for (Piece piece : castle.getPieces()) {
-            	if (gameState != null
-            	        && getDisplayedPosition(piece).zone() != PieceZone.CASTLE) {
-            	    continue;
-            	}
+                if (gameState != null
+                        && getDisplayedPosition(piece).zone() != PieceZone.CASTLE) {
+                    continue;
+                }
 
                 int id = piece.getId();
 
-                int centerX =
-                        (origin[1] + 2 + 2 * (id % 2))
+                int centerX = (origin[1] + 2 + 2 * (id % 2))
                         * cellSize;
 
-                int centerY =
-                        (origin[0] + 2 + 2 * (id / 2))
+                int centerY = (origin[0] + 2 + 2 * (id / 2))
                         * cellSize;
 
                 drawPandaPiece(
@@ -12682,20 +14844,20 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         Polygon triangle = switch (sideFor(playerColor)) {
             case 0 -> new Polygon(
-                    new int[] {low, middle, low},
-                    new int[] {low, middle, high}, 3);
+                    new int[] { low, middle, low },
+                    new int[] { low, middle, high }, 3);
 
             case 1 -> new Polygon(
-                    new int[] {low, high, middle},
-                    new int[] {low, low, middle}, 3);
+                    new int[] { low, high, middle },
+                    new int[] { low, low, middle }, 3);
 
             case 2 -> new Polygon(
-                    new int[] {high, high, middle},
-                    new int[] {low, high, middle}, 3);
+                    new int[] { high, high, middle },
+                    new int[] { low, high, middle }, 3);
 
             case 3 -> new Polygon(
-                    new int[] {low, middle, high},
-                    new int[] {high, middle, high}, 3);
+                    new int[] { low, middle, high },
+                    new int[] { high, middle, high }, 3);
 
             default -> throw new IllegalArgumentException(
                     "Unknown color: " + playerColor);
@@ -12792,11 +14954,9 @@ public class BoardPanel extends JPanel implements GameObserver{
             return;
         }
 
-        Map<Piece, Rectangle> pieceBounds =
-                calculateMovedPieceBounds(cellSize);
+        Map<Piece, Rectangle> pieceBounds = calculateMovedPieceBounds(cellSize);
 
-        for (Map.Entry<Piece, Rectangle> entry
-                : pieceBounds.entrySet()) {
+        for (Map.Entry<Piece, Rectangle> entry : pieceBounds.entrySet()) {
 
             Piece piece = entry.getKey();
             Rectangle bounds = entry.getValue();
@@ -12807,7 +14967,7 @@ public class BoardPanel extends JPanel implements GameObserver{
                     bounds.x,
                     bounds.y,
                     bounds.width);
-         // Highlights opponent pieces available for selection.
+            // Highlights opponent pieces available for selection.
             if (onOpponentPieceSelected != null
                     && selectableOpponentPieces.contains(piece)) {
 
@@ -12838,8 +14998,8 @@ public class BoardPanel extends JPanel implements GameObserver{
 
         this.onPieceSelected = onPieceSelected;
     }
-    
- // Enables opponent piece selection.
+
+    // Enables opponent piece selection.
     public void beginOpponentSelection(
             List<Piece> eligiblePieces,
             Consumer<Piece> onSelected) {
@@ -12862,45 +15022,39 @@ public class BoardPanel extends JPanel implements GameObserver{
 
     /** Finds a piece using the same geometry used for drawing. */
     private Piece findClickedPiece(int mouseX, int mouseY) {
-    	if (gameState == null || isAnimating()) {
-    	    return null;
-    	}
+        if (gameState == null || isAnimating()) {
+            return null;
+        }
 
-        int cellSize =
-                Math.min(getWidth(), getHeight()) / gridSize;
+        int cellSize = Math.min(getWidth(), getHeight()) / gridSize;
 
         if (cellSize < 1) {
             return null;
         }
 
-        int left =
-                (getWidth() - gridSize * cellSize) / 2;
+        int left = (getWidth() - gridSize * cellSize) / 2;
 
-        int top =
-                (getHeight() - gridSize * cellSize) / 2;
+        int top = (getHeight() - gridSize * cellSize) / 2;
 
         int x = mouseX - left;
         int y = mouseY - top;
 
         // Check pieces currently in castles.
         for (Castle castle : board.getCastles()) {
-            int[] origin =
-                    castleCell(castle.getPlayerColor());
+            int[] origin = castleCell(castle.getPlayerColor());
 
             for (Piece piece : castle.getPieces()) {
-            	if (onOpponentPieceSelected != null
-            	        || !gameState.isInCastle(piece)) {
-            	    continue;
-            	}
+                if (onOpponentPieceSelected != null
+                        || !gameState.isInCastle(piece)) {
+                    continue;
+                }
 
                 int id = piece.getId();
 
-                int centerX =
-                        (origin[1] + 2 + 2 * (id % 2))
+                int centerX = (origin[1] + 2 + 2 * (id % 2))
                         * cellSize;
 
-                int centerY =
-                        (origin[0] + 2 + 2 * (id / 2))
+                int centerY = (origin[0] + 2 + 2 * (id / 2))
                         * cellSize;
 
                 int pieceX = centerX - cellSize / 2;
@@ -12914,11 +15068,9 @@ public class BoardPanel extends JPanel implements GameObserver{
         }
 
         // Check pieces on shared paths, home paths, or the finish.
-        Map<Piece, Rectangle> pieceBounds =
-                calculateMovedPieceBounds(cellSize);
+        Map<Piece, Rectangle> pieceBounds = calculateMovedPieceBounds(cellSize);
 
-        for (Map.Entry<Piece, Rectangle> entry
-                : pieceBounds.entrySet()) {
+        for (Map.Entry<Piece, Rectangle> entry : pieceBounds.entrySet()) {
 
             if (onOpponentPieceSelected != null
                     && !selectableOpponentPieces.contains(entry.getKey())) {
@@ -12949,7 +15101,7 @@ public class BoardPanel extends JPanel implements GameObserver{
                 && y < pieceY + size;
     }
 
- // Resolves the displayed piece position to a board cell.
+    // Resolves the displayed piece position to a board cell.
     private int[] cellForMovedPiece(Piece piece) {
 
         MovementStep position = getDisplayedPosition(piece);
@@ -12976,7 +15128,7 @@ public class BoardPanel extends JPanel implements GameObserver{
                 return null;
         }
     }
-    
+
     /**
      * Gives each piece a separate drawing and selection area,
      * including when several pieces occupy the same cell.
@@ -12984,18 +15136,15 @@ public class BoardPanel extends JPanel implements GameObserver{
     private Map<Piece, Rectangle> calculateMovedPieceBounds(
             int cellSize) {
 
-        Map<Point, List<Piece>> groups =
-                new LinkedHashMap<>();
+        Map<Point, List<Piece>> groups = new LinkedHashMap<>();
 
-        Map<Piece, Rectangle> bounds =
-                new LinkedHashMap<>();
+        Map<Piece, Rectangle> bounds = new LinkedHashMap<>();
 
         if (gameState == null) {
             return bounds;
         }
 
-        List<Piece> pieces =
-                new ArrayList<>(gameState.getPieces());
+        List<Piece> pieces = new ArrayList<>(gameState.getPieces());
 
         // Stable ordering keeps drawing and selection consistent.
         pieces.sort(
@@ -13016,28 +15165,23 @@ public class BoardPanel extends JPanel implements GameObserver{
                     key -> new ArrayList<>()).add(piece);
         }
 
-        for (Map.Entry<Point, List<Piece>> entry
-                : groups.entrySet()) {
+        for (Map.Entry<Point, List<Piece>> entry : groups.entrySet()) {
 
             List<Piece> group = entry.getValue();
 
             int count = group.size();
 
-            int columns =
-                    (int) Math.ceil(Math.sqrt(count));
+            int columns = (int) Math.ceil(Math.sqrt(count));
 
-            int rows =
-                    (int) Math.ceil((double) count / columns);
+            int rows = (int) Math.ceil((double) count / columns);
 
             int pieceSize = Math.max(
                     1, cellSize / Math.max(columns, rows));
 
-            int startX =
-                    entry.getKey().x * cellSize
+            int startX = entry.getKey().x * cellSize
                     + (cellSize - columns * pieceSize) / 2;
 
-            int startY =
-                    entry.getKey().y * cellSize
+            int startY = entry.getKey().y * cellSize
                     + (cellSize - rows * pieceSize) / 2;
 
             for (int i = 0; i < count; i++) {
@@ -13088,7 +15232,7 @@ import Model.GameEvent;
 import Model.GameObserver;
 
 /** Visual refresh; keeps dice-roll rules in GameController. */
-public class DicePanel extends JPanel implements GameObserver{
+public class DicePanel extends JPanel implements GameObserver {
 	private static final long serialVersionUID = 1L;
 	private final JButton rollButton;
 	private final JLabel activePlayerLabel;
@@ -13224,14 +15368,14 @@ public class DicePanel extends JPanel implements GameObserver{
 	@Override
 	public void update(GameEvent event) {
 
-	    if (event.getType() == GameEvent.Type.TURN_CHANGED) {
-	        updateActivePlayerDisplay(event.getPlayer().getName());
+		if (event.getType() == GameEvent.Type.TURN_CHANGED) {
+			updateActivePlayerDisplay(event.getPlayer().getName());
 
-	    } else if (event.getType() == GameEvent.Type.GAME_ENDED) {
-	        setRollEnabled(false);
-	    }
+		} else if (event.getType() == GameEvent.Type.GAME_ENDED) {
+			setRollEnabled(false);
+		}
 	}
-	
+
 	public void updateDiceResultDisplay(int result) {
 		updateDiceResults(result, null, result);
 	}
@@ -13265,11 +15409,15 @@ public class DicePanel extends JPanel implements GameObserver{
 		repaint();
 	}
 
+	public void showUltraBoostCaption() {
+		boostCaptionLabel.setText("ULTRABOOST");
+		boostCaptionLabel.setForeground(new Color(142, 45, 185));
+	}
+
 	public void updateUltraBoostResults(
 			int stepsResult, int ultraBoostResult, int sharedSteps) {
 
-		boostCaptionLabel.setText("ULTRABOOST");
-		boostCaptionLabel.setForeground(new Color(142, 45, 185));
+		showUltraBoostCaption();
 
 		if (boostBox.getParent() != diceRow) {
 			diceRow.setLayout(new java.awt.GridLayout(1, 2, 8, 0));
@@ -14424,7 +16572,7 @@ public class GameSetupFrame extends JFrame {
 
 			difficultyButtons[0] = new DifficultyButton("Easy", true);
 			difficultyButtons[1] = new DifficultyButton("Medium", true);
-			difficultyButtons[2] = new DifficultyButton("Hard", false);
+			difficultyButtons[2] = new DifficultyButton("Hard", true);
 
 			// Keep exactly one supported difficulty selected.
 			for (DifficultyButton button : difficultyButtons) {
@@ -16145,6 +18293,461 @@ public class QuestionDialog extends JDialog {
 	}
 }
 
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\QuestionFormDialog.java ===
+
+
+package View;
+
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.GridLayout;
+import java.util.List;
+import java.util.function.Predicate;
+
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+
+import Model.Question;
+
+/**
+ * Displays a form for adding questions to the question bank.
+ */
+public final class QuestionFormDialog {
+
+    private QuestionFormDialog() {
+    }
+
+    public static boolean showAdd(
+            Component parent,
+            String questionId,
+            Predicate<Question> onSave) {
+
+        return showForm(parent, questionId, null, onSave);
+    }
+
+    public static boolean showEdit(
+            Component parent,
+            Question existingQuestion,
+            Predicate<Question> onSave) {
+
+        return showForm(
+                parent,
+                existingQuestion.getQuestionId(),
+                existingQuestion,
+                onSave);
+    }
+
+    private static boolean showForm(
+            Component parent,
+            String questionId,
+            Question existingQuestion,
+            Predicate<Question> onSave) {
+
+        JTextArea questionField = new JTextArea(3, 30);
+        questionField.setLineWrap(true);
+        questionField.setWrapStyleWord(true);
+
+        JTextField option1 = new JTextField(30);
+        JTextField option2 = new JTextField(30);
+        JTextField option3 = new JTextField(30);
+        JTextField option4 = new JTextField(30);
+
+        JComboBox<String> correctAnswerBox =
+                new JComboBox<>(new String[] {
+                        "Option 1",
+                        "Option 2",
+                        "Option 3",
+                        "Option 4"
+                });
+
+        JComboBox<String> difficultyBox =
+                new JComboBox<>(new String[] {
+                        "Easy",
+                        "Medium",
+                        "Hard"
+                });
+
+        correctAnswerBox.setSelectedIndex(-1);
+        difficultyBox.setSelectedIndex(-1);
+
+        JTextArea explanationField = new JTextArea(3, 30);
+        explanationField.setLineWrap(true);
+        explanationField.setWrapStyleWord(true);
+
+        JTextField topicField = new JTextField(30);
+        JTextField sourceField = new JTextField(30);
+		
+		if (existingQuestion != null) {
+		
+		    questionField.setText(
+		            existingQuestion.getQuestionText());
+		
+		    option1.setText(existingQuestion.getOptions().get(0));
+		    option2.setText(existingQuestion.getOptions().get(1));
+		    option3.setText(existingQuestion.getOptions().get(2));
+		    option4.setText(existingQuestion.getOptions().get(3));
+		
+		    correctAnswerBox.setSelectedIndex(
+		            existingQuestion.getCorrectAnswerIndex());
+		
+		    for (int i = 0; i < difficultyBox.getItemCount(); i++) {
+		        if (difficultyBox.getItemAt(i).equalsIgnoreCase(
+		                existingQuestion.getDifficulty().trim())) {
+		            difficultyBox.setSelectedIndex(i);
+		            break;
+		        }
+		    }
+		
+		    explanationField.setText(
+		            existingQuestion.getExplanation());
+		
+		    topicField.setText(existingQuestion.getTopic());
+		
+		    sourceField.setText(existingQuestion.getSource());
+		}
+
+
+        JPanel form = new JPanel(
+                new GridLayout(0, 1, 5, 5));
+
+        form.add(new JLabel("Question text:"));
+        form.add(new JScrollPane(questionField));
+
+        form.add(new JLabel("Option 1:"));
+        form.add(option1);
+
+        form.add(new JLabel("Option 2:"));
+        form.add(option2);
+
+        form.add(new JLabel("Option 3:"));
+        form.add(option3);
+
+        form.add(new JLabel("Option 4:"));
+        form.add(option4);
+
+        form.add(new JLabel("Correct answer:"));
+        form.add(correctAnswerBox);
+
+        form.add(new JLabel("Difficulty:"));
+        form.add(difficultyBox);
+
+        form.add(new JLabel("Explanation:"));
+        form.add(new JScrollPane(explanationField));
+
+        form.add(new JLabel("Topic:"));
+        form.add(topicField);
+
+        form.add(new JLabel("Source:"));
+        form.add(sourceField);
+
+        JScrollPane scrollPane = new JScrollPane(form);
+        scrollPane.setPreferredSize(new Dimension(500, 550));
+
+        while (true) {
+
+            int result = JOptionPane.showConfirmDialog(
+                    parent,
+                    scrollPane,
+                    existingQuestion == null ? "Add Question" : "Edit Question",
+                    JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.PLAIN_MESSAGE);
+
+            if (result != JOptionPane.OK_OPTION) {
+                return false;
+            }
+
+            if (correctAnswerBox.getSelectedIndex() == -1
+                    || difficultyBox.getSelectedIndex() == -1) {
+
+                JOptionPane.showMessageDialog(
+                        parent,
+                        "Please select a correct answer and difficulty.",
+                        "Validation Error",
+                        JOptionPane.WARNING_MESSAGE);
+
+                continue;
+            }
+
+            Question question = new Question(
+                    questionId,
+                    questionField.getText().strip(),
+                    List.of(
+                            option1.getText().strip(),
+                            option2.getText().strip(),
+                            option3.getText().strip(),
+                            option4.getText().strip()
+                    ),
+                    correctAnswerBox.getSelectedIndex(),
+                    explanationField.getText().strip(),
+                    (String) difficultyBox.getSelectedItem(),
+                    topicField.getText().strip(),
+                    sourceField.getText().strip()
+            );
+
+            if (onSave.test(question)) {
+                return true;
+            }
+        }
+    }
+}
+
+
+=== C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\QuestionManagerDialog.java ===
+
+package View;
+
+import java.awt.Dimension;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.function.BiPredicate;
+
+import javax.swing.DefaultListModel;
+import javax.swing.JFrame;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JTextArea;
+import javax.swing.ListSelectionModel;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JPanel;
+
+import Model.Question;
+
+/**
+ * Displays the question bank to an authenticated administrator.
+ */
+public final class QuestionManagerDialog {
+
+    private QuestionManagerDialog() {
+    }
+	
+    public static void showQuestions(
+            JFrame parent,
+            Supplier<List<Question>> questionSupplier,
+            Predicate<Component> onAdd,
+            BiPredicate<Component, Question> onEdit,
+            BiPredicate<Component, Question> onDelete) {
+	
+	    JDialog dialog = new JDialog(
+	            parent, "Question Manager", true);
+	
+	    dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+	
+	    List<Question> questions = new ArrayList<>();
+	
+	    DefaultListModel<String> listModel =
+	            new DefaultListModel<>();
+	
+	    JList<String> questionList = new JList<>(listModel);
+	
+	    questionList.setSelectionMode(
+	            ListSelectionModel.SINGLE_SELECTION);
+	
+	    JTextArea detailsArea = new JTextArea();
+	
+	    detailsArea.setEditable(false);
+	    detailsArea.setLineWrap(true);
+	    detailsArea.setWrapStyleWord(true);
+	
+	    questionList.addListSelectionListener(e -> {
+	
+	        if (!e.getValueIsAdjusting()) {
+	
+	            int index = questionList.getSelectedIndex();
+	
+	            if (index >= 0 && index < questions.size()) {
+	
+	                detailsArea.setText(
+	                        formatQuestion(questions.get(index)));
+	
+	                detailsArea.setCaretPosition(0);
+	
+	            } else {
+	                detailsArea.setText("");
+	            }
+	        }
+	    });
+	
+	    // Reloads questions from the repository.
+	    Runnable refreshQuestions = () -> {
+	
+	        questionList.clearSelection();
+	
+	        questions.clear();
+	        questions.addAll(questionSupplier.get());
+	
+	        listModel.clear();
+	
+	        for (Question question : questions) {
+	
+	            listModel.addElement(
+	                    question.getQuestionId()
+	                    + " - "
+	                    + question.getDifficulty());
+	        }
+	
+	        dialog.setTitle(
+	                "Question Manager - "
+	                + questions.size()
+	                + " Questions");
+	
+	        if (!questions.isEmpty()) {
+	            questionList.setSelectedIndex(0);
+	        } else {
+	            detailsArea.setText("No questions available.");
+	        }
+	    };
+	
+	    JSplitPane splitPane = new JSplitPane(
+	            JSplitPane.HORIZONTAL_SPLIT,
+	            new JScrollPane(questionList),
+	            new JScrollPane(detailsArea));
+	
+	    splitPane.setDividerLocation(220);
+	
+	    JButton addButton = new JButton("Add Question");
+	    JButton editButton = new JButton("Edit Question");
+	    JButton deleteButton = new JButton("Delete Question");
+	    deleteButton.setEnabled(false);
+	    editButton.setEnabled(false);
+	    JButton closeButton = new JButton("Close");
+	
+	    addButton.addActionListener(e -> {
+	
+	        if (onAdd.test(dialog)) {
+	            refreshQuestions.run();
+	        }
+	    });
+			
+		
+	    questionList.addListSelectionListener(e -> {
+
+	        int index = questionList.getSelectedIndex();
+
+	        boolean hasSelection =
+	                index >= 0 && index < questions.size();
+
+	        editButton.setEnabled(hasSelection);
+	        deleteButton.setEnabled(hasSelection);
+	    });
+		
+		editButton.addActionListener(e -> {
+		
+		    int index = questionList.getSelectedIndex();
+		
+		    if (index >= 0 && index < questions.size()) {
+		
+		        Question selectedQuestion = questions.get(index);
+		
+		        if (onEdit.test(dialog, selectedQuestion)) {
+		            refreshQuestions.run();
+		        }
+		    }
+		});
+
+		
+		deleteButton.addActionListener(e -> {
+		
+		    int index = questionList.getSelectedIndex();
+		
+		    if (index < 0 || index >= questions.size()) {
+		        return;
+		    }
+		
+		    Question selectedQuestion = questions.get(index);
+		
+		    int confirmation = JOptionPane.showConfirmDialog(
+		            dialog,
+		            "Are you sure you want to delete question "
+		                    + selectedQuestion.getQuestionId()
+		                    + "?\n\n"
+		                    + selectedQuestion.getQuestionText()
+		                    + "\n\nThis action cannot be undone.",
+		            "Confirm Deletion",
+		            JOptionPane.YES_NO_OPTION,
+		            JOptionPane.WARNING_MESSAGE);
+		
+		    if (confirmation != JOptionPane.YES_OPTION) {
+		        return;
+		    }
+		
+		    if (onDelete.test(dialog, selectedQuestion)) {
+		        refreshQuestions.run();
+		    }
+		});
+
+		
+	    
+	    closeButton.addActionListener(e -> dialog.dispose());
+	
+	    JPanel buttonsPanel = new JPanel();
+	
+	    buttonsPanel.add(addButton);
+	    buttonsPanel.add(editButton);
+	    buttonsPanel.add(deleteButton);
+	    buttonsPanel.add(closeButton);
+	
+	    dialog.setLayout(new BorderLayout());
+	
+	    dialog.add(splitPane, BorderLayout.CENTER);
+	    dialog.add(buttonsPanel, BorderLayout.SOUTH);
+	
+	    refreshQuestions.run();
+	
+	    dialog.setSize(new Dimension(900, 600));
+	    dialog.setLocationRelativeTo(parent);
+	    dialog.setVisible(true);
+	}
+
+
+    private static String formatQuestion(Question question) {
+
+        StringBuilder details = new StringBuilder();
+
+        details.append("Question ID: ")
+                .append(question.getQuestionId()).append("\n");
+
+        details.append("Difficulty: ")
+                .append(question.getDifficulty()).append("\n\n");
+
+        details.append(question.getQuestionText())
+                .append("\n\n");
+
+        for (int i = 0; i < question.getOptions().size(); i++) {
+
+            details.append(i + 1).append(". ")
+                    .append(question.getOptions().get(i))
+                    .append("\n");
+        }
+
+        details.append("\nCorrect answer: ")
+                .append(question.getCorrectAnswerIndex() + 1);
+
+        details.append("\n\nExplanation: ")
+                .append(question.getExplanation());
+
+        details.append("\n\nTopic: ")
+                .append(question.getTopic());
+
+        details.append("\nSource: ")
+                .append(question.getSource());
+
+        return details.toString();
+    }
+}
+
+
 === C:\Users\User\Desktop\Software Quality Assurance\Panda\Ludo\src\View\StartScreenFrame.java ===
 
 package View;
@@ -16177,7 +18780,11 @@ public class StartScreenFrame extends JFrame {
         private static final long serialVersionUID = 1L;
 
         private Runnable onStartNewGame;
+<<<<<<< HEAD
         private Runnable onOpenGameHistory;
+=======
+        private Runnable onQuestionManager;
+>>>>>>> main
 
         public StartScreenFrame() {
                 setTitle("Panda Ludo");
@@ -16203,6 +18810,10 @@ public class StartScreenFrame extends JFrame {
         // Called by Main.java when the game starts
         public void setOnStartNewGame(Runnable onStartNewGame) {
                 this.onStartNewGame = onStartNewGame;
+        }
+        
+        public void setOnQuestionManager(Runnable onQuestionManager) {
+            this.onQuestionManager = onQuestionManager;
         }
 
         // Called by Main.java when the Game History screen is opened
@@ -16243,11 +18854,18 @@ public class StartScreenFrame extends JFrame {
 
                         artwork = loadArtwork();
 
+<<<<<<< HEAD
                         historyButton.setEnabled(true);
                         questionsButton.setEnabled(false);
+=======
+                        // Features that are not yet implemented
+                        historyButton.setEnabled(false);
+                        questionsButton.setEnabled(true);
+                        questionsButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+>>>>>>> main
 
                         questionsButton.setToolTipText(
-                                        "Available in a future iteration");
+                                "Administrator question management");
 
                         // Start the game using the original controller callback
                         startButton.addActionListener(e -> {
@@ -16268,6 +18886,12 @@ public class StartScreenFrame extends JFrame {
                                         StartScreenFrame.this,
                                         WindowEvent.WINDOW_CLOSING)));
 
+                        questionsButton.addActionListener(e -> {
+                            if (onQuestionManager != null) {
+                                onQuestionManager.run();
+                            }
+                        });
+                        
                         add(startButton);
                         add(historyButton);
                         add(questionsButton);

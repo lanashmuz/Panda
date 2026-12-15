@@ -126,8 +126,8 @@ public class HistorySaveWarningCheck {
                 new GameState(config, board.getCastles());
 
         GameSetupFrame setup = new GameSetupFrame();
-        GameController controller = new GameController(setup);
-
+        GameController controller = new GameController(
+                setup, questionDifficulty -> java.util.List.of());
         BoardPanel boardPanel = new BoardPanel(board);
         boardPanel.setGameState(state);
 
