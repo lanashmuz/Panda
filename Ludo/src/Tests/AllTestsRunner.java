@@ -29,7 +29,8 @@ public class AllTestsRunner {
             "GameResultCsvReaderTest",
             "GameHistoryFrameTest",
             "HardHistoryIntegrationCheck",
-            "HardSurpriseAndTurnIntegrationTest"
+            "HardSurpriseAndTurnIntegrationTest",
+            "HistoryAutoCreationIntegrationTest"
         };
 
         String java = Path.of(
