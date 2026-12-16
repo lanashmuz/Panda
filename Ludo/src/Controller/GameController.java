@@ -19,6 +19,8 @@ import javax.swing.SwingUtilities;
 
 import Model.BoardCreator;
 import Model.BoostDie;
+import Model.DiceRollOutcome;
+import Model.DiceRollStrategy;
 import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.GameResult;
