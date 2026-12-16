@@ -10,28 +10,33 @@ public class AllTestsRunner {
 
     public static void main(String[] args) throws Exception {
 
-        String[] tests = {
-            "ObserverCheck",
-            "TurnObserverCheck",
-            "TurnUIObserverCheck",
-            "GameStateObserverCheck",
-            "BoardObserverCheck",
-            "GameRankingCheck",
-            "GameCompletionIntegrationCheck",
-            "GameEndDialogSmokeTest",
-            "PieceMovementSmokeTest",
-            "BackwardMovementCheck",
-            "DoubleBlockBreakCheck",
-            "MediumMovementCheck",
-            "QuestionCaptureSmokeTest",
-            "QuestionMovementSmokeTest",
-            "SurpriseAndTurnManagerTest",
-            "GameResultCsvReaderTest",
-            "GameHistoryFrameTest",
-            "HardHistoryIntegrationCheck",
-            "HardSurpriseAndTurnIntegrationTest",
-            "HistoryAutoCreationIntegrationTest"
-        };
+    	String[] tests = {
+                "ObserverCheck",
+                "TurnObserverCheck",
+                "TurnUIObserverCheck",
+                "GameStateObserverCheck",
+                "BoardObserverCheck",
+                "GameRankingCheck",
+                "GameCompletionIntegrationCheck",
+                "GameEndDialogSmokeTest",
+                "PieceMovementSmokeTest",
+                "BackwardMovementCheck",
+                "DoubleBlockBreakCheck",
+                "DiceModelCheck",
+                "MediumMovementCheck",
+                "QuestionCaptureSmokeTest",
+                "QuestionMovementSmokeTest",
+                "SurpriseAndTurnManagerTest",
+                "GameResultCsvReaderTest",
+                "GameHistoryFrameTest",
+                "HardHistoryIntegrationCheck",
+                "HardSurpriseAndTurnIntegrationTest",
+                "HistoryAutoCreationIntegrationTest",
+                "HardDiceDistributionTest",
+                "HardZeroStepRegressionTest",
+                "DiceStrategyAndTurnRegressionTest",
+                "HistoryRestartRetrievalTest"
+            };
 
         String java = Path.of(
                 System.getProperty("java.home"), "bin",
