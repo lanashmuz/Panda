@@ -7,7 +7,6 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -226,27 +225,20 @@ public class GameController {
 		dicePanel.setRollEnabled(false);
 		Player rollingPlayer = turnManager.getActivePlayer();
 
-		int stepsResult = stepsDie.roll();
 		String difficulty = gameState.getConfiguration().getDifficulty().trim();
-		boolean medium = "Medium".equalsIgnoreCase(difficulty);
-		boolean useUltraBoost = "Hard".equalsIgnoreCase(difficulty)
-				|| turnManager.isSpecialUltraBoostTurnActive();
+		DiceRollStrategy diceStrategy = DiceRollStrategy.forTurn(
+				difficulty, turnManager.isSpecialUltraBoostTurnActive());
+		DiceRollOutcome rollOutcome = diceStrategy.roll(
+				stepsDie, boostDie, ultraBoostDie, pieceMovement);
 
-		Integer boostResult;
-		int sharedSteps;
+		int stepsResult = rollOutcome.stepsResult();
 
-		if (useUltraBoost) {
-			boostResult = ultraBoostDie.roll();
-			sharedSteps = pieceMovement.calculateUltraBoostSteps(stepsResult, boostResult);
-			dicePanel.updateUltraBoostResults(stepsResult, boostResult, sharedSteps);
-		} else if (medium) {
-			boostResult = boostDie.roll();
-			sharedSteps = pieceMovement.calculateMediumSteps(stepsResult, boostResult);
-			dicePanel.updateDiceResults(stepsResult, boostResult, sharedSteps);
+		if (rollOutcome.ultraBoost()) {
+			dicePanel.updateUltraBoostResults(
+					stepsResult, rollOutcome.boostResult(), rollOutcome.sharedSteps());
 		} else {
-			boostResult = null;
-			sharedSteps = pieceMovement.calculateEasySteps(stepsResult);
-			dicePanel.updateDiceResults(stepsResult, null, sharedSteps);
+			dicePanel.updateDiceResults(
+					stepsResult, rollOutcome.boostResult(), rollOutcome.sharedSteps());
 		}
 
 		if (!turnManager.processDiceRoll(stepsResult)) {
@@ -261,13 +253,7 @@ public class GameController {
 			return;
 		}
 
-		if (useUltraBoost) {
-			gameState.setPendingUltraBoostResults(stepsResult, boostResult);
-		} else if (boostResult == null) {
-			gameState.setPendingDiceResult(stepsResult);
-		} else {
-			gameState.setPendingDiceResults(stepsResult, boostResult);
-		}
+		diceStrategy.applyToState(rollOutcome, gameState);
 
 		if (turnManager.hasLegalMove(rollingPlayer, board, gameState, pieceMovement)) {
 
