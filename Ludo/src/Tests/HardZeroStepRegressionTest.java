@@ -176,23 +176,26 @@ public class HardZeroStepRegressionTest {
         }
     }
 
-    private static GameBoard createBoardWithSpecialAt(
+private static GameBoard createBoardWithSpecialAt(
             GameConfiguration config, BoardPathId targetPath, int index, SquareType type) {
         return new GameBoard(config) {
             {
+                String[] colors = { "Red", "Green", "Yellow", "Blue" };
+                int[] starts72 = { 0, 18, 36, 54 };
+                int[] arrows72 = { 65, 11, 29, 47 };
+                int[] arrows64 = { 57, 9, 25, 41 };
+                int[] arrows52 = { 50, 11, 24, 37 };
+
                 List<Square> p72 = createRegularPath(BoardPathId.PATH_72);
-                p72.set(0, new Square(0, SquareType.START, "Red"));
-                p72.set(18, new Square(18, SquareType.START, "Green"));
-                p72.set(65, new Square(65, SquareType.ARROW, "Red"));
-                p72.set(11, new Square(11, SquareType.ARROW, "Green"));
-
                 List<Square> p64 = createRegularPath(BoardPathId.PATH_64);
-                p64.set(57, new Square(57, SquareType.ARROW, "Red"));
-                p64.set(9, new Square(9, SquareType.ARROW, "Green"));
-
                 List<Square> p52 = createRegularPath(BoardPathId.PATH_52);
-                p52.set(50, new Square(50, SquareType.ARROW, "Red"));
-                p52.set(11, new Square(11, SquareType.ARROW, "Green"));
+
+                for (int i = 0; i < colors.length; i++) {
+                    p72.set(starts72[i], new Square(starts72[i], SquareType.START, colors[i]));
+                    p72.set(arrows72[i], new Square(arrows72[i], SquareType.ARROW, colors[i]));
+                    p64.set(arrows64[i], new Square(arrows64[i], SquareType.ARROW, colors[i]));
+                    p52.set(arrows52[i], new Square(arrows52[i], SquareType.ARROW, colors[i]));
+                }
 
                 if (targetPath == BoardPathId.PATH_72) {
                     p72.set(index, new Square(index, type, null));
