@@ -131,7 +131,8 @@ public class PieceMovement {
                     "Board and piece cannot be null");
         }
 
-        return findSquare(board, getOutermostPath(board), SquareType.START, piece);
+        return findSquare(
+                board, getOutermostPath(board), SquareType.START, piece);
     }
 
     private BoardPathId getOutermostPath(GameBoard board) {
@@ -208,63 +209,130 @@ public class PieceMovement {
         }
     }
 
-    // Uses stored roll results without replacing the original Steps.
-    private MoveTarget resolvePendingMove(
-            Piece piece, Player player,
-            GameBoard board, GameState state) {
-        if (state == null
-                || state.getPendingDiceResult() == null) {
-            return null;
+    /** The exact reason reported by the existing forward-move resolver. */
+    public enum MoveRejection {
+        NONE,
+        ROLL_REQUIRED,
+        NOT_YOUR_PIECE,
+        CASTLE_REQUIRES_SIX,
+        ALREADY_FINISHED,
+        ZERO_SHARED_STEPS,
+        DOUBLE_BLOCK,
+        FULL_MOVE_AVAILABLE,
+        FINISH_OVERSHOOT,
+        UNAVAILABLE
+    }
+
+    private record MoveResolution(MoveTarget target, MoveRejection rejection) {
+
+        private static MoveResolution allowed(MoveTarget target) {
+            return new MoveResolution(target, MoveRejection.NONE);
         }
-        return resolveMove(
+
+        private static MoveResolution rejected(MoveRejection reason) {
+            return new MoveResolution(null, reason);
+        }
+    }
+
+    /**
+     * Reports a rejection without moving a piece or changing GameState.
+     * NONE means that the existing engine would permit the move.
+     */
+    public MoveRejection getMoveRejection(
+            Piece piece, Player player, GameBoard board, GameState state) {
+        return resolvePendingMoveWithReason(
+                piece, player, board, state).rejection();
+    }
+
+    private MoveTarget resolvePendingMove(
+            Piece piece, Player player, GameBoard board, GameState state) {
+        return resolvePendingMoveWithReason(
+                piece, player, board, state).target();
+    }
+
+    private MoveResolution resolvePendingMoveWithReason(
+            Piece piece, Player player, GameBoard board, GameState state) {
+
+        if (state == null) {
+            return MoveResolution.rejected(MoveRejection.UNAVAILABLE);
+        }
+
+        if (state.getPendingDiceResult() == null) {
+            return MoveResolution.rejected(MoveRejection.ROLL_REQUIRED);
+        }
+
+        return resolveMoveWithReason(
                 piece, player, state.getPendingDiceResult(),
                 state.getPendingBoostResult(), state.isPendingUltraBoost(),
                 board, state);
     }
 
-    // Prioritizes full legal moves over partial moves caused by a block.
     private MoveTarget resolveMove(
             Piece piece, Player player,
             int stepsResult, Integer boostResult, boolean ultraBoost,
             GameBoard board, GameState state) {
-        MoveTarget fullMove = resolveMoveCandidate(
-                piece, player, stepsResult, boostResult, ultraBoost, board, state, false);
-        if (fullMove != null) {
+
+        return resolveMoveWithReason(
+                piece, player, stepsResult, boostResult,
+                ultraBoost, board, state).target();
+    }
+
+    // Prioritizes full legal moves over partial moves caused by a block.
+    private MoveResolution resolveMoveWithReason(
+            Piece piece, Player player,
+            int stepsResult, Integer boostResult, boolean ultraBoost,
+            GameBoard board, GameState state) {
+
+        MoveResolution fullMove = resolveMoveCandidate(
+                piece, player, stepsResult, boostResult,
+                ultraBoost, board, state, false);
+
+        if (fullMove.target() != null) {
             return fullMove;
         }
 
-        MoveTarget partialMove = resolveMoveCandidate(
-                piece, player, stepsResult, boostResult, ultraBoost, board, state, true);
-        if (partialMove == null) {
-            return null;
+        MoveResolution partialMove = resolveMoveCandidate(
+                piece, player, stepsResult, boostResult,
+                ultraBoost, board, state, true);
+
+        if (partialMove.target() == null) {
+            return fullMove;
         }
 
         for (Piece other : state.getPieces()) {
             if (other != piece && belongsToPlayer(other, player)
                     && resolveMoveCandidate(other, player, stepsResult,
-                            boostResult, ultraBoost, board, state, false) != null) {
-                return null;
+                            boostResult, ultraBoost, board, state,
+                            false).target() != null) {
+
+                return MoveResolution.rejected(
+                        MoveRejection.FULL_MOVE_AVAILABLE);
             }
         }
+
         return partialMove;
     }
 
-    private MoveTarget resolveMoveCandidate(
+    private MoveResolution resolveMoveCandidate(
             Piece piece, Player player,
             int stepsResult, Integer boostResult,
             boolean ultraBoost,
             GameBoard board, GameState state, boolean allowPartial) {
 
         if (board == null || state == null
-                || !belongsToPlayer(piece, player)
                 || !isValidDiceResult(stepsResult)
-                || !state.getPieces().contains(piece)) {
-            return null;
+                || piece == null || !state.getPieces().contains(piece)) {
+            return MoveResolution.rejected(MoveRejection.UNAVAILABLE);
+        }
+
+        if (!belongsToPlayer(piece, player)) {
+            return MoveResolution.rejected(MoveRejection.NOT_YOUR_PIECE);
         }
 
         boolean easy = isDifficulty(state, "Easy");
         boolean medium = isDifficulty(state, "Medium");
         boolean hard = isDifficulty(state, "Hard");
+
         BoardPathId startPath = getOutermostPath(board);
 
         boolean validDifficulty = switch (startPath) {
@@ -274,42 +342,51 @@ public class PieceMovement {
         };
 
         if (!validDifficulty) {
-            return null;
+            return MoveResolution.rejected(MoveRejection.UNAVAILABLE);
         }
 
         boolean effectiveUltraBoost = ultraBoost || hard;
 
         if (effectiveUltraBoost) {
             if (boostResult == null || boostResult < 1 || boostResult > 6) {
-                return null;
+                return MoveResolution.rejected(MoveRejection.UNAVAILABLE);
             }
         } else if (medium && (boostResult == null
                 || boostResult < 1 || boostResult > 3)) {
-            return null;
+            return MoveResolution.rejected(MoveRejection.UNAVAILABLE);
         }
 
         PiecePosition position = state.getPiecePosition(piece);
 
         // Castle exit depends on the original Steps Die only.
         if (position.getZone() == PieceZone.CASTLE) {
+
             if (!canExitCastle(stepsResult)) {
-                return null;
+                return MoveResolution.rejected(
+                        MoveRejection.CASTLE_REQUIRES_SIX);
             }
 
-            Square start = findSquare(board, startPath, SquareType.START, piece);
-            if (hasOpposingDoubleBlock(piece, startPath, start.getIndex(), state)) {
-                return null;
+            Square start = findSquare(
+                    board, startPath, SquareType.START, piece);
+
+            if (hasOpposingDoubleBlock(
+                    piece, startPath, start.getIndex(), state)) {
+
+                return MoveResolution.rejected(
+                        MoveRejection.DOUBLE_BLOCK);
             }
 
-            return new MoveTarget(
-                    PieceZone.BOARD_PATH, startPath, start.getIndex(), 1);
+            return MoveResolution.allowed(new MoveTarget(
+                    PieceZone.BOARD_PATH, startPath, start.getIndex(), 1));
         }
 
         if (position.getZone() == PieceZone.FINISHED) {
-            return null;
+            return MoveResolution.rejected(
+                    MoveRejection.ALREADY_FINISHED);
         }
 
         int steps;
+
         if (position.getZone() == PieceZone.HOME_PATH) {
             steps = stepsResult;
         } else if (effectiveUltraBoost) {
@@ -322,7 +399,8 @@ public class PieceMovement {
 
         // Zero steps are not a move and cannot create a new landing.
         if (steps == 0) {
-            return null;
+            return MoveResolution.rejected(
+                    MoveRejection.ZERO_SHARED_STEPS);
         }
 
         MoveTarget target = new MoveTarget(
@@ -331,21 +409,32 @@ public class PieceMovement {
 
         // Resolve the complete forward route before changing GameState.
         for (int step = 0; step < steps; step++) {
+
             MoveTarget next = nextStep(target, piece, board);
+
             if (next == null) {
-                return null;
+                return MoveResolution.rejected(
+                        target.zone == PieceZone.FINISHED
+                                ? MoveRejection.FINISH_OVERSHOOT
+                                : MoveRejection.UNAVAILABLE);
             }
+
             if (next.zone == PieceZone.BOARD_PATH
-                    && hasOpposingDoubleBlock(piece, next.path, next.index, state)) {
+                    && hasOpposingDoubleBlock(
+                            piece, next.path, next.index, state)) {
+
                 return allowPartial && step > 0
-                        ? new MoveTarget(
-                                target.zone, target.path, target.index, step)
-                        : null;
+                        ? MoveResolution.allowed(new MoveTarget(
+                                target.zone, target.path, target.index, step))
+                        : MoveResolution.rejected(
+                                MoveRejection.DOUBLE_BLOCK);
             }
+
             target = next;
         }
-        return new MoveTarget(
-                target.zone, target.path, target.index, steps);
+
+        return MoveResolution.allowed(new MoveTarget(
+                target.zone, target.path, target.index, steps));
     }
 
     private MoveTarget nextStep(
@@ -363,6 +452,7 @@ public class PieceMovement {
         }
 
         Square square = board.getPath(current.path).get(current.index);
+
         boolean ownArrow = square.getType() == SquareType.ARROW
                 && piece.getPlayerColor().equals(square.getPlayerColor());
 
@@ -391,7 +481,8 @@ public class PieceMovement {
     }
 
     // Resolves one backward step along the board paths.
-    private MoveTarget previousStep(MoveTarget current, Piece piece, GameBoard board) {
+    private MoveTarget previousStep(
+            MoveTarget current, Piece piece, GameBoard board) {
 
         if (current.zone != PieceZone.BOARD_PATH) {
             return null;
@@ -405,11 +496,16 @@ public class PieceMovement {
 
         if (outerPath != null && board.getPaths().containsKey(outerPath)
                 && current.index == getEntryIndex(board, current.path, piece)) {
-            Square outerArrow = findSquare(board, outerPath, SquareType.ARROW, piece);
-            return new MoveTarget(PieceZone.BOARD_PATH, outerPath, outerArrow.getIndex());
+
+            Square outerArrow = findSquare(
+                    board, outerPath, SquareType.ARROW, piece);
+
+            return new MoveTarget(
+                    PieceZone.BOARD_PATH, outerPath, outerArrow.getIndex());
         }
 
         Square square = board.getPath(current.path).get(current.index);
+
         if (current.path == getOutermostPath(board)
                 && square.getType() == SquareType.START
                 && piece.getPlayerColor().equals(square.getPlayerColor())) {
@@ -418,6 +514,7 @@ public class PieceMovement {
 
         int previous = Math.floorMod(
                 current.index - 1, board.getPath(current.path).size());
+
         return new MoveTarget(PieceZone.BOARD_PATH, current.path, previous);
     }
 
@@ -426,14 +523,18 @@ public class PieceMovement {
             GameBoard board, GameState state) {
 
         Square landedSquare = board.getPath(path).get(index);
+
         if (isSafeSquare(landedSquare)) {
             return List.of();
         }
 
         List<Piece> captured = state.getPieces().stream()
-                .filter(other -> !other.getPlayerColor().equals(movingPiece.getPlayerColor()))
+                .filter(other -> !other.getPlayerColor().equals(
+                        movingPiece.getPlayerColor()))
                 .filter(other -> {
+
                     PiecePosition pos = state.getPiecePosition(other);
+
                     return pos.getZone() == PieceZone.BOARD_PATH
                             && pos.getPath() == path
                             && pos.getIndex() == index;
@@ -555,17 +656,23 @@ public class PieceMovement {
     public boolean movePiece(
             Piece piece, Player player,
             GameBoard board, GameState state) {
-        return movePieceWithOutcome(piece, player, board, state).isMoved();
+        return movePieceWithOutcome(
+                piece, player, board, state).isMoved();
     }
 
     public MoveOutcome movePieceWithOutcome(
             Piece piece, Player player,
             GameBoard board, GameState state) {
-        MoveTarget target = resolvePendingMove(piece, player, board, state);
+
+        MoveTarget target = resolvePendingMove(
+                piece, player, board, state);
+
         if (target == null) {
             return MoveOutcome.notMoved();
         }
-        return applyMoveWithOutcome(piece, target, target.actualStepsMoved, board, state);
+
+        return applyMoveWithOutcome(
+                piece, target, target.actualStepsMoved, board, state);
     }
 
     /**
@@ -575,18 +682,25 @@ public class PieceMovement {
     public MoveOutcome movePieceSteps(
             Piece piece, int signedSteps,
             GameBoard board, GameState state) {
-        if (piece == null || board == null || state == null || signedSteps == 0) {
+
+        if (piece == null || board == null
+                || state == null || signedSteps == 0) {
             return MoveOutcome.notMoved();
         }
+
         if (signedSteps > 0) {
-            return movePieceForwardExact(piece, signedSteps, board, state);
+            return movePieceForwardExact(
+                    piece, signedSteps, board, state);
         }
-        return movePieceBackwardWithOutcome(piece, -signedSteps, board, state);
+
+        return movePieceBackwardWithOutcome(
+                piece, -signedSteps, board, state);
     }
 
     public MoveOutcome movePieceForwardExact(
             Piece piece, int steps,
             GameBoard board, GameState state) {
+
         if (piece == null || board == null || state == null
                 || steps <= 0
                 || !state.getPieces().contains(piece)) {
@@ -594,11 +708,15 @@ public class PieceMovement {
         }
 
         PiecePosition pos = state.getPiecePosition(piece);
-        if (pos.getZone() != PieceZone.BOARD_PATH && pos.getZone() != PieceZone.HOME_PATH) {
+
+        if (pos.getZone() != PieceZone.BOARD_PATH
+                && pos.getZone() != PieceZone.HOME_PATH) {
             return MoveOutcome.notMoved();
         }
 
-        MoveTarget target = new MoveTarget(pos.getZone(), pos.getPath(), pos.getIndex());
+        MoveTarget target = new MoveTarget(
+                pos.getZone(), pos.getPath(), pos.getIndex());
+
         int actualSteps = 0;
 
         for (int step = 0; step < steps; step++) {
@@ -623,7 +741,8 @@ public class PieceMovement {
             return MoveOutcome.notMoved();
         }
 
-        return applyMoveWithOutcome(piece, target, actualSteps, board, state);
+        return applyMoveWithOutcome(
+                piece, target, actualSteps, board, state);
     }
 
     // Resolves backward movement without changing the game state.
@@ -679,7 +798,8 @@ public class PieceMovement {
             Piece piece, int steps,
             GameBoard board, GameState state) {
 
-        return resolveBackwardMove(piece, steps, board, state) != null;
+        return resolveBackwardMove(
+                piece, steps, board, state) != null;
     }
 
     // Executes the resolved backward movement.
@@ -711,13 +831,17 @@ public class PieceMovement {
      * Moves a piece immediately to the Finish home (ignoring Double Blocks).
      */
     public boolean movePieceDirectToFinish(Piece piece, GameState state) {
+
         if (piece == null || state == null) {
             return false;
         }
+
         PiecePosition pos = state.getPiecePosition(piece);
+
         if (pos.getZone() == PieceZone.FINISHED) {
             return false;
         }
+
         state.markPieceFinished(piece);
         return true;
     }
@@ -726,13 +850,18 @@ public class PieceMovement {
      * Returns an active piece back to its starting castle.
      */
     public boolean returnPieceToCastle(Piece piece, GameState state) {
+
         if (piece == null || state == null) {
             return false;
         }
+
         PiecePosition pos = state.getPiecePosition(piece);
-        if (pos.getZone() == PieceZone.CASTLE || pos.getZone() == PieceZone.FINISHED) {
+
+        if (pos.getZone() == PieceZone.CASTLE
+                || pos.getZone() == PieceZone.FINISHED) {
             return false;
         }
+
         state.returnToCastle(piece);
         return true;
     }
@@ -741,6 +870,7 @@ public class PieceMovement {
     public boolean canMoveEasy(
             Piece piece, Player player, int diceResult,
             GameBoard board, GameState state) {
+
         return isDifficulty(state, "Easy")
                 && resolveMove(piece, player, diceResult,
                         null, false, board, state) != null;
@@ -749,11 +879,14 @@ public class PieceMovement {
     public boolean movePieceEasy(
             Piece piece, Player player, int diceResult,
             GameBoard board, GameState state) {
+
         if (!isDifficulty(state, "Easy")) {
             return false;
         }
+
         MoveTarget target = resolveMove(
                 piece, player, diceResult, null, false, board, state);
+
         if (target == null) {
             return false;
         }
@@ -762,5 +895,4 @@ public class PieceMovement {
                 piece, target, target.actualStepsMoved,
                 board, state).isMoved();
     }
-    
 }
