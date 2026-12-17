@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-
+import View.GameResultsDialog;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
@@ -132,7 +132,7 @@ public class GameController {
 		boardPanel.setOnPieceSelected(piece -> attemptPieceMove(piece, boardPanel));
 
 		gameFrame.setOnBackToMainMenu(() -> {
-			if (!movementInProgress) {
+			if (!movementInProgress && !dicePanel.isRollAnimating()) {
 				WindowManager.switchTo(gameFrame, setupFrame);
 				gameFrame.dispose();
 			}
@@ -148,8 +148,8 @@ public class GameController {
 
 			@Override
 			public void windowClosing(WindowEvent e) {
-				if (movementInProgress) {
-					return;
+				if (movementInProgress || currentDicePanel.isRollAnimating()) {
+				    return;
 				}
 
 				if (ExitConfirmation.confirmExit(gameFrame, !gameEnded)) {
@@ -217,83 +217,225 @@ public class GameController {
 		initializeActivePlayerUI();
 	}
 
+	// Synchronous entry point retained for gameplay integration checks.
 	public void attemptDiceRoll(Player playerRequestingRoll) {
-		if (gameEnded || movementInProgress || !hasMovementSupport() || turnManager == null
-				|| playerRequestingRoll == null || !turnManager.canRollDice(playerRequestingRoll)) {
-			return;
-		}
 
-		dicePanel.setRollEnabled(false);
-		Player rollingPlayer = turnManager.getActivePlayer();
+	    attemptDiceRoll(playerRequestingRoll, false);
+	}
 
-		int stepsResult = stepsDie.roll();
-		String difficulty = gameState.getConfiguration().getDifficulty().trim();
-		boolean medium = "Medium".equalsIgnoreCase(difficulty);
-		boolean useUltraBoost = "Hard".equalsIgnoreCase(difficulty)
-				|| turnManager.isSpecialUltraBoostTurnActive();
+	// The normal UI reveals the result through the dice animation.
+	public void attemptAnimatedDiceRoll(Player playerRequestingRoll) {
 
-		Integer boostResult;
-		int sharedSteps;
+	    attemptDiceRoll(playerRequestingRoll, true);
+	}
 
-		if (useUltraBoost) {
-			boostResult = ultraBoostDie.roll();
-			sharedSteps = pieceMovement.calculateUltraBoostSteps(stepsResult, boostResult);
-			dicePanel.updateUltraBoostResults(stepsResult, boostResult, sharedSteps);
-		} else if (medium) {
-			boostResult = boostDie.roll();
-			sharedSteps = pieceMovement.calculateMediumSteps(stepsResult, boostResult);
-			dicePanel.updateDiceResults(stepsResult, boostResult, sharedSteps);
-		} else {
-			boostResult = null;
-			sharedSteps = pieceMovement.calculateEasySteps(stepsResult);
-			dicePanel.updateDiceResults(stepsResult, null, sharedSteps);
-		}
+	private void attemptDiceRoll(
+	        Player playerRequestingRoll,
+	        boolean animate) {
 
-		if (!turnManager.processDiceRoll(stepsResult)) {
-			gameState.clearPendingDiceResult();
-			dicePanel.showRollCancelled();
+	    if (gameEnded
+	            || movementInProgress
+	            || dicePanel == null
+	            || dicePanel.isRollAnimating()
+	            || !hasMovementSupport()
+	            || turnManager == null
+	            || playerRequestingRoll == null
+	            || !turnManager.canRollDice(playerRequestingRoll)) {
 
-			String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
-			sidebarPanel.updateStatus(rollingPlayer.getName() + " rolled three 6s! Turn lost." + skipNote + " "
-					+ turnManager.getActivePlayer().getName() + "'s turn.");
+	        return;
+	    }
 
-			dicePanel.setRollEnabled(true);
-			return;
-		}
+	    dicePanel.setRollEnabled(false);
 
-		if (useUltraBoost) {
-			gameState.setPendingUltraBoostResults(stepsResult, boostResult);
-		} else if (boostResult == null) {
-			gameState.setPendingDiceResult(stepsResult);
-		} else {
-			gameState.setPendingDiceResults(stepsResult, boostResult);
-		}
+	    Player rollingPlayer = turnManager.getActivePlayer();
 
-		if (turnManager.hasLegalMove(rollingPlayer, board, gameState, pieceMovement)) {
+	    int stepsResult = stepsDie.roll();
 
-			sidebarPanel.updateStatus(rollingPlayer.getName() + ", select an eligible piece to move.");
-			return;
-		}
+	    String difficulty =
+	            gameState.getConfiguration().getDifficulty().trim();
 
-		gameState.clearPendingDiceResult();
-		turnManager.finalizeTurn(stepsResult);
+	    boolean medium =
+	            "Medium".equalsIgnoreCase(difficulty);
 
-		String skipNote = formatTurnNotice(turnManager.consumeLastTurnNotice());
-		boolean rollsAgain = stepsResult == 6
-				&& turnManager.getActivePlayer().equals(rollingPlayer);
+	    boolean useUltraBoost =
+	            "Hard".equalsIgnoreCase(difficulty)
+	                    || turnManager.isSpecialUltraBoostTurnActive();
 
-		sidebarPanel.updateStatus(rollsAgain ? rollingPlayer.getName() + " has no legal move. Roll again!"
-				: rollingPlayer.getName() + " has no legal move." + skipNote + " "
-						+ turnManager.getActivePlayer().getName() + "'s turn.");
+	    Integer boostResult;
+	    int sharedSteps;
 
-		dicePanel.setRollEnabled(true);
+	    if (useUltraBoost) {
+
+	        boostResult = ultraBoostDie.roll();
+
+	        sharedSteps = pieceMovement.calculateUltraBoostSteps(
+	                stepsResult,
+	                boostResult);
+
+	    } else if (medium) {
+
+	        boostResult = boostDie.roll();
+
+	        sharedSteps = pieceMovement.calculateMediumSteps(
+	                stepsResult,
+	                boostResult);
+
+	    } else {
+
+	        boostResult = null;
+
+	        sharedSteps =
+	                pieceMovement.calculateEasySteps(stepsResult);
+	    }
+
+	    if (animate) {
+
+	        // Prevent applying an old dice roll to a new game.
+	        DicePanel currentDicePanel = dicePanel;
+
+	        TurnManager currentTurns = turnManager;
+
+	        GameState currentState = gameState;
+
+	        dicePanel.animateRoll(
+	                stepsResult,
+	                boostResult,
+	                useUltraBoost,
+	                () -> {
+
+	                    if (!gameEnded
+	                            && dicePanel == currentDicePanel
+	                            && turnManager == currentTurns
+	                            && gameState == currentState
+	                            && currentTurns.canRollDice(rollingPlayer)) {
+
+	                        completeDiceRoll(
+	                                rollingPlayer,
+	                                stepsResult,
+	                                boostResult,
+	                                sharedSteps,
+	                                useUltraBoost);
+	                    }
+	                });
+
+	    } else {
+
+	        completeDiceRoll(
+	                rollingPlayer,
+	                stepsResult,
+	                boostResult,
+	                sharedSteps,
+	                useUltraBoost);
+	    }
+	}
+
+	private void completeDiceRoll(
+	        Player rollingPlayer,
+	        int stepsResult,
+	        Integer boostResult,
+	        int sharedSteps,
+	        boolean useUltraBoost) {
+
+	    if (useUltraBoost) {
+
+	        dicePanel.updateUltraBoostResults(
+	                stepsResult,
+	                boostResult,
+	                sharedSteps);
+
+	    } else {
+
+	        dicePanel.updateDiceResults(
+	                stepsResult,
+	                boostResult,
+	                sharedSteps);
+	    }
+
+	    if (!turnManager.processDiceRoll(stepsResult)) {
+
+	        gameState.clearPendingDiceResult();
+
+	        dicePanel.showRollCancelled();
+
+	        String skipNote = formatTurnNotice(
+	                turnManager.consumeLastTurnNotice());
+
+	        sidebarPanel.updateStatus(
+	                rollingPlayer.getName()
+	                        + " rolled three 6s! Turn lost."
+	                        + skipNote
+	                        + " "
+	                        + turnManager.getActivePlayer().getName()
+	                        + "'s turn.");
+
+	        dicePanel.setRollEnabled(true);
+
+	        return;
+	    }
+
+	    if (useUltraBoost) {
+
+	        gameState.setPendingUltraBoostResults(
+	                stepsResult,
+	                boostResult);
+
+	    } else if (boostResult == null) {
+
+	        gameState.setPendingDiceResult(stepsResult);
+
+	    } else {
+
+	        gameState.setPendingDiceResults(
+	                stepsResult,
+	                boostResult);
+	    }
+
+	    if (turnManager.hasLegalMove(
+	            rollingPlayer,
+	            board,
+	            gameState,
+	            pieceMovement)) {
+
+	        sidebarPanel.updateStatus(
+	                rollingPlayer.getName()
+	                        + ", select an eligible piece to move.");
+
+	        return;
+	    }
+
+	    gameState.clearPendingDiceResult();
+
+	    turnManager.finalizeTurn(stepsResult);
+
+	    String skipNote = formatTurnNotice(
+	            turnManager.consumeLastTurnNotice());
+
+	    boolean rollsAgain =
+	            stepsResult == 6
+	                    && turnManager.getActivePlayer().equals(rollingPlayer);
+
+	    sidebarPanel.updateStatus(
+	            rollsAgain
+
+	                    ? rollingPlayer.getName()
+	                            + " has no legal move. Roll again!"
+
+	                    : rollingPlayer.getName()
+	                            + " has no legal move."
+	                            + skipNote
+	                            + " "
+	                            + turnManager.getActivePlayer().getName()
+	                            + "'s turn.");
+
+	    dicePanel.setRollEnabled(true);
 	}
 
 	private void attemptPieceMove(Piece piece, BoardPanel boardPanel) {
 
 		if (gameEnded || movementInProgress
-				|| gameState.getPendingDiceResult() == null) {
-			return;
+		        || dicePanel.isRollAnimating()
+		        || gameState.getPendingDiceResult() == null) {
+		    return;
 		}
 
 		Player activePlayer = turnManager.getActivePlayer();
@@ -594,83 +736,74 @@ public class GameController {
 	}
 
 	private boolean checkAndHandleGameEnd() {
-		// Prevent processing and saving an already completed game.
-		if (gameEnded) {
-			return true;
-		}
-		List<Player> allPlayers = gameState.getConfiguration().getPlayers();
-		List<Player> finished = gameState.getFinishedRanking();
 
-		if (finished.size() < allPlayers.size() - 1) {
-			return false;
-		}
+	    // Prevent processing and saving an already completed game.
+	    if (gameEnded) {
+	        return true;
+	    }
 
-		gameEnded = true;
-		if (gameTimer != null && gameTimer.isRunning()) {
-			gameTimer.stop();
-		}
+	    List<Player> allPlayers =
+	            gameState.getConfiguration().getPlayers();
 
-		// Add players according to their finishing order.
-		List<String> rankedNames = new ArrayList<>();
+	    List<Player> finished = gameState.getFinishedRanking();
 
-		for (Player p : finished) {
-			rankedNames.add(p.getName());
-		}
+	    if (finished.size() < allPlayers.size() - 1) {
+	        return false;
+	    }
 
-		// Add the remaining player using their unique color.
-		for (Player p : allPlayers) {
+	    gameEnded = true;
 
-			boolean alreadyRanked = finished.stream().anyMatch(f -> f.getColor().equals(p.getColor()));
+	    if (gameTimer != null && gameTimer.isRunning()) {
+	        gameTimer.stop();
+	    }
 
-			if (!alreadyRanked) {
-				p.setFinishedGame(true);
-				rankedNames.add(p.getName());
-			}
-		}
+	    // Preserve finishing order and player colors.
+	    List<Player> rankedPlayers = new ArrayList<>(finished);
 
-		boolean historySaved = saveCompletedGameResult(rankedNames);
+	    for (Player p : allPlayers) {
 
-		long durationSeconds = gameTimer != null
-				? gameTimer.getElapsedSeconds()
-				: 0;
+	        boolean alreadyRanked = finished.stream()
+	                .anyMatch(f -> f.getColor().equals(p.getColor()));
 
-		long hours = durationSeconds / 3600;
-		long minutes = (durationSeconds % 3600) / 60;
-		long seconds = durationSeconds % 60;
+	        if (!alreadyRanked) {
+	            p.setFinishedGame(true);
+	            rankedPlayers.add(p);
+	        }
+	    }
 
-		String formattedDuration = String.format(
-				"%02d:%02d:%02d", hours, minutes, seconds);
+	    List<String> rankedNames = rankedPlayers.stream()
+	            .map(Player::getName)
+	            .toList();
 
-		StringBuilder summary = new StringBuilder("Game Over!\n\n");
+	    boolean historySaved =
+	            saveCompletedGameResult(rankedNames);
 
-		summary.append("Difficulty: ")
-				.append(gameState.getConfiguration().getDifficulty())
-				.append("\n");
+	    long durationSeconds = gameTimer != null
+	            ? gameTimer.getElapsedSeconds()
+	            : 0;
 
-		summary.append("Game Duration: ")
-				.append(formattedDuration)
-				.append("\n\n");
+	    String formattedDuration = String.format(
+	            "%02d:%02d:%02d",
+	            durationSeconds / 3600,
+	            (durationSeconds % 3600) / 60,
+	            durationSeconds % 60);
 
-		summary.append("Final Rankings:\n");
+	    // Notify existing observers that the game has ended.
+	    gameState.publishGameEnded(finished.get(0));
 
-		for (int i = 0; i < rankedNames.size(); i++) {
-			summary.append(i + 1)
-					.append(". ")
-					.append(rankedNames.get(i))
-					.append("\n");
-		}
+	    boolean backToSetup = GameResultsDialog.showResults(
+	            gameFrame,
+	            rankedPlayers,
+	            gameState.getConfiguration().getDifficulty(),
+	            formattedDuration,
+	            historySaved);
 
-		// Notify UI observers that the game has ended.
-		// Inform the user if the completed result could not be saved.
-		if (!historySaved) {
-			summary.append(
-					"\nWarning: Game results could not be saved to game history.");
-		}
-		gameState.publishGameEnded(finished.get(0));
+	    if (backToSetup) {
+	        WindowManager.switchTo(gameFrame, setupFrame);
+	        gameFrame.dispose();
+	    }
 
-		ExitConfirmation.showMessage(
-				gameFrame, "Game Finished!", summary.toString().trim());
-		return true;
+	    return true;
 	}
 
 	// Saves the completed game and reports whether saving succeeded.
