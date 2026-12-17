@@ -7,7 +7,6 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +19,8 @@ import javax.swing.SwingUtilities;
 
 import Model.BoardCreator;
 import Model.BoostDie;
+import Model.DiceRollOutcome;
+import Model.DiceRollStrategy;
 import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.GameResult;
@@ -249,48 +250,24 @@ public class GameController {
 
 	    Player rollingPlayer = turnManager.getActivePlayer();
 
-	    int stepsResult = stepsDie.roll();
-
 	    String difficulty =
 	            gameState.getConfiguration().getDifficulty().trim();
 
-	    boolean medium =
-	            "Medium".equalsIgnoreCase(difficulty);
+	    // Select the appropriate dice strategy for the current turn.
+	    DiceRollStrategy diceStrategy = DiceRollStrategy.forTurn(
+	            difficulty,
+	            turnManager.isSpecialUltraBoostTurnActive());
 
-	    boolean useUltraBoost =
-	            "Hard".equalsIgnoreCase(difficulty)
-	                    || turnManager.isSpecialUltraBoostTurnActive();
-
-	    Integer boostResult;
-	    int sharedSteps;
-
-	    if (useUltraBoost) {
-
-	        boostResult = ultraBoostDie.roll();
-
-	        sharedSteps = pieceMovement.calculateUltraBoostSteps(
-	                stepsResult,
-	                boostResult);
-
-	    } else if (medium) {
-
-	        boostResult = boostDie.roll();
-
-	        sharedSteps = pieceMovement.calculateMediumSteps(
-	                stepsResult,
-	                boostResult);
-
-	    } else {
-
-	        boostResult = null;
-
-	        sharedSteps =
-	                pieceMovement.calculateEasySteps(stepsResult);
-	    }
+	    // Generate the actual roll result once.
+	    DiceRollOutcome rollOutcome = diceStrategy.roll(
+	            stepsDie,
+	            boostDie,
+	            ultraBoostDie,
+	            pieceMovement);
 
 	    if (animate) {
 
-	        // Prevent applying an old dice roll to a new game.
+	        // Prevent applying an old roll to a new game.
 	        DicePanel currentDicePanel = dicePanel;
 
 	        TurnManager currentTurns = turnManager;
@@ -298,9 +275,9 @@ public class GameController {
 	        GameState currentState = gameState;
 
 	        dicePanel.animateRoll(
-	                stepsResult,
-	                boostResult,
-	                useUltraBoost,
+	                rollOutcome.stepsResult(),
+	                rollOutcome.boostResult(),
+	                rollOutcome.ultraBoost(),
 	                () -> {
 
 	                    if (!gameEnded
@@ -311,10 +288,8 @@ public class GameController {
 
 	                        completeDiceRoll(
 	                                rollingPlayer,
-	                                stepsResult,
-	                                boostResult,
-	                                sharedSteps,
-	                                useUltraBoost);
+	                                diceStrategy,
+	                                rollOutcome);
 	                    }
 	                });
 
@@ -322,35 +297,35 @@ public class GameController {
 
 	        completeDiceRoll(
 	                rollingPlayer,
-	                stepsResult,
-	                boostResult,
-	                sharedSteps,
-	                useUltraBoost);
+	                diceStrategy,
+	                rollOutcome);
 	    }
 	}
 
 	private void completeDiceRoll(
 	        Player rollingPlayer,
-	        int stepsResult,
-	        Integer boostResult,
-	        int sharedSteps,
-	        boolean useUltraBoost) {
+	        DiceRollStrategy diceStrategy,
+	        DiceRollOutcome rollOutcome) {
 
-	    if (useUltraBoost) {
+	    int stepsResult = rollOutcome.stepsResult();
+
+	    // Display the actual dice results.
+	    if (rollOutcome.ultraBoost()) {
 
 	        dicePanel.updateUltraBoostResults(
 	                stepsResult,
-	                boostResult,
-	                sharedSteps);
+	                rollOutcome.boostResult(),
+	                rollOutcome.sharedSteps());
 
 	    } else {
 
 	        dicePanel.updateDiceResults(
 	                stepsResult,
-	                boostResult,
-	                sharedSteps);
+	                rollOutcome.boostResult(),
+	                rollOutcome.sharedSteps());
 	    }
 
+	    // Handle a cancelled turn after three consecutive sixes.
 	    if (!turnManager.processDiceRoll(stepsResult)) {
 
 	        gameState.clearPendingDiceResult();
@@ -373,22 +348,8 @@ public class GameController {
 	        return;
 	    }
 
-	    if (useUltraBoost) {
-
-	        gameState.setPendingUltraBoostResults(
-	                stepsResult,
-	                boostResult);
-
-	    } else if (boostResult == null) {
-
-	        gameState.setPendingDiceResult(stepsResult);
-
-	    } else {
-
-	        gameState.setPendingDiceResults(
-	                stepsResult,
-	                boostResult);
-	    }
+	    // Apply the roll to the game state using the selected strategy.
+	    diceStrategy.applyToState(rollOutcome, gameState);
 
 	    if (turnManager.hasLegalMove(
 	            rollingPlayer,
