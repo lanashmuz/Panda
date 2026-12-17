@@ -44,7 +44,6 @@ public class DicePanel extends JPanel implements GameObserver {
     private IntConsumer onRoll;
 
     public DicePanel(GameController controller) {
-
         this(controller, false);
     }
 
@@ -57,27 +56,17 @@ public class DicePanel extends JPanel implements GameObserver {
         setLayout(new GridBagLayout());
 
         setBorder(
-                BorderFactory.createEmptyBorder(2, 7, 4, 7));
+                BorderFactory.createEmptyBorder(1, 7, 2, 7));
 
         activePlayerLabel = new JLabel(
                 "Active Player: Waiting...",
                 SwingConstants.CENTER);
 
         activePlayerLabel.setFont(
-                new Font(Font.SANS_SERIF, Font.BOLD, 18));
+                new Font(Font.SANS_SERIF, Font.BOLD, 16));
 
         activePlayerLabel.setForeground(
                 new Color(26, 58, 113));
-
-        JLabel title = new JLabel(
-                "ROLL RESULT",
-                SwingConstants.CENTER);
-
-        title.setFont(
-                new Font(Font.SANS_SERIF, Font.BOLD, 13));
-
-        title.setForeground(
-                new Color(72, 111, 158));
 
         diceResultLabel = new JLabel("-", SwingConstants.CENTER);
         boostResultLabel = new JLabel("-", SwingConstants.CENTER);
@@ -86,7 +75,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 diceResultLabel, boostResultLabel}) {
 
             label.setFont(
-                    new Font(Font.SANS_SERIF, Font.BOLD, 21));
+                    new Font(Font.SANS_SERIF, Font.BOLD, 19));
 
             label.setForeground(
                     new Color(31, 61, 107));
@@ -130,7 +119,6 @@ public class DicePanel extends JPanel implements GameObserver {
                 stepsFace));
 
         if (showBoost) {
-
             diceRow.add(boostBox);
         }
 
@@ -149,10 +137,10 @@ public class DicePanel extends JPanel implements GameObserver {
         rollButton = new BlueRollButton();
 
         rollButton.setFont(
-                new Font(Font.SANS_SERIF, Font.BOLD, 21));
+                new Font(Font.SANS_SERIF, Font.BOLD, 18));
 
         rollButton.setPreferredSize(
-                new Dimension(285, 54));
+                new Dimension(260, 42));
 
         rollButton.addActionListener(e -> {
 
@@ -171,34 +159,21 @@ public class DicePanel extends JPanel implements GameObserver {
         c.gridx = 0;
         c.weightx = 1;
         c.fill = GridBagConstraints.HORIZONTAL;
-        c.insets = new Insets(2, 0, 5, 0);
+        c.insets = new Insets(1, 0, 3, 0);
 
         c.gridy = 0;
-
         add(activePlayerLabel, c);
 
         c.gridy = 1;
-
-        add(title, c);
-
-        c.gridy = 2;
-
-        c.fill = showBoost
-                ? GridBagConstraints.HORIZONTAL
-                : GridBagConstraints.NONE;
-
+        c.fill = GridBagConstraints.NONE;
         add(diceRow, c);
 
-        c.gridy = 3;
-
+        c.gridy = 2;
         c.fill = GridBagConstraints.HORIZONTAL;
-
         add(movementLabel, c);
 
-        c.gridy = 4;
-
-        c.insets = new Insets(3, 0, 0, 0);
-
+        c.gridy = 3;
+        c.insets = new Insets(2, 0, 0, 0);
         add(rollButton, c);
     }
 
@@ -209,10 +184,10 @@ public class DicePanel extends JPanel implements GameObserver {
 
         JPanel box = new RoundedDiceBox();
 
-        box.setLayout(new BorderLayout(0, 2));
+        box.setLayout(new BorderLayout(0, 1));
 
         box.setBorder(
-                BorderFactory.createEmptyBorder(7, 6, 12, 6));
+                BorderFactory.createEmptyBorder(4, 6, 7, 6));
 
         JPanel heading = new JPanel();
 
@@ -231,7 +206,7 @@ public class DicePanel extends JPanel implements GameObserver {
         box.add(face, BorderLayout.CENTER);
 
         box.setPreferredSize(
-                new Dimension(118, 148));
+                new Dimension(112, 128));
 
         return box;
     }
@@ -254,11 +229,9 @@ public class DicePanel extends JPanel implements GameObserver {
                         : new Color(24, 137, 106));
 
         if (showBoost && boostBox.getParent() != diceRow) {
-
             diceRow.add(boostBox);
 
         } else if (!showBoost && boostBox.getParent() == diceRow) {
-
             diceRow.remove(boostBox);
         }
 
@@ -272,7 +245,6 @@ public class DicePanel extends JPanel implements GameObserver {
     }
 
     public boolean isRollAnimating() {
-
         return rollAnimation != null;
     }
 
@@ -305,7 +277,6 @@ public class DicePanel extends JPanel implements GameObserver {
         stepsFace.beginRoll(6, stepsResult);
 
         if (showBoost) {
-
             boostFace.beginRoll(
                     ultra ? 6 : 3,
                     boostResult);
@@ -328,7 +299,6 @@ public class DicePanel extends JPanel implements GameObserver {
             stepsFace.updateRoll(progress, false);
 
             if (showBoost) {
-
                 boostFace.updateRoll(progress, true);
             }
 
@@ -342,16 +312,13 @@ public class DicePanel extends JPanel implements GameObserver {
         });
 
         rollAnimation.setInitialDelay(0);
-
         rollAnimation.start();
     }
 
     private void stopRollAnimation() {
 
         if (rollAnimation != null) {
-
             rollAnimation.stop();
-
             rollAnimation = null;
         }
 
@@ -363,9 +330,7 @@ public class DicePanel extends JPanel implements GameObserver {
 
     @Override
     public void removeNotify() {
-
         stopRollAnimation();
-
         super.removeNotify();
     }
 
@@ -387,13 +352,11 @@ public class DicePanel extends JPanel implements GameObserver {
         } else if (event.getType() == GameEvent.Type.GAME_ENDED) {
 
             stopRollAnimation();
-
             setRollEnabled(false);
         }
     }
 
     public void updateDiceResultDisplay(int result) {
-
         updateDiceResults(result, null, result);
     }
 
@@ -431,7 +394,6 @@ public class DicePanel extends JPanel implements GameObserver {
                                 + " steps</center></html>");
 
         if (onRoll != null) {
-
             onRoll.accept(stepsResult);
         }
 
@@ -440,7 +402,6 @@ public class DicePanel extends JPanel implements GameObserver {
     }
 
     public void showUltraBoostCaption() {
-
         configureDice(true, true);
     }
 
@@ -459,7 +420,6 @@ public class DicePanel extends JPanel implements GameObserver {
                 String.valueOf(ultraBoostResult));
 
         stepsFace.setValue(stepsResult);
-
         boostFace.setValue(ultraBoostResult);
 
         movementLabel.setText(
@@ -470,7 +430,6 @@ public class DicePanel extends JPanel implements GameObserver {
                         + " steps</center></html>");
 
         if (onRoll != null) {
-
             onRoll.accept(stepsResult);
         }
 
@@ -487,7 +446,6 @@ public class DicePanel extends JPanel implements GameObserver {
     }
 
     public void setOnRoll(IntConsumer callback) {
-
         onRoll = callback;
     }
 
@@ -508,7 +466,6 @@ public class DicePanel extends JPanel implements GameObserver {
         private static final long serialVersionUID = 1L;
 
         private static final int[][] PIPS = {
-
                 {},
                 {4},
                 {0, 8},
@@ -520,17 +477,11 @@ public class DicePanel extends JPanel implements GameObserver {
 
         // Each face contains a normal and two local axes.
         private static final double[][][] FACES = {
-
                 {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}},
-
                 {{0, 0, -1}, {-1, 0, 0}, {0, 1, 0}},
-
                 {{1, 0, 0}, {0, 0, -1}, {0, 1, 0}},
-
                 {{-1, 0, 0}, {0, 0, 1}, {0, 1, 0}},
-
                 {{0, -1, 0}, {1, 0, 0}, {0, 0, 1}},
-
                 {{0, 1, 0}, {1, 0, 0}, {0, 0, -1}}
         };
 
@@ -541,9 +492,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 {1, 1, 2, 2, 3, 3};
 
         private int value;
-
         private Color pipColor;
-
         private boolean rolling;
 
         private int[] faceValues = SIX_SIDED_VALUES;
@@ -569,16 +518,12 @@ public class DicePanel extends JPanel implements GameObserver {
         }
 
         void setValue(int value) {
-
             this.value = value;
-
             repaint();
         }
 
         void setPipColor(Color color) {
-
             pipColor = color;
-
             repaint();
         }
 
@@ -597,7 +542,6 @@ public class DicePanel extends JPanel implements GameObserver {
             }
 
             rolling = true;
-
             value = result;
 
             faceValues = sides == 3
@@ -612,28 +556,20 @@ public class DicePanel extends JPanel implements GameObserver {
             if (sides == 3) {
 
                 if (result == 2) {
-
                     targetY = -Math.PI / 2;
 
                 } else if (result == 3) {
-
                     targetX = -Math.PI / 2;
                 }
 
             } else {
 
                 switch (result) {
-
                     case 2 -> targetX = -Math.PI / 2;
-
                     case 3 -> targetY = -Math.PI / 2;
-
                     case 4 -> targetY = Math.PI / 2;
-
                     case 5 -> targetX = Math.PI / 2;
-
                     case 6 -> targetX = Math.PI;
-
                     default -> { }
                 }
             }
@@ -708,11 +644,9 @@ public class DicePanel extends JPanel implements GameObserver {
                     RenderingHints.VALUE_ANTIALIAS_ON);
 
             if (rolling) {
-
                 paintRollingCube(g);
 
             } else {
-
                 paintRestingFace(g);
             }
 
@@ -733,7 +667,6 @@ public class DicePanel extends JPanel implements GameObserver {
             }
 
             double x = (getWidth() - size) / 2.0;
-
             double y = (getHeight() - size) / 2.0;
 
             // Shadow beneath the die.
@@ -822,7 +755,6 @@ public class DicePanel extends JPanel implements GameObserver {
             }
 
             double cx = getWidth() / 2.0;
-
             double cy = getHeight() / 2.0 - lift;
 
             double camera = 5.5;
@@ -857,7 +789,6 @@ public class DicePanel extends JPanel implements GameObserver {
                 double[] normal = rotate(FACES[i][0]);
 
                 if (camera * normal[2] > 1.0) {
-
                     visible.add(i);
                 }
             }
@@ -876,7 +807,6 @@ public class DicePanel extends JPanel implements GameObserver {
                 Path2D.Double polygon = new Path2D.Double();
 
                 double[][] corners = {
-
                         {-1, -1},
                         {1, -1},
                         {1, 1},
@@ -886,23 +816,19 @@ public class DicePanel extends JPanel implements GameObserver {
                 for (int i = 0; i < corners.length; i++) {
 
                     double[] point = project(
-
                             facePoint(
                                     face,
                                     corners[i][0],
                                     corners[i][1]),
-
                             cx,
                             cy,
                             scale,
                             camera);
 
                     if (i == 0) {
-
                         polygon.moveTo(point[0], point[1]);
 
                     } else {
-
                         polygon.lineTo(point[0], point[1]);
                     }
                 }
@@ -936,7 +862,6 @@ public class DicePanel extends JPanel implements GameObserver {
                 for (int pip : PIPS[faceValues[index]]) {
 
                     double u = (pip % 3 - 1) * 0.54;
-
                     double v = (pip / 3 - 1) * 0.54;
 
                     Path2D.Double dot = new Path2D.Double();
@@ -946,23 +871,19 @@ public class DicePanel extends JPanel implements GameObserver {
                         double angle = k * Math.PI * 2 / 18;
 
                         double[] point = project(
-
                                 facePoint(
                                         face,
                                         u + 0.17 * Math.cos(angle),
                                         v + 0.17 * Math.sin(angle)),
-
                                 cx,
                                 cy,
                                 scale,
                                 camera);
 
                         if (k == 0) {
-
                             dot.moveTo(point[0], point[1]);
 
                         } else {
-
                             dot.lineTo(point[0], point[1]);
                         }
                     }
@@ -1069,7 +990,6 @@ public class DicePanel extends JPanel implements GameObserver {
         private static final long serialVersionUID = 1L;
 
         RoundedDiceBox() {
-
             setOpaque(false);
         }
 
@@ -1142,7 +1062,6 @@ public class DicePanel extends JPanel implements GameObserver {
                     RenderingHints.VALUE_ANTIALIAS_ON);
 
             int w = getWidth();
-
             int h = getHeight();
 
             g.setColor(new Color(36, 73, 127, 37));
