@@ -4,6 +4,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -20,103 +21,188 @@ import Model.QuestionValidator;
 // Development tool for preparing an encrypted seed candidate.
 public class QuestionBankInitializer {
 
-	public static void main(String[] args) throws Exception {
+    public static void main(String[] args) throws Exception {
 
-		// Verify the project working directory.
-		if (!Files.isDirectory(Path.of("src")) || !Files.isRegularFile(Path.of(".classpath"))) {
-			throw new IllegalStateException("Run this tool from the Ludo project directory.");
-		}
+        // Verify the project working directory.
+        if (!Files.isDirectory(Path.of("src"))
+                || !Files.isRegularFile(Path.of(".classpath"))) {
+            throw new IllegalStateException(
+                    "Run this tool from the Ludo project directory.");
+        }
 
-		int expectedTotal = args.length == 0 ? 30 : Integer.parseInt(args[0]);
+        int expectedTotal = args.length == 0
+                ? 30 : Integer.parseInt(args[0]);
 
-		if (expectedTotal != 30 && expectedTotal != 40) {
-			throw new IllegalArgumentException("Expected count must be 30 or 40.");
-		}
+        if (expectedTotal != 30 && expectedTotal != 40) {
+            throw new IllegalArgumentException(
+                    "Expected count must be 30 or 40.");
+        }
 
-		// Load all questions from the external Excel file.
-		List<Question> questions;
+        boolean allowUpdates = args.length == 2
+                && "--allow-updates".equals(args[1]);
 
-		try (InputStream input = Files.newInputStream(Path.of("..", "question_Panda.xlsx"))) {
+        if (args.length > 2
+                || (args.length == 2 && !allowUpdates)) {
+            throw new IllegalArgumentException(
+                    "Invalid program arguments.");
+        }
 
-			questions = new ExcelQuestionAdapter(input).getAllQuestions();
-		}
+        // Load all questions from the external Excel file.
+        List<Question> questions;
 
-		// Validate each question and prevent duplicate IDs.
-		Set<String> ids = new HashSet<>();
+        try (InputStream input = Files.newInputStream(
+                Path.of("..", "question_Panda.xlsx"))) {
 
-		for (Question question : questions) {
+            questions = new ExcelQuestionAdapter(input).getAllQuestions();
+        }
 
-			QuestionValidator.validate(question);
+        // Validate each question and prevent duplicate IDs.
+        Set<String> ids = new HashSet<>();
 
-			if (!ids.add(question.getQuestionId())) {
-				throw new IllegalArgumentException("Duplicate question ID.");
-			}
-		}
+        for (Question question : questions) {
 
-		// Validate the expected bank size.
-		if (questions.size() != expectedTotal) {
-			throw new IllegalStateException("Incorrect question count.");
-		}
+            QuestionValidator.validate(question);
 
-		verifyDifficulty(questions, "Easy", expectedTotal == 30 ? 10 : 13);
+            if (!ids.add(question.getQuestionId())) {
+                throw new IllegalArgumentException(
+                        "Duplicate question ID.");
+            }
+        }
 
-		verifyDifficulty(questions, "Medium", expectedTotal == 30 ? 10 : 13);
+        // Validate the expected bank size.
+        if (questions.size() != expectedTotal) {
+            throw new IllegalStateException(
+                    "Incorrect question count.");
+        }
 
-		verifyDifficulty(questions, "Hard", expectedTotal == 30 ? 10 : 14);
+        verifyDifficulty(questions, "Easy",
+                expectedTotal == 30 ? 10 : 13);
 
-		// Use only the existing encryption key.
-		SecretKey key = EncryptionKeyFile.loadKey(Path.of("local-config", "questions.key"));
+        verifyDifficulty(questions, "Medium",
+                expectedTotal == 30 ? 10 : 14);
 
-		// Ensure every existing seed question is preserved.
-		String previousJson = EncryptionService.decrypt(Files.readAllBytes(Path.of("src", "questions_seed.enc")), key);
+        verifyDifficulty(questions, "Hard",
+                expectedTotal == 30 ? 10 : 13);
 
-		for (Question previous : new JsonQuestionAdapter(previousJson).getAllQuestions()) {
+        // Use only the existing encryption key.
+        SecretKey key = EncryptionKeyFile.loadKey(
+                Path.of("local-config", "questions.key"));
 
-			boolean preserved = questions.stream().anyMatch(current -> JsonQuestionAdapter.toJson(List.of(current))
-					.equals(JsonQuestionAdapter.toJson(List.of(previous))));
+        // Load the existing encrypted seed.
+        String previousJson = EncryptionService.decrypt(
+                Files.readAllBytes(
+                        Path.of("src", "questions_seed.enc")), key);
 
-			if (!preserved) {
-				throw new IllegalStateException("An existing question was changed or removed.");
-			}
-		}
+        List<Question> previousQuestions =
+                new JsonQuestionAdapter(previousJson).getAllQuestions();
 
-		// Encrypt the validated question bank.
-		String json = JsonQuestionAdapter.toJson(questions);
+        List<String> updatedIds = new ArrayList<>();
+        List<String> removedIds = new ArrayList<>();
 
-		byte[] encrypted = EncryptionService.encrypt(json, key);
+        // Verify that existing IDs are preserved.
+        // Allow content changes only when explicitly requested.
+        for (Question previous : previousQuestions) {
 
-		// Verify encryption and JSON conversion.
-		String restored = JsonQuestionAdapter
-				.toJson(new JsonQuestionAdapter(EncryptionService.decrypt(encrypted, key)).getAllQuestions());
+            Question current = questions.stream()
+                    .filter(q -> q.getQuestionId()
+                            .equals(previous.getQuestionId()))
+                    .findFirst()
+                    .orElse(null);
 
-		if (!json.equals(restored)) {
-			throw new IllegalStateException("Seed verification failed.");
-		}
+            if (current == null) {
+                removedIds.add(previous.getQuestionId());
+                continue;
+            }
 
-		// Never overwrite the original seed or active database.
-		Path candidate = Path.of("local-config", "questions_seed_" + expectedTotal + ".enc");
+            String previousData =
+                    JsonQuestionAdapter.toJson(List.of(previous));
 
-		Files.write(candidate, encrypted, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            String currentData =
+                    JsonQuestionAdapter.toJson(List.of(current));
 
-		System.out.println("PASS: " + expectedTotal + " questions validated");
+            if (!previousData.equals(currentData)) {
+                updatedIds.add(previous.getQuestionId());
+            }
+        }
 
-		System.out.println("PASS: Existing questions preserved");
+        // Never allow removal of existing question IDs.
+        if (!removedIds.isEmpty()) {
+            throw new IllegalStateException(
+                    "Existing question IDs were removed: " + removedIds);
+        }
 
-		System.out.println("PASS: Encryption and JSON round trip verified");
+        // Require explicit approval for content updates.
+        if (!updatedIds.isEmpty()) {
 
-		System.out.println("Candidate created: " + candidate);
-	}
+            System.out.println("Updated questions: " + updatedIds);
 
-	// Verifies the expected number of questions per difficulty.
-	private static void verifyDifficulty(List<Question> questions, String difficulty, int expected) {
+            if (!allowUpdates) {
+                throw new IllegalStateException(
+                        "Question updates require --allow-updates.");
+            }
 
-		long count = questions.stream().filter(question -> question.getDifficulty().trim().equalsIgnoreCase(difficulty))
-				.count();
+            System.out.println(
+                    "PASS: Question content updates allowed");
+        }
 
-		if (count != expected) {
-			throw new IllegalStateException("Incorrect count for " + difficulty);
-		}
+        System.out.println(
+                "PASS: All existing question IDs preserved");
 
-		System.out.println("PASS: " + difficulty + " - " + count);
-	}
+        System.out.println(
+                "New questions: "
+                        + (questions.size() - previousQuestions.size()));
+
+        // Encrypt the validated question bank.
+        String json = JsonQuestionAdapter.toJson(questions);
+
+        byte[] encrypted = EncryptionService.encrypt(json, key);
+
+        // Verify encryption and JSON conversion.
+        String restored = JsonQuestionAdapter.toJson(
+                new JsonQuestionAdapter(
+                        EncryptionService.decrypt(encrypted, key))
+                        .getAllQuestions());
+
+        if (!json.equals(restored)) {
+            throw new IllegalStateException(
+                    "Seed verification failed.");
+        }
+
+        // Never overwrite the original seed or active database.
+        Path candidate = Path.of(
+                "local-config",
+                "questions_seed_" + expectedTotal + ".enc");
+
+        Files.write(candidate, encrypted,
+                StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE);
+
+        System.out.println(
+                "PASS: " + expectedTotal + " questions validated");
+
+        System.out.println(
+                "PASS: Encryption and JSON round trip verified");
+
+        System.out.println("Candidate created: " + candidate);
+    }
+
+    // Verifies the expected number of questions per difficulty.
+    private static void verifyDifficulty(
+            List<Question> questions,
+            String difficulty,
+            int expected) {
+
+        long count = questions.stream()
+                .filter(question -> question.getDifficulty()
+                        .trim().equalsIgnoreCase(difficulty))
+                .count();
+
+        if (count != expected) {
+            throw new IllegalStateException(
+                    "Incorrect count for " + difficulty);
+        }
+
+        System.out.println(
+                "PASS: " + difficulty + " - " + count);
+    }
 }

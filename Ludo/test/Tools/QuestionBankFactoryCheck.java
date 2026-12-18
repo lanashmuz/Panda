@@ -11,111 +11,144 @@ import Model.AdminAuthenticationService;
 
 public class QuestionBankFactoryCheck {
 
-	public static void main(String[] args) throws Exception {
+    public static void main(String[] args) throws Exception {
 
-		String username = "testAdmin";
-		char[] password = "TestPassword123".toCharArray();
+        String username = "testAdmin";
+        char[] password = "TestPassword123".toCharArray();
 
-		byte[] salt = new byte[16];
+        byte[] salt = new byte[16];
 
-		byte[] passwordHash =
-		        AdminAuthenticationService.hashPassword(password, salt);
+        byte[] passwordHash =
+                AdminAuthenticationService.hashPassword(password, salt);
 
-		AdminAuthenticationService authentication =
-		        new AdminAuthenticationService(
-		                username, salt, passwordHash);
+        AdminAuthenticationService authentication =
+                new AdminAuthenticationService(
+                        username, salt, passwordHash);
 
-		if (!authentication.login(username, password)) {
-		    throw new AssertionError("Test administrator login failed.");
-		}
-		
-		Path originalKey = Path.of("local-config", "questions.key").toAbsolutePath();
+        if (!authentication.login(username, password)) {
+            throw new AssertionError(
+                    "Test administrator login failed.");
+        }
 
-		Path testDirectory = Files.createTempDirectory("question-bank-check-");
+        Path originalKey = Path.of(
+                "local-config", "questions.key").toAbsolutePath();
 
-		Path configDirectory = testDirectory.resolve("local-config");
+        Path testDirectory =
+                Files.createTempDirectory("question-bank-check-");
 
-		Path testKey = configDirectory.resolve("questions.key");
+        Path configDirectory =
+                testDirectory.resolve("local-config");
 
-		Path activePath = testDirectory.resolve("data").resolve("questions.enc");
+        Path testKey =
+                configDirectory.resolve("questions.key");
 
-		try {
+        Path activePath =
+                testDirectory.resolve("data").resolve("questions.enc");
 
-			// Prepare an isolated application directory.
-			Files.createDirectories(configDirectory);
-			Files.copy(originalKey, testKey);
+        try {
 
-			// Initialize the repository using the real seed.
-			EncryptedQuestionRepository repository = QuestionBankFactory.create(testDirectory, authentication);
+            // Prepare an isolated application directory.
+            Files.createDirectories(configDirectory);
+            Files.copy(originalKey, testKey);
 
-			verify(Files.exists(activePath), "Active question bank created");
+            // Initialize the repository using the real seed.
+            EncryptedQuestionRepository repository =
+                    QuestionBankFactory.create(
+                            testDirectory, authentication);
 
-			verify(repository.getAllQuestions().size() == 30, "Total questions: 30");
+            verify(Files.exists(activePath),
+                    "Active question bank created");
 
-			verify(repository.getQuestionsByDifficulty("Easy").size() == 10, "Easy questions: 10");
+            verify(repository.getAllQuestions().size() == 40,
+                    "Total questions: 40");
 
-			verify(repository.getQuestionsByDifficulty("Medium").size() == 10, "Medium questions: 10");
+            verify(repository.getQuestionsByDifficulty("Easy").size() == 13,
+                    "Easy questions: 13");
 
-			verify(repository.getQuestionsByDifficulty("Hard").size() == 10, "Hard questions: 10");
+            verify(repository.getQuestionsByDifficulty("Medium").size() == 14,
+                    "Medium questions: 14");
 
-			// Verify question selection and scoring using the encrypted repository.
-			QuestionService service = new QuestionService(repository);
+            verify(repository.getQuestionsByDifficulty("Hard").size() == 13,
+                    "Hard questions: 13");
 
-			String[] difficulties = { "Easy", "Medium", "Hard" };
+            // Verify question selection and scoring using
+            // the encrypted repository.
+            QuestionService service = new QuestionService(repository);
 
-			for (int i = 0; i < difficulties.length; i++) {
+            String[] difficulties = { "Easy", "Medium", "Hard" };
 
-				String difficulty = difficulties[i];
-				int expectedSteps = i + 1;
+            for (int i = 0; i < difficulties.length; i++) {
 
-				for (int j = 0; j < 30; j++) {
+                String difficulty = difficulties[i];
+                int expectedSteps = i + 1;
 
-					Question selected = service.getRandomQuestion(difficulty);
+                for (int j = 0; j < 30; j++) {
 
-					if (!selected.getDifficulty().equalsIgnoreCase(difficulty)
-							|| !repository.getQuestionsByDifficulty(difficulty).contains(selected)) {
+                    Question selected =
+                            service.getRandomQuestion(difficulty);
 
-						throw new AssertionError("Incorrect question selection.");
-					}
+                    if (!selected.getDifficulty()
+                            .equalsIgnoreCase(difficulty)
+                            || !repository
+                                    .getQuestionsByDifficulty(difficulty)
+                                    .contains(selected)) {
 
-					int correctIndex = selected.getCorrectAnswerIndex();
-					int wrongIndex = (correctIndex + 1) % 4;
+                        throw new AssertionError(
+                                "Incorrect question selection.");
+                    }
 
-					if (service.calculateMovementSteps(selected, correctIndex) != expectedSteps
-							|| service.calculateMovementSteps(selected, wrongIndex) != -expectedSteps) {
+                    int correctIndex =
+                            selected.getCorrectAnswerIndex();
 
-						throw new AssertionError("Incorrect movement calculation.");
-					}
-				}
+                    int wrongIndex = (correctIndex + 1) % 4;
 
-				System.out.println("PASS: Question selection and scoring - " + difficulty);
-			}
+                    if (service.calculateMovementSteps(
+                            selected, correctIndex) != expectedSteps
+                            || service.calculateMovementSteps(
+                                    selected, wrongIndex) != -expectedSteps) {
 
-			// Verify that the existing bank can be reopened.
-			EncryptedQuestionRepository reopened = QuestionBankFactory.create(testDirectory, authentication);
+                        throw new AssertionError(
+                                "Incorrect movement calculation.");
+                    }
+                }
 
-			verify(reopened.getAllQuestions().size() == 30, "Existing question bank reopened successfully");
+                System.out.println(
+                        "PASS: Question selection and scoring - "
+                                + difficulty);
+            }
 
-			System.out.println("All question bank initialization checks passed.");
+            // Verify that the existing bank can be reopened.
+            EncryptedQuestionRepository reopened =
+                    QuestionBankFactory.create(
+                            testDirectory, authentication);
 
-		} finally {
+            verify(reopened.getAllQuestions().size() == 40,
+                    "Existing question bank reopened successfully");
 
-			// Remove temporary files, including the copied key.
-			Files.deleteIfExists(activePath);
-			Files.deleteIfExists(activePath.resolveSibling("questions.enc.lock"));
-			Files.deleteIfExists(testDirectory.resolve("data"));
-			Files.deleteIfExists(testKey);
-			Files.deleteIfExists(configDirectory);
-			Files.deleteIfExists(testDirectory);
-		}
-	}
+            System.out.println(
+                    "All question bank initialization checks passed.");
 
-	private static void verify(boolean condition, String description) {
+        } finally {
 
-		if (!condition) {
-			throw new AssertionError("FAIL: " + description);
-		}
+            // Remove temporary files, including the copied key.
+            Files.deleteIfExists(activePath);
 
-		System.out.println("PASS: " + description);
-	}
+            Files.deleteIfExists(
+                    activePath.resolveSibling("questions.enc.lock"));
+
+            Files.deleteIfExists(testDirectory.resolve("data"));
+            Files.deleteIfExists(testKey);
+            Files.deleteIfExists(configDirectory);
+            Files.deleteIfExists(testDirectory);
+        }
+    }
+
+    private static void verify(boolean condition, String description) {
+
+        if (!condition) {
+            throw new AssertionError("FAIL: " + description);
+        }
+
+        System.out.println("PASS: " + description);
+    }
 }
