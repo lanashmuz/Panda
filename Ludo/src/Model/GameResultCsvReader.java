@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -26,8 +27,10 @@ public class GameResultCsvReader {
             + "1st_place_name,2nd_place_name,3rd_place_name,"
             + "4rd_place_name,game_duration(HH:MM:SS)";
 
-    private static final DateTimeFormatter TIMESTAMP_FORMAT =
-            DateTimeFormatter.ofPattern("dd/MM/uuuu;HH:mm:ss", Locale.ROOT);
+    // Shared with the writer; strict resolution rejects impossible calendar dates.
+    static final DateTimeFormatter TIMESTAMP_FORMAT =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu;HH:mm:ss", Locale.ROOT)
+                    .withResolverStyle(ResolverStyle.STRICT);
 
     private final Path filePath;
 
@@ -42,7 +45,13 @@ public class GameResultCsvReader {
      * @throws IOException if the file cannot be read or violates the CSV schema
      */
     public List<GameResult> readAll() throws IOException {
-        if (Files.notExists(filePath) || Files.size(filePath) == 0) {
+        if (Files.notExists(filePath)) {
+            return List.of();
+        }
+        if (!Files.isRegularFile(filePath)) {
+            throw new IOException("CSV history is not a regular file.");
+        }
+        if (Files.size(filePath) == 0) {
             return List.of();
         }
 
@@ -126,6 +135,9 @@ public class GameResultCsvReader {
         LocalDateTime timestamp;
         try {
             timestamp = LocalDateTime.parse(cols.get(2).trim(), TIMESTAMP_FORMAT);
+            if (timestamp.getYear() < 1 || timestamp.getYear() > 9999) {
+                throw new IOException("Timestamp year is outside the four-digit calendar range.");
+            }
         } catch (DateTimeParseException e) {
             throw new IOException("Invalid timestamp format: " + cols.get(2), e);
         }
@@ -157,6 +169,7 @@ public class GameResultCsvReader {
         List<String> columns = new ArrayList<>();
         StringBuilder field = new StringBuilder();
         boolean inQuotes = false;
+        boolean closedQuote = false;
 
         for (int i = 0; i < record.length(); i++) {
             char c = record.charAt(i);
@@ -167,11 +180,15 @@ public class GameResultCsvReader {
                         i++;
                     } else {
                         inQuotes = false;
+                        closedQuote = true;
                     }
                 } else {
                     field.append(c);
                 }
             } else {
+                if (closedQuote && c != ',') {
+                    throw new IOException("Unexpected character after closing CSV quote.");
+                }
                 if (c == '"') {
                     if (field.length() != 0) {
                         throw new IOException("Unexpected quote inside unquoted CSV field.");
@@ -180,6 +197,7 @@ public class GameResultCsvReader {
                 } else if (c == ',') {
                     columns.add(field.toString());
                     field.setLength(0);
+                    closedQuote = false;
                 } else {
                     field.append(c);
                 }
@@ -194,10 +212,11 @@ public class GameResultCsvReader {
     }
 
     private long parseDuration(String text) throws IOException {
-        String[] parts = text.split(":");
-        if (parts.length != 3) {
+        // Hours may grow beyond two digits; minutes and seconds must have two digits.
+        if (!text.matches("[0-9]{2,}:[0-9]{2}:[0-9]{2}")) {
             throw new IOException("Invalid duration format: " + text);
         }
+        String[] parts = text.split(":", -1);
         try {
             long hours = Long.parseLong(parts[0]);
             long minutes = Long.parseLong(parts[1]);
@@ -205,9 +224,10 @@ public class GameResultCsvReader {
             if (hours < 0 || minutes < 0 || minutes >= 60 || seconds < 0 || seconds >= 60) {
                 throw new IOException("Out-of-range duration values: " + text);
             }
-            return hours * 3600 + minutes * 60 + seconds;
-        } catch (NumberFormatException e) {
-            throw new IOException("Non-numeric duration: " + text, e);
+            return Math.addExact(Math.multiplyExact(hours, 3600),
+                    minutes * 60 + seconds);
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw new IOException("Duration exceeds the supported range: " + text, e);
         }
     }
 }
