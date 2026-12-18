@@ -161,12 +161,20 @@ public class GameController {
 
         gameFrame.setOnBackToMainMenu(() -> {
 
-            if (!movementInProgress && !dicePanel.isRollAnimating()) {
-
-                WindowManager.switchTo(gameFrame, setupFrame);
-
-                gameFrame.dispose();
+            // Keep the existing input lock during dice and movement animations.
+            if (movementInProgress || dicePanel.isRollAnimating()) {
+                return;
             }
+
+            if (!gameEnded && !ExitConfirmation.confirmLeaveGame(currentFrame)) {
+                return;
+            }
+
+            // Leaving an unfinished game never calls the history save path.
+            clockRefresh.stop();
+            currentTimer.stop();
+            WindowManager.switchTo(currentFrame, setupFrame);
+            currentFrame.dispose();
         });
 
         initializeGame(configuration.getPlayers());
