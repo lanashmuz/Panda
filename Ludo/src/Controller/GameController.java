@@ -390,6 +390,7 @@ public class GameController {
             gameState.clearPendingDiceResult();
 
             dicePanel.showRollCancelled();
+            syncDiceDisplayForCurrentTurn();
 
             String skipNote = formatTurnNotice(
                     turnManager.consumeLastTurnNotice());
@@ -451,6 +452,7 @@ public class GameController {
         gameState.clearPendingDiceResult();
 
         turnManager.finalizeTurn(stepsResult);
+        syncDiceDisplayForCurrentTurn();
 
         String skipNote = formatTurnNotice(
                 turnManager.consumeLastTurnNotice());
@@ -799,6 +801,7 @@ public class GameController {
 
         // Finalize the turn after all landing effects are complete.
         turnManager.finalizeTurn(usedStepsResult);
+        syncDiceDisplayForCurrentTurn();
 
         String skipNote = formatTurnNotice(
                 turnManager.consumeLastTurnNotice());
@@ -1039,6 +1042,19 @@ public class GameController {
         return notice == null || notice.isBlank()
                 ? ""
                 : " (" + notice + ")";
+    }
+
+    // A special turn can begin or end without changing the active player.
+    private void syncDiceDisplayForCurrentTurn() {
+        if (gameState == null || turnManager == null || dicePanel == null) {
+            return;
+        }
+
+        String difficulty = gameState.getConfiguration().getDifficulty().trim();
+        boolean ultra = "Hard".equalsIgnoreCase(difficulty)
+                || turnManager.isSpecialUltraBoostTurnActive();
+
+        dicePanel.setUltraBoostTurnDisplay(ultra);
     }
 
     private void initializeActivePlayerUI() {

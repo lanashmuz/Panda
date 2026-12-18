@@ -40,6 +40,7 @@ public class DicePanel extends JPanel implements GameObserver {
     private final DiceFace boostFace =
             new DiceFace(new Color(24, 137, 106));
 
+    private boolean ultraBoostDisplayed;
     private Timer rollAnimation;
     private IntConsumer onRoll;
 
@@ -214,6 +215,8 @@ public class DicePanel extends JPanel implements GameObserver {
     private void configureDice(
             boolean showBoost,
             boolean ultra) {
+
+        ultraBoostDisplayed = ultra;
 
         boostCaptionLabel.setText(
                 ultra ? "ULTRABOOST" : "BOOST");
@@ -401,8 +404,30 @@ public class DicePanel extends JPanel implements GameObserver {
         repaint();
     }
 
+    // Synchronizes the displayed die type before the next roll.
+    public void setUltraBoostTurnDisplay(boolean ultra) {
+        if (ultraBoostDisplayed == ultra) {
+            return;
+        }
+
+        configureDice(defaultShowBoost || ultra, ultra);
+
+        // Clear the previous results only when the die type changes.
+        diceResultLabel.setText("-");
+        boostResultLabel.setText("-");
+        stepsFace.setValue(0);
+        boostFace.setValue(0);
+
+        movementLabel.setText(defaultShowBoost || ultra
+                ? "<html><center>Shared path: -<br>Home path: -</center></html>"
+                : "Move: -");
+
+        revalidate();
+        repaint();
+    }
+
     public void showUltraBoostCaption() {
-        configureDice(true, true);
+        setUltraBoostTurnDisplay(true);
     }
 
     public void updateUltraBoostResults(
