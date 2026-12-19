@@ -161,12 +161,20 @@ public class GameController {
 
         gameFrame.setOnBackToMainMenu(() -> {
 
-            if (!movementInProgress && !dicePanel.isRollAnimating()) {
-
-                WindowManager.switchTo(gameFrame, setupFrame);
-
-                gameFrame.dispose();
+            // Keep the existing input lock during dice and movement animations.
+            if (movementInProgress || dicePanel.isRollAnimating()) {
+                return;
             }
+
+            if (!gameEnded && !ExitConfirmation.confirmLeaveGame(currentFrame)) {
+                return;
+            }
+
+            // Leaving an unfinished game never calls the history save path.
+            clockRefresh.stop();
+            currentTimer.stop();
+            WindowManager.switchTo(currentFrame, setupFrame);
+            currentFrame.dispose();
         });
 
         initializeGame(configuration.getPlayers());
@@ -390,6 +398,7 @@ public class GameController {
             gameState.clearPendingDiceResult();
 
             dicePanel.showRollCancelled();
+            syncDiceDisplayForCurrentTurn();
 
             String skipNote = formatTurnNotice(
                     turnManager.consumeLastTurnNotice());
@@ -451,6 +460,7 @@ public class GameController {
         gameState.clearPendingDiceResult();
 
         turnManager.finalizeTurn(stepsResult);
+        syncDiceDisplayForCurrentTurn();
 
         String skipNote = formatTurnNotice(
                 turnManager.consumeLastTurnNotice());
@@ -799,6 +809,7 @@ public class GameController {
 
         // Finalize the turn after all landing effects are complete.
         turnManager.finalizeTurn(usedStepsResult);
+        syncDiceDisplayForCurrentTurn();
 
         String skipNote = formatTurnNotice(
                 turnManager.consumeLastTurnNotice());
@@ -1039,6 +1050,19 @@ public class GameController {
         return notice == null || notice.isBlank()
                 ? ""
                 : " (" + notice + ")";
+    }
+
+    // A special turn can begin or end without changing the active player.
+    private void syncDiceDisplayForCurrentTurn() {
+        if (gameState == null || turnManager == null || dicePanel == null) {
+            return;
+        }
+
+        String difficulty = gameState.getConfiguration().getDifficulty().trim();
+        boolean ultra = "Hard".equalsIgnoreCase(difficulty)
+                || turnManager.isSpecialUltraBoostTurnActive();
+
+        dicePanel.setUltraBoostTurnDisplay(ultra);
     }
 
     private void initializeActivePlayerUI() {

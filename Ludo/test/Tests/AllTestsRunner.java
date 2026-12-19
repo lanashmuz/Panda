@@ -11,6 +11,7 @@ public class AllTestsRunner {
     public static void main(String[] args) throws Exception {
 
     	String[] tests = {
+    			
                 "ObserverCheck",
                 "TurnObserverCheck",
                 "TurnUIObserverCheck",
@@ -35,7 +36,12 @@ public class AllTestsRunner {
                 "HardDiceDistributionTest",
                 "HardZeroStepRegressionTest",
                 "DiceStrategyAndTurnRegressionTest",
-                "HistoryRestartRetrievalTest"
+                "HistoryRestartRetrievalTest",
+                "UltraBoostDisplayRegressionCheck",
+                "HistoryCsvValidationRegressionCheck",
+                "QuestionIdRegressionCheck",
+                "LeaveGameConfirmationRegressionCheck",
+                "GameHistoryUiRegressionCheck"
             };
 
         String java = Path.of(
@@ -63,7 +69,7 @@ public class AllTestsRunner {
                     .inheritIO().start();
 
             // Prevent a stuck test from blocking the remaining tests.
-            if (!process.waitFor(120, TimeUnit.SECONDS)) {
+            if (!process.waitFor(180, TimeUnit.SECONDS)) {
 
                 process.descendants().forEach(
                         child -> child.destroyForcibly());

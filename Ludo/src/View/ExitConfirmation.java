@@ -1,4 +1,3 @@
-
 package View;
 
 import java.awt.BorderLayout;
@@ -41,6 +40,14 @@ public final class ExitConfirmation {
 				gameInProgress ? "Your current game progress will be lost." : null, true);
 	}
 
+	/** Confirms leaving an unfinished game and returning to Game Setup. */
+	public static boolean confirmLeaveGame(Component parent) {
+		return showDialog(parent, "Leave current game?",
+				"Are you sure you want to return to Game Setup?",
+				"Your progress will be lost.\nThis game will not be saved to Game History.",
+				true, NAVY, false, "Continue Playing", "Leave Game");
+	}
+
 	/** Displays a themed warning dialog with a single OK button. */
 	public static void showWarning(Component parent, String title, String message) {
 		showDialog(parent, title, message, null, false);
@@ -74,6 +81,14 @@ public final class ExitConfirmation {
 
 	private static boolean showDialog(Component parent, String titleText, String messageText, String warningText,
 			boolean exitConfirmation, Color titleColor, boolean answerFeedback) {
+
+		return showDialog(parent, titleText, messageText, warningText, exitConfirmation,
+				titleColor, answerFeedback, "Cancel", "Exit");
+	}
+
+	private static boolean showDialog(Component parent, String titleText, String messageText, String warningText,
+			boolean exitConfirmation, Color titleColor, boolean answerFeedback,
+			String cancelLabel, String confirmLabel) {
 
 		Window owner = parent instanceof Window ? (Window) parent : SwingUtilities.getWindowAncestor(parent);
 		JDialog dialog = new JDialog(owner, Dialog.ModalityType.APPLICATION_MODAL);
@@ -155,11 +170,13 @@ public final class ExitConfirmation {
 		if (warningText != null) {
 			message.add(Box.createVerticalStrut(10));
 
-			JLabel warning = new JLabel(warningText);
-			warning.setForeground(new Color(190, 58, 69));
-			warning.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
-			warning.setAlignmentX(Component.LEFT_ALIGNMENT);
-			message.add(warning);
+			for (String line : warningText.split("\\R")) {
+				JLabel warning = new JLabel(line);
+				warning.setForeground(new Color(190, 58, 69));
+				warning.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+				warning.setAlignmentX(Component.LEFT_ALIGNMENT);
+				message.add(warning);
+			}
 		}
 
 		content.add(message, BorderLayout.CENTER);
@@ -169,9 +186,9 @@ public final class ExitConfirmation {
 		actions.setOpaque(false);
 
 		if (exitConfirmation) {
-			JButton cancelButton = styledButton("Cancel", new Color(67, 157, 246), new Color(17, 104, 208));
+			JButton cancelButton = styledButton(cancelLabel, new Color(67, 157, 246), new Color(17, 104, 208));
 
-			JButton exitButton = styledButton("Exit", new Color(241, 105, 111), new Color(209, 55, 68));
+			JButton exitButton = styledButton(confirmLabel, new Color(241, 105, 111), new Color(209, 55, 68));
 
 			cancelButton.addActionListener(e -> dialog.dispose());
 
@@ -215,7 +232,7 @@ public final class ExitConfirmation {
 
 		dialog.setLocationRelativeTo(parent);
 
-		// Enter defaults to Cancel; Escape also dismisses safely.
+		// Enter defaults to the safe action; Escape also dismisses safely.
 		dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
 				KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
 
@@ -241,7 +258,6 @@ public final class ExitConfirmation {
 			}
 		};
 
-		button.setPreferredSize(new Dimension(128, 43));
 		button.setOpaque(false);
 		button.setContentAreaFilled(false);
 		button.setBorderPainted(false);
@@ -249,6 +265,12 @@ public final class ExitConfirmation {
 		button.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
 		button.setForeground(Color.WHITE);
 		button.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
+
+		// Keep longer confirmation labels fully visible.
+		int labelWidth = button.getFontMetrics(button.getFont()).stringWidth(label);
+		int horizontalInsets = button.getInsets().left + button.getInsets().right;
+		button.setPreferredSize(new Dimension(
+				Math.max(128, labelWidth + horizontalInsets + 8), 43));
 		button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
 		return button;

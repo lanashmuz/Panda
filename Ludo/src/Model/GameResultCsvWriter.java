@@ -1,13 +1,10 @@
-
 package Model;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -22,12 +19,6 @@ import java.nio.channels.SeekableByteChannel;
  * and prevents duplicate game IDs.
  */
 public class GameResultCsvWriter {
-
-	private static final String HEADER = "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),"
-			+ "1st_place_name,2nd_place_name,3rd_place_name," + "4rd_place_name,game_duration(HH:MM:SS)";
-
-	private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu;HH:mm:ss",
-			Locale.ROOT);
 
 	private final Path filePath;
 
@@ -52,30 +43,28 @@ public class GameResultCsvWriter {
 
 		Objects.requireNonNull(result, "Game result cannot be null.");
 
-		Path parent = filePath.toAbsolutePath().getParent();
+		// Fully validate every stored record before touching the file.
 
-		if (parent != null) {
-			Files.createDirectories(parent);
-		}
-
-		boolean newFile = Files.notExists(filePath) || Files.size(filePath) == 0;
-
-		/*
-		 * Read existing game IDs and validate the CSV history before writing a new
-		 * result.
-		 */
 		Set<Long> existingIds = readStoredGameIds();
 
 		if (existingIds.contains(result.getGameId())) {
 			throw new IOException("Game ID already exists: " + result.getGameId());
 		}
 
+		// The new result must also be representable in the official CSV format.
+		int year = result.getTimestamp().getYear();
+		if (year < 1 || year > 9999) {
+			throw new IOException("Timestamp year is outside the four-digit calendar range.");
+		}
+
+		boolean newFile = Files.notExists(filePath) || Files.size(filePath) == 0;
+
 		// Prepare the eight columns required by the official schema.
 		List<String> columns = new ArrayList<>();
 
 		columns.add(Long.toString(result.getGameId()));
 		columns.add(result.getDifficulty());
-		columns.add(TIMESTAMP_FORMAT.format(result.getTimestamp()));
+		columns.add(GameResultCsvReader.TIMESTAMP_FORMAT.format(result.getTimestamp()));
 
 		List<String> players = result.getRankedPlayerNames();
 
@@ -88,14 +77,18 @@ public class GameResultCsvWriter {
 		StringBuilder content = new StringBuilder();
 
 		if (newFile) {
-			content.append(HEADER).append('\n');
+			content.append(GameResultCsvReader.HEADER).append('\n');
 		} else if (!endsWithLineBreak()) {
 			content.append('\n');
 		}
 
 		content.append(String.join(",", columns)).append('\n');
 
-		// Append the result without deleting previous game records.
+		// Only now create a missing directory and append the validated result.
+		Path parent = filePath.toAbsolutePath().getParent();
+		if (parent != null) {
+			Files.createDirectories(parent);
+		}
 		Files.writeString(filePath, content, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
 				StandardOpenOption.APPEND);
 	}
@@ -156,80 +149,14 @@ public class GameResultCsvWriter {
 	}
 
 	/**
-	 * Reads existing game IDs from the CSV history. Validates the header, game IDs,
-	 * and quoted fields. Supports quoted CSV fields spanning multiple lines.
-	 *
-	 * @return a set containing all stored game IDs
-	 * @throws IOException if the history is invalid or cannot be read
+	 * Uses the same full schema and value validation as the history reader.
+	 * A malformed record anywhere in the file prevents ID allocation or append.
 	 */
 	private Set<Long> readStoredGameIds() throws IOException {
-
 		Set<Long> ids = new HashSet<>();
-
-		if (Files.notExists(filePath) || Files.size(filePath) == 0) {
-			return ids;
+		for (GameResult stored : new GameResultCsvReader(filePath).readAll()) {
+			ids.add(stored.getGameId());
 		}
-
-		try (BufferedReader reader = Files.newBufferedReader(filePath, StandardCharsets.UTF_8)) {
-
-			if (!HEADER.equals(reader.readLine())) {
-				throw new IOException("CSV header does not match the expected schema.");
-			}
-
-			boolean insideQuotes = false;
-			String line;
-
-			while ((line = reader.readLine()) != null) {
-
-				/*
-				 * A new CSV record begins only when the reader is not inside a quoted multiline
-				 * field.
-				 */
-				if (!insideQuotes && !line.isBlank()) {
-
-					int separator = line.indexOf(',');
-
-					if (separator <= 0) {
-						throw new IOException("Invalid CSV record.");
-					}
-
-					long id;
-
-					try {
-						id = Long.parseLong(line.substring(0, separator));
-					} catch (NumberFormatException e) {
-						throw new IOException("Invalid game ID.", e);
-					}
-
-					if (id <= 0) {
-						throw new IOException("Invalid game ID.");
-					}
-
-					// Reject duplicate IDs already present in history.
-					if (!ids.add(id)) {
-						throw new IOException("Duplicate game ID in CSV history: " + id);
-					}
-				}
-
-				// Track quoted fields that may span multiple lines.
-				for (int i = 0; i < line.length(); i++) {
-
-					if (line.charAt(i) == '"') {
-
-						if (insideQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
-							i++;
-						} else {
-							insideQuotes = !insideQuotes;
-						}
-					}
-				}
-			}
-
-			if (insideQuotes) {
-				throw new IOException("Invalid CSV history.");
-			}
-		}
-
 		return ids;
 	}
 

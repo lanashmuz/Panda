@@ -1,6 +1,7 @@
 package Controller;
 
 import java.io.IOException;
+import java.math.BigInteger;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -81,21 +82,27 @@ public class AdminController {
         }
     }
     
+    // Finds the highest numeric question ID, independent of its zero padding.
     private String generateQuestionId() {
 
-        int number = 1;
+        BigInteger highest = BigInteger.ZERO;
 
-        while (true) {
+        for (Question question : repository.getAllQuestions()) {
 
-            String id = String.format(
-                    Locale.ROOT, "Q%03d", number);
+            String id = question.getQuestionId().trim();
 
-            if (repository.getQuestionById(id).isEmpty()) {
-                return id;
+            // Include existing IDs such as Q01, Q001 and Q100.
+            if (id.matches("(?i)Q[0-9]+")) {
+
+                BigInteger number = new BigInteger(id.substring(1));
+
+                highest = highest.max(number);
             }
-
-            number++;
         }
+
+        // Preserve the existing Q01 format and continue beyond Q99.
+        return String.format(Locale.ROOT, "Q%02d",
+                highest.add(BigInteger.ONE));
     }
     
     private boolean openAddQuestion(
