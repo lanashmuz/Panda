@@ -1,40 +1,38 @@
-
 package ModelTests;
 
 import static org.junit.Assert.*;
 
+import java.util.HexFormat;
+
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Test;
 
 import Model.AdminAuthenticationService;
 
-/**
- * Unit tests for administrator authentication
- * and session management.
- */
+/** Unit tests for administrator authentication and session management. */
 public class AdminAuthenticationServiceTest {
 
-    // Test credentials - not real administrator credentials.
+    // Synthetic test credentials, not the application's actual credentials.
     private static final String USERNAME = "testAdmin";
     private static final String PASSWORD = "TestPassword123";
     private static final byte[] SALT = new byte[16];
 
-    private static byte[] passwordHash;
+    // Independent PBKDF2-HMAC-SHA256 test vector
+    // (600,000 iterations, 256 bits).
+    private static final byte[] EXPECTED_HASH = HexFormat.of().parseHex(
+            "b25f008322c834d7c0d50f4f849bf6b21f2794e802f7b3b8a8d72c141a346130");
+
     private AdminAuthenticationService service;
 
-    // Initialize shared test data once.
-    @BeforeClass
-    public static void initializeHash() {
-        passwordHash = AdminAuthenticationService.hashPassword(
-                PASSWORD.toCharArray(), SALT);
-    }
-
-    // Create a fresh fixture before each test.
     @Before
     public void setUp() {
         service = new AdminAuthenticationService(
-                USERNAME, SALT, passwordHash);
+                USERNAME, SALT, EXPECTED_HASH);
+    }
+
+    private void loginAsAdmin() {
+        service.login(USERNAME, PASSWORD.toCharArray());
+        service.requireAuthenticated();
     }
 
     // UT-AUTH-01
@@ -105,7 +103,7 @@ public class AdminAuthenticationServiceTest {
     // UT-AUTH-10
     @Test
     public void testLogout() {
-        assertTrue(service.login(USERNAME, PASSWORD.toCharArray()));
+        loginAsAdmin();
         service.logout();
 
         assertFalse("Logout should revoke authentication",
@@ -113,23 +111,27 @@ public class AdminAuthenticationServiceTest {
     }
 
     // UT-AUTH-11
-    @Test(expected = SecurityException.class)
+    @Test
     public void testUnauthorizedAccess() {
-        service.requireAuthenticated();
+        assertThrows(SecurityException.class,
+                service::requireAuthenticated);
     }
 
     // UT-AUTH-12
     @Test
     public void testAuthorizedAccess() {
-        assertTrue(service.login(USERNAME, PASSWORD.toCharArray()));
+        assertTrue("Login is required for this scenario",
+                service.login(USERNAME, PASSWORD.toCharArray()));
+
+        // The test fails if this call unexpectedly throws
+        // a SecurityException.
         service.requireAuthenticated();
     }
 
     // UT-AUTH-13
     @Test
     public void testFailedLoginRevokesAuthentication() {
-        assertTrue(service.login(USERNAME, PASSWORD.toCharArray()));
-
+        loginAsAdmin();
         service.login(USERNAME, "wrongPassword".toCharArray());
 
         assertFalse("Failed login should revoke authentication",
@@ -137,11 +139,46 @@ public class AdminAuthenticationServiceTest {
     }
 
     // UT-AUTH-14
-    @Test(expected = SecurityException.class)
+    @Test
     public void testAccessAfterLogout() {
-        assertTrue(service.login(USERNAME, PASSWORD.toCharArray()));
+        loginAsAdmin();
         service.logout();
 
-        service.requireAuthenticated();
+        assertThrows(SecurityException.class,
+                service::requireAuthenticated);
+    }
+
+    // UT-AUTH-15: Reject a blank username in the authentication configuration.
+    @Test
+    public void testRejectsBlankConfiguredUsername() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new AdminAuthenticationService(
+                        " ", SALT, EXPECTED_HASH));
+    }
+
+    // UT-AUTH-16: A 15-byte salt is immediately below the accepted minimum.
+    @Test
+    public void testRejectsShortSalt() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new AdminAuthenticationService(
+                        USERNAME, new byte[15], EXPECTED_HASH));
+    }
+
+    // UT-AUTH-17: A 31-byte hash violates the required 32-byte length.
+    @Test
+    public void testRejectsIncorrectHashLength() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new AdminAuthenticationService(
+                        USERNAME, SALT, new byte[31]));
+    }
+
+    // UT-AUTH-18: Verify the exact derived hash against an independent test vector.
+    @Test
+    public void testPasswordHashMatchesKnownVector() {
+        byte[] actualHash = AdminAuthenticationService.hashPassword(
+                PASSWORD.toCharArray(), SALT);
+
+        assertArrayEquals("Derived password hash must match the expected bytes",
+                EXPECTED_HASH, actualHash);
     }
 }
