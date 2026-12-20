@@ -20,6 +20,7 @@ public final class AdminLoginDialog {
         JDialog dialog = new JDialog(
                 parent, "Administrator Login", true);
 
+        AdminTheme.applyWindowIcon(dialog);
         dialog.setDefaultCloseOperation(
                 JDialog.DISPOSE_ON_CLOSE);
 
@@ -27,9 +28,8 @@ public final class AdminLoginDialog {
 
         boolean[] authenticated = {false};
 
-        // Bamboo background
-        JPanel background = new BambooPanel();
-        background.setLayout(new GridBagLayout());
+        // Shared Panda Ludo sky background
+        JPanel background = new AdminTheme.SkyPanel(new GridBagLayout());
         background.setBorder(
                 BorderFactory.createEmptyBorder(24, 55, 24, 55));
 
@@ -38,7 +38,7 @@ public final class AdminLoginDialog {
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBorder(
                 BorderFactory.createEmptyBorder(24, 28, 24, 28));
-        card.setPreferredSize(new Dimension(340, 440));
+        // Let pack() determine height from the actual fonts and controls.
 
         // Existing Panda image
         URL logoUrl = AdminLoginDialog.class.getResource(
@@ -53,14 +53,6 @@ public final class AdminLoginDialog {
             logo.setAlignmentX(Component.CENTER_ALIGNMENT);
             card.add(logo);
         }
-
-        card.add(Box.createVerticalStrut(8));
-
-        JLabel brand = new JLabel("PANDA LUDO");
-        brand.setFont(AdminTheme.LABEL_FONT);
-        brand.setForeground(AdminTheme.ACCENT);
-        brand.setAlignmentX(Component.CENTER_ALIGNMENT);
-        card.add(brand);
 
         card.add(Box.createVerticalStrut(8));
 
@@ -83,8 +75,8 @@ public final class AdminLoginDialog {
         card.add(Box.createVerticalStrut(20));
 
         // Login fields
-        JTextField usernameField = new JTextField();
-        JPasswordField passwordField = new JPasswordField();
+        JTextField usernameField = new JTextField(20);
+        JPasswordField passwordField = new JPasswordField(20);
 
         AdminTheme.styleField(usernameField);
         AdminTheme.styleField(passwordField);
@@ -120,7 +112,8 @@ public final class AdminLoginDialog {
 
         JPanel buttons = new JPanel(new GridLayout(1, 2, 10, 0));
         buttons.setOpaque(false);
-        buttons.setMaximumSize(new Dimension(400, 42));
+        buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
+        buttons.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         buttons.add(cancelButton);
         buttons.add(loginButton);
@@ -216,6 +209,12 @@ public final class AdminLoginDialog {
         }
 
         @Override
+        public Dimension getPreferredSize() {
+            Dimension preferred = super.getPreferredSize();
+            return new Dimension(Math.max(370, preferred.width), preferred.height);
+        }
+
+        @Override
         protected void paintComponent(Graphics g) {
 
             super.paintComponent(g);
@@ -240,50 +239,4 @@ public final class AdminLoginDialog {
         }
     }
 
-    // Decorative bamboo background
-    private static class BambooPanel extends JPanel {
-
-        BambooPanel() {
-            setBackground(AdminTheme.BACKGROUND);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-
-            super.paintComponent(g);
-
-            Graphics2D g2 = (Graphics2D) g.create();
-
-            g2.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            g2.setComposite(AlphaComposite.getInstance(
-                    AlphaComposite.SRC_OVER, 0.24f));
-
-            int[] positions = {
-                    16, 40, getWidth() - 40, getWidth() - 16
-            };
-
-            for (int x : positions) {
-
-                g2.setColor(AdminTheme.ACCENT);
-                g2.fillRoundRect(
-                        x, -10, 8, getHeight() + 20, 5, 5);
-
-                for (int y = 35; y < getHeight(); y += 65) {
-
-                    g2.setColor(AdminTheme.PRIMARY);
-                    g2.fillRoundRect(x - 2, y, 12, 4, 3, 3);
-
-                    g2.setColor(AdminTheme.ACCENT);
-
-                    g2.fillOval(x - 22, y - 15, 25, 9);
-                    g2.fillOval(x + 5, y - 25, 25, 9);
-                }
-            }
-
-            g2.dispose();
-        }
-    }
 }
