@@ -1,4 +1,3 @@
-
 package View;
 
 import java.awt.*;
@@ -35,6 +34,7 @@ public final class QuestionManagerDialog {
         JDialog dialog = new JDialog(
                 parent, "Question Manager", true);
 
+        AdminTheme.applyWindowIcon(dialog);
         dialog.setDefaultCloseOperation(
                 JDialog.DISPOSE_ON_CLOSE);
 
@@ -60,7 +60,7 @@ public final class QuestionManagerDialog {
 
         // Root layout: header, statistics,
         // workspace and session footer.
-        JPanel root = new JPanel(
+        JPanel root = new AdminTheme.SkyPanel(
                 new BorderLayout(0, 14));
 
         root.setBackground(AdminTheme.BACKGROUND);
@@ -119,11 +119,6 @@ public final class QuestionManagerDialog {
 
         titles.setLayout(
                 new BoxLayout(titles, BoxLayout.Y_AXIS));
-
-        titles.add(label(
-                "PANDA LUDO / ADMINISTRATION",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.PRIMARY));
 
         titles.add(label(
                 "Question Manager",
@@ -917,13 +912,13 @@ public final class QuestionManagerDialog {
                     + "<tr><td bgcolor='")
 
                     .append(hex(correct
-                            ? AdminTheme.SELECTED
+                            ? AdminTheme.CORRECT_BACKGROUND
                             : AdminTheme.FIELD))
 
                     .append("' style='border:1px solid ")
 
                     .append(hex(correct
-                            ? AdminTheme.ACCENT
+                            ? AdminTheme.SUCCESS
                             : AdminTheme.BORDER))
 
                     .append(";'>");

@@ -57,6 +57,7 @@ public final class QuestionFormDialog {
                 editMode ? "Edit Question" : "Add Question",
                 Dialog.ModalityType.APPLICATION_MODAL);
 
+        AdminTheme.applyWindowIcon(dialog);
         dialog.setDefaultCloseOperation(
                 JDialog.DISPOSE_ON_CLOSE);
 
@@ -148,7 +149,7 @@ public final class QuestionFormDialog {
         // Root layout
         // ============================
 
-        JPanel root = new JPanel(
+        JPanel root = new AdminTheme.SkyPanel(
                 new BorderLayout(0, 14));
 
         root.setBackground(AdminTheme.BACKGROUND);
@@ -167,13 +168,6 @@ public final class QuestionFormDialog {
         header.setOpaque(false);
 
         JPanel titles = verticalPanel();
-
-        titles.add(createLabel(
-                "PANDA LUDO / QUESTION MANAGER",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.PRIMARY));
-
-        titles.add(Box.createVerticalStrut(5));
 
         titles.add(createLabel(
                 editMode ? "Edit Question" : "Add Question",
@@ -224,6 +218,7 @@ public final class QuestionFormDialog {
                 new BoxLayout(form, BoxLayout.Y_AXIS));
 
         form.setBackground(AdminTheme.BACKGROUND);
+        form.setOpaque(false);
 
         // ============================
         // Section 1: Question details
@@ -358,7 +353,7 @@ public final class QuestionFormDialog {
 
                 optionFields[i].setBackground(
                         correct
-                            ? AdminTheme.SELECTED
+                            ? AdminTheme.CORRECT_BACKGROUND
                             : AdminTheme.FIELD);
 
                 optionFields[i].setBorder(
@@ -372,8 +367,8 @@ public final class QuestionFormDialog {
 
                 optionLabels[i].setBackground(
                         correct
-                            ? AdminTheme.PRIMARY
-                            : AdminTheme.BACKGROUND);
+                            ? AdminTheme.SUCCESS
+                            : AdminTheme.SELECTED);
 
                 optionLabels[i].setForeground(
                         correct
@@ -444,6 +439,8 @@ public final class QuestionFormDialog {
 
         formScroll.getViewport().setBackground(
                 AdminTheme.BACKGROUND);
+        formScroll.setOpaque(false);
+        formScroll.getViewport().setOpaque(false);
 
         formScroll.setHorizontalScrollBarPolicy(
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);

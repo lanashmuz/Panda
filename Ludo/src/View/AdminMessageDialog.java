@@ -43,6 +43,7 @@ public final class AdminMessageDialog {
                 "Confirm Deletion",
                 Dialog.ModalityType.APPLICATION_MODAL);
 
+        AdminTheme.applyWindowIcon(dialog);
         dialog.setDefaultCloseOperation(
                 JDialog.DISPOSE_ON_CLOSE);
 
@@ -197,19 +198,19 @@ public final class AdminMessageDialog {
             String title,
             int messageType) {
 
-        Color background = Color.decode("#FCFAF3");
-        Color textColor = Color.decode("#344B40");
+        Color background = AdminTheme.PANEL;
+        Color textColor = AdminTheme.TEXT;
 
         Color accentColor;
 
         if (messageType == JOptionPane.ERROR_MESSAGE) {
-            accentColor = Color.decode("#B65A5A");
+            accentColor = AdminTheme.DANGER;
         } else if (messageType == JOptionPane.WARNING_MESSAGE) {
-            accentColor = Color.decode("#BA892D");
+            accentColor = AdminTheme.MEDIUM;
         } else if ("Success".equals(title)) {
-            accentColor = Color.decode("#41865C");
+            accentColor = AdminTheme.SUCCESS;
         } else {
-            accentColor = Color.decode("#789378");
+            accentColor = AdminTheme.PRIMARY;
         }
 
         Window owner = parent instanceof Window
@@ -223,6 +224,7 @@ public final class AdminMessageDialog {
                 title,
                 Dialog.ModalityType.APPLICATION_MODAL);
 
+        AdminTheme.applyWindowIcon(dialog);
         dialog.setDefaultCloseOperation(
                 JDialog.DISPOSE_ON_CLOSE);
 
