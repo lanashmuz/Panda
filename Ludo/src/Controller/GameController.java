@@ -17,7 +17,7 @@ import java.util.Optional;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-
+import View.SurpriseDialog;
 import Model.BoardCreator;
 import Model.BoostDie;
 import Model.DiceRollOutcome;
@@ -787,11 +787,10 @@ public class GameController {
                     previousPositions,
                     () -> {
 
-                        ExitConfirmation.showMessage(
-                                gameFrame,
-                                "Surprise! "
-                                        + surpriseOutcome.getSurpriseName(),
-                                surpriseOutcome.getMessage());
+                    	SurpriseDialog.showMessage(
+                    		    gameFrame,
+                    		    "Surprise! " + surpriseOutcome.getSurpriseName(),
+                    		    surpriseOutcome.getMessage());
 
                         processLandingChain(
                                 boardPanel,
