@@ -2,295 +2,315 @@ package View;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dialog;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.Window;
-
+import java.awt.geom.RoundRectangle2D;
 import javax.swing.*;
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
-import javax.swing.SwingUtilities;
 
+/** Consistent administrator feedback and safe deletion confirmation. */
 public final class AdminMessageDialog {
 
-    private AdminMessageDialog() {
+    private static final Color RED = GameTheme.RED;
+    private static final Color GOLD = new Color(0xE0A11A);
+    private static final Color SUCCESS = GameTheme.GREEN;
+    private static final Color BLUE = GameTheme.BLUE;
+    private static final Color FIELD = new Color(0xF4F7FB);
+
+    private AdminMessageDialog() { }
+
+    public static boolean confirmDelete(Component parent, String questionId,
+            String questionText) {
+        JDialog dialog = createDialog(parent, "Confirm Deletion");
+        boolean[] confirmed = {false};
+        DialogContent content = createDeleteContent(questionId, questionText,
+                dialog::dispose, () -> {
+                    confirmed[0] = true;
+                    dialog.dispose();
+                });
+        // Cancellation remains the default and Escape never confirms deletion.
+        display(dialog, parent, content);
+        return confirmed[0];
     }
 
-    public static boolean confirmDelete(
-            Component parent,
-            String questionId,
-            String questionText) {
+    public static void showMessageDialog(Component parent, String message,
+            String title, int messageType) {
+        JDialog dialog = createDialog(parent, title);
+        DialogContent content = createMessageContent(message, title, messageType,
+                dialog::dispose);
+        display(dialog, parent, content);
+    }
 
-        Window owner = parent instanceof Window
-                ? (Window) parent
-                : parent == null
-                    ? null
-                    : SwingUtilities.getWindowAncestor(parent);
-
-        JDialog dialog = new JDialog(
-                owner,
-                "Confirm Deletion",
-                Dialog.ModalityType.APPLICATION_MODAL);
-
+    private static JDialog createDialog(Component parent, String title) {
+        Window owner = parent instanceof Window ? (Window) parent
+                : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        JDialog dialog = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
         AdminTheme.applyWindowIcon(dialog);
-        dialog.setDefaultCloseOperation(
-                JDialog.DISPOSE_ON_CLOSE);
-
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.setResizable(false);
+        return dialog;
+    }
 
-        boolean[] confirmed = {false};
+    private static void display(JDialog dialog, Component parent, DialogContent content) {
+        dialog.setContentPane(content.root());
+        dialog.getRootPane().setDefaultButton(content.defaultButton());
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.pack();
+        dialog.setLocationRelativeTo(parent);
+        SwingUtilities.invokeLater(() -> content.defaultButton().requestFocusInWindow());
+        dialog.setVisible(true);
+    }
 
-        JPanel root = new JPanel(
-                new BorderLayout(0, 14));
+    /** Separates paint/layout from the window while preserving the existing callbacks. */
+    record DialogContent(JPanel root, JButton defaultButton) { }
 
-        root.setBackground(AdminTheme.PANEL);
+    static DialogContent createDeleteContent(String questionId, String questionText,
+            Runnable cancel, Runnable confirm) {
+        JPanel root = root();
+        root.add(header("Delete Question?", RED, Mark.WARNING), BorderLayout.NORTH);
 
-        root.setBorder(
-                BorderFactory.createEmptyBorder(
-                        24, 24, 24, 24));
+        JPanel body = new RoundedCard();
+        body.setLayout(new BorderLayout(0, 13));
+        body.setBorder(BorderFactory.createEmptyBorder(18, 19, 18, 19));
 
-        // Header
-        JPanel header = new JPanel();
-        header.setOpaque(false);
+        body.add(label("Are you sure you want to delete this question?",
+                15, Font.PLAIN, GameTheme.TEXT), BorderLayout.NORTH);
 
-        header.setLayout(
-                new BoxLayout(header, BoxLayout.Y_AXIS));
+        JPanel questionPanel = new JPanel(new BorderLayout(0, 7));
+        questionPanel.setBackground(FIELD);
+        questionPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(GameTheme.BORDER, 1, true),
+                BorderFactory.createEmptyBorder(12, 13, 11, 13)));
+        questionPanel.add(label("QUESTION " + questionId, 12, Font.BOLD, GameTheme.NAVY),
+                BorderLayout.NORTH);
+        questionPanel.add(textScroll(questionText, FIELD, 365, 54, 145), BorderLayout.CENTER);
+        body.add(questionPanel, BorderLayout.CENTER);
 
-        JLabel title = new JLabel("Delete Question?");
-
-        title.setFont(AdminTheme.TITLE_FONT);
-        title.setForeground(AdminTheme.TEXT);
-
-        JLabel subtitle = new JLabel(
-                "Are you sure you want to delete this question?");
-
-        subtitle.setFont(AdminTheme.SMALL_FONT);
-        subtitle.setForeground(AdminTheme.MUTED);
-
-        header.add(title);
-        header.add(Box.createVerticalStrut(8));
-        header.add(subtitle);
-
-        root.add(header, BorderLayout.NORTH);
-
-        // Question preview
-        JPanel questionPanel = new JPanel(
-                new BorderLayout(0, 8));
-
-        questionPanel.setBackground(AdminTheme.FIELD);
-
-        questionPanel.setBorder(
-                AdminTheme.panelBorder(12));
-
-        JLabel idLabel = new JLabel(
-                "QUESTION " + questionId);
-
-        idLabel.putClientProperty(
-                "html.disable", Boolean.TRUE);
-
-        idLabel.setFont(AdminTheme.LABEL_FONT);
-        idLabel.setForeground(AdminTheme.PRIMARY);
-
-        JTextArea questionArea = new JTextArea(
-                questionText, 4, 30);
-
-        questionArea.setEditable(false);
-        questionArea.setLineWrap(true);
-        questionArea.setWrapStyleWord(true);
-        questionArea.setFont(AdminTheme.BODY_FONT);
-        questionArea.setForeground(AdminTheme.TEXT);
-        questionArea.setBackground(AdminTheme.FIELD);
-
-        JScrollPane scroll = new JScrollPane(questionArea);
-
-        scroll.setBorder(
-                BorderFactory.createEmptyBorder());
-
-        scroll.setHorizontalScrollBarPolicy(
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-
-        questionPanel.add(idLabel, BorderLayout.NORTH);
-        questionPanel.add(scroll, BorderLayout.CENTER);
-
-        root.add(questionPanel, BorderLayout.CENTER);
-
-        // Warning and buttons
-        JPanel footer = new JPanel(
-                new BorderLayout(0, 16));
-
+        JPanel footer = new JPanel(new BorderLayout(0, 13));
         footer.setOpaque(false);
-
-        JLabel warning = new JLabel(
-                "This action cannot be undone.");
-
-        warning.setFont(AdminTheme.LABEL_FONT);
-        warning.setForeground(AdminTheme.DANGER);
-
+        JLabel warning = label("This action cannot be undone.", 13, Font.BOLD,
+                new Color(0xA72D3B));
+        warning.setOpaque(true);
+        warning.setBackground(new Color(0xFDECEF));
+        warning.setBorder(BorderFactory.createEmptyBorder(9, 10, 9, 10));
         footer.add(warning, BorderLayout.NORTH);
 
-        JButton cancelButton = new JButton("Cancel");
-
-        JButton deleteButton = new JButton(
-                "Delete Question");
-
-        AdminTheme.styleSecondaryButton(cancelButton);
-        AdminTheme.styleDangerButton(deleteButton);
-
-        JPanel buttons = new JPanel(
-                new GridLayout(1, 2, 10, 0));
-
+        JButton cancelButton = new MessageButton("Cancel", null);
+        JButton deleteButton = new MessageButton("Delete Question", RED);
+        cancelButton.addActionListener(e -> cancel.run());
+        deleteButton.addActionListener(e -> confirm.run());
+        JPanel buttons = new JPanel(new GridLayout(1, 2, 10, 0));
         buttons.setOpaque(false);
         buttons.add(cancelButton);
         buttons.add(deleteButton);
+        footer.add(buttons, BorderLayout.SOUTH);
+        body.add(footer, BorderLayout.SOUTH);
 
-        footer.add(buttons, BorderLayout.CENTER);
-
-        root.add(footer, BorderLayout.SOUTH);
-
-        // Cancel
-        cancelButton.addActionListener(
-                e -> dialog.dispose());
-
-        // Confirm deletion
-        deleteButton.addActionListener(e -> {
-
-            confirmed[0] = true;
-            dialog.dispose();
-        });
-
-        // Cancel is the safe default action.
-        dialog.getRootPane().setDefaultButton(
-                cancelButton);
-
-        dialog.getRootPane().registerKeyboardAction(
-                e -> dialog.dispose(),
-                KeyStroke.getKeyStroke(
-                        KeyEvent.VK_ESCAPE, 0),
-                JComponent.WHEN_IN_FOCUSED_WINDOW);
-
-        dialog.setContentPane(root);
-
-        dialog.pack();
-        dialog.setLocationRelativeTo(parent);
-
-        SwingUtilities.invokeLater(
-                () -> cancelButton.requestFocusInWindow());
-
-        dialog.setVisible(true);
-
-        return confirmed[0];
+        root.add(body, BorderLayout.CENTER);
+        return new DialogContent(root, cancelButton);
     }
-    
-    public static void showMessageDialog(
-            Component parent,
-            String message,
-            String title,
-            int messageType) {
 
-        Color background = AdminTheme.PANEL;
-        Color textColor = AdminTheme.TEXT;
-
-        Color accentColor;
-
+    static DialogContent createMessageContent(String message, String title,
+            int messageType, Runnable close) {
+        Color accent;
+        Mark mark;
         if (messageType == JOptionPane.ERROR_MESSAGE) {
-            accentColor = AdminTheme.DANGER;
+            accent = RED;
+            mark = Mark.ERROR;
         } else if (messageType == JOptionPane.WARNING_MESSAGE) {
-            accentColor = AdminTheme.MEDIUM;
+            accent = GOLD;
+            mark = Mark.WARNING;
         } else if ("Success".equals(title)) {
-            accentColor = AdminTheme.SUCCESS;
+            accent = SUCCESS;
+            mark = Mark.SUCCESS;
         } else {
-            accentColor = AdminTheme.PRIMARY;
+            accent = BLUE;
+            mark = Mark.INFO;
         }
 
-        Window owner = parent instanceof Window
-                ? (Window) parent
-                : parent == null
-                    ? null
-                    : SwingUtilities.getWindowAncestor(parent);
+        JPanel root = root();
+        root.add(header(title, accent, mark), BorderLayout.NORTH);
+        JPanel body = new RoundedCard();
+        body.setLayout(new BorderLayout(0, 17));
+        body.setBorder(BorderFactory.createEmptyBorder(19, 19, 19, 19));
+        body.add(textScroll(message, Color.WHITE, 390, 54, 190), BorderLayout.CENTER);
 
-        JDialog dialog = new JDialog(
-                owner,
-                title,
-                Dialog.ModalityType.APPLICATION_MODAL);
+        JButton ok = new MessageButton("OK", BLUE);
+        ok.setPreferredSize(new Dimension(111, 43));
+        ok.addActionListener(e -> close.run());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        buttons.setOpaque(false);
+        buttons.add(ok);
+        body.add(buttons, BorderLayout.SOUTH);
 
-        AdminTheme.applyWindowIcon(dialog);
-        dialog.setDefaultCloseOperation(
-                JDialog.DISPOSE_ON_CLOSE);
+        root.add(body, BorderLayout.CENTER);
+        return new DialogContent(root, ok);
+    }
 
-        JPanel mainPanel = new JPanel(
-                new BorderLayout(0, 16));
+    private static JPanel root() {
+        JPanel root = new JPanel(new BorderLayout(0, 11)) {
+            @Override public Dimension getPreferredSize() {
+                Dimension preferred = super.getPreferredSize();
+                return new Dimension(Math.max(470, preferred.width), preferred.height);
+            }
+        };
+        root.setBackground(GameTheme.BACKGROUND);
+        root.setBorder(BorderFactory.createEmptyBorder(14, 14, 16, 14));
+        return root;
+    }
 
-        mainPanel.setBackground(background);
-        mainPanel.setBorder(
-                BorderFactory.createEmptyBorder(20, 24, 20, 24));
+    private static JPanel header(String title, Color accent, Mark mark) {
+        JPanel panel = new JPanel(new BorderLayout(13, 0)) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                int w = getWidth(), h = getHeight();
+                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.fillRoundRect(0, 0, w, h, 18, 18);
+                g.clip(new RoundRectangle2D.Double(0, 0, w, h, 18, 18));
+                g.setColor(accent);
+                g.fillRect(0, h - 5, w, 5);
+                g.dispose();
+            }
+        };
+        panel.setOpaque(false);
+        panel.setBorder(BorderFactory.createEmptyBorder(12, 14, 16, 15));
+        panel.add(new StatusIcon(accent, mark), BorderLayout.WEST);
+        panel.add(label(title, 22, Font.BOLD, Color.WHITE), BorderLayout.CENTER);
+        return panel;
+    }
 
-        JLabel titleLabel = new JLabel(title);
-        titleLabel.setFont(
-                new Font("SansSerif", Font.BOLD, 22));
-        titleLabel.setForeground(textColor);
+    private static JLabel label(String text, int size, int style, Color color) {
+        JLabel result = new JLabel(text);
+        result.setFont(GameTheme.font(style, size));
+        result.setForeground(color);
+        result.putClientProperty("html.disable", Boolean.TRUE);
+        return result;
+    }
 
-        JPanel headerPanel = new JPanel(
-                new BorderLayout(12, 0));
+    private static JScrollPane textScroll(String message, Color background,
+            int width, int minHeight, int maxHeight) {
+        JTextArea area = new JTextArea(message == null ? "" : message);
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setFont(GameTheme.font(Font.PLAIN, 15));
+        area.setForeground(GameTheme.TEXT);
+        area.setBackground(background);
+        area.setBorder(BorderFactory.createEmptyBorder(2, 1, 2, 1));
+        area.setCaretPosition(0);
+        // Use actual Swing line wrapping and limit tall content to a scrollable area.
+        area.setSize(width - 18, Short.MAX_VALUE);
+        int height = Math.max(minHeight, Math.min(maxHeight, area.getPreferredSize().height + 4));
+        JScrollPane pane = new JScrollPane(area,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        pane.setBorder(BorderFactory.createEmptyBorder());
+        pane.setBackground(background);
+        pane.getViewport().setBackground(background);
+        pane.setPreferredSize(new Dimension(width, height));
+        pane.getVerticalScrollBar().setUnitIncrement(16);
+        return pane;
+    }
 
-        headerPanel.setOpaque(false);
+    private enum Mark { SUCCESS, WARNING, ERROR, INFO }
 
-        JPanel accentPanel = new JPanel();
-        accentPanel.setBackground(accentColor);
-        accentPanel.setPreferredSize(new Dimension(5, 30));
+    private static final class StatusIcon extends JComponent {
+        private final Color accent;
+        private final Mark mark;
 
-        headerPanel.add(accentPanel, BorderLayout.WEST);
-        headerPanel.add(titleLabel, BorderLayout.CENTER);
+        StatusIcon(Color accent, Mark mark) {
+            this.accent = accent;
+            this.mark = mark;
+            setPreferredSize(new Dimension(43, 43));
+            setOpaque(false);
+        }
 
-        JTextArea messageArea = new JTextArea(message);
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int d = 39;
+            int x = (getWidth() - d) / 2, y = (getHeight() - d) / 2;
+            g.setColor(accent);
+            g.fillOval(x, y, d, d);
+            g.setStroke(new BasicStroke(3.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(Color.WHITE);
+            int cx = x + d / 2, cy = y + d / 2;
+            switch (mark) {
+                case SUCCESS -> {
+                    g.drawLine(cx - 9, cy, cx - 3, cy + 6);
+                    g.drawLine(cx - 3, cy + 6, cx + 9, cy - 7);
+                }
+                case WARNING -> {
+                    g.drawLine(cx, cy - 9, cx, cy + 3);
+                    g.fillOval(cx - 2, cy + 8, 4, 4);
+                }
+                case ERROR -> {
+                    g.drawLine(cx - 7, cy - 7, cx + 7, cy + 7);
+                    g.drawLine(cx + 7, cy - 7, cx - 7, cy + 7);
+                }
+                case INFO -> {
+                    g.fillOval(cx - 2, cy - 10, 4, 4);
+                    g.drawLine(cx, cy - 2, cx, cy + 10);
+                }
+            }
+            g.dispose();
+        }
+    }
 
-        messageArea.setEditable(false);
-        messageArea.setLineWrap(true);
-        messageArea.setWrapStyleWord(true);
-        messageArea.setBackground(background);
-        messageArea.setForeground(textColor);
-        messageArea.setFont(
-                new Font("SansSerif", Font.PLAIN, 15));
-        messageArea.setBorder(null);
-        messageArea.setCaretPosition(0);
+    private static final class RoundedCard extends JPanel {
+        RoundedCard() { setOpaque(false); }
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            g.setColor(new Color(20, 44, 76, 26));
+            g.fillRoundRect(2, 4, w - 4, h - 4, 18, 18);
+            g.setColor(Color.WHITE);
+            g.fillRoundRect(0, 0, w - 3, h - 4, 18, 18);
+            g.setColor(GameTheme.BORDER);
+            g.drawRoundRect(0, 0, w - 4, h - 5, 18, 18);
+            g.dispose();
+        }
+    }
 
-        JScrollPane scrollPane = new JScrollPane(messageArea);
-        scrollPane.setBorder(null);
-        scrollPane.setPreferredSize(new Dimension(400, 90));
+    private static final class MessageButton extends JButton {
+        private final Color base;
 
-        JButton okButton = new JButton("OK");
+        MessageButton(String text, Color base) {
+            super(text);
+            this.base = base;
+            setFont(GameTheme.font(Font.BOLD, 14));
+            setForeground(base == null ? GameTheme.NAVY : Color.WHITE);
+            setPreferredSize(new Dimension(180, 43));
+            setOpaque(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
 
-        AdminTheme.stylePrimaryButton(okButton);
-
-        okButton.setPreferredSize(new Dimension(110, 36));
-        okButton.addActionListener(e -> dialog.dispose());
-
-        JPanel buttonsPanel = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 0, 0));
-
-        buttonsPanel.setOpaque(false);
-        buttonsPanel.add(okButton);
-
-        mainPanel.add(headerPanel, BorderLayout.NORTH);
-        mainPanel.add(scrollPane, BorderLayout.CENTER);
-        mainPanel.add(buttonsPanel, BorderLayout.SOUTH);
-
-        dialog.setContentPane(mainPanel);
-        dialog.getRootPane().setDefaultButton(okButton);
-
-        dialog.pack();
-        dialog.setResizable(false);
-        dialog.setLocationRelativeTo(parent);
-        dialog.setVisible(true);
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            Color fill = base == null ? FIELD : base;
+            if (getModel().isPressed()) fill = GameTheme.shade(fill, .85);
+            else if (getModel().isRollover()) fill = GameTheme.shade(fill, .95);
+            g.setColor(base == null ? GameTheme.BORDER : GameTheme.shade(base, .75));
+            g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
+            g.setColor(fill);
+            g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
+            if (base == null) {
+                g.setColor(GameTheme.BORDER);
+                g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
+            }
+            g.setFont(getFont());
+            g.setColor(getForeground());
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
+                    (h - 4 - fm.getHeight()) / 2 + fm.getAscent());
+            g.dispose();
+        }
     }
 }
