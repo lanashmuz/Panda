@@ -10,487 +10,334 @@ import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
-import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.event.WindowEvent;
-import java.awt.geom.Arc2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
-import java.io.IOException;
 import java.net.URL;
-import javax.imageio.ImageIO;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 
+/** Panda Ludo Club main menu. Controller callbacks retain their existing API. */
 public class StartScreenFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
+    private Runnable onStartNewGame;
+    private Runnable onOpenGameHistory;
+    private Runnable onQuestionManager;
 
+    public StartScreenFrame() {
+        setTitle("Panda Ludo");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        Image pandaIcon = loadPandaIcon();
+        if (pandaIcon != null) {
+            setIconImage(pandaIcon);
+        }
+        StartMenuPanel menu = new StartMenuPanel(pandaIcon,
+                () -> runIfPresent(onStartNewGame),
+                () -> runIfPresent(onOpenGameHistory),
+                () -> runIfPresent(onQuestionManager),
+                () -> dispatchEvent(new WindowEvent(this, WindowEvent.WINDOW_CLOSING)));
+        setContentPane(menu);
+        pack();
+        setMinimumSize(new Dimension(800, 520));
+        WindowManager.prepare(this);
+    }
+
+    private static Image loadPandaIcon() {
+        URL resource = StartScreenFrame.class.getResource("/View/Images/panda_app_icon.png");
+        return resource == null ? null : new ImageIcon(resource).getImage();
+    }
+
+    private static void runIfPresent(Runnable callback) {
+        if (callback != null) callback.run();
+    }
+
+    public void setOnStartNewGame(Runnable callback) { onStartNewGame = callback; }
+    public void setOnOpenGameHistory(Runnable callback) { onOpenGameHistory = callback; }
+    public void setOnQuestionManager(Runnable callback) { onQuestionManager = callback; }
+
+    /** Package-private so the panel can be painted independently in UI checks. */
+    static final class StartMenuPanel extends JPanel {
         private static final long serialVersionUID = 1L;
+        private static final int DESIGN_W = 1080;
+        private static final int DESIGN_H = 650;
+        private static final int HERO_X = 36, HERO_Y = 88, HERO_W = 1008, HERO_H = 418;
+        private final Image pandaIcon;
+        private final MenuButton startButton = new MenuButton("START NEW GAME", ButtonType.START);
+        private final MenuButton historyButton = new MenuButton("GAME HISTORY", ButtonType.HISTORY);
+        private final MenuButton questionsButton = new MenuButton("QUESTION MANAGER", ButtonType.QUESTIONS);
+        private final MenuButton exitButton = new MenuButton("EXIT", ButtonType.EXIT);
+        private final JButton[] buttons = {startButton, historyButton, questionsButton, exitButton};
+        private final int[][] bounds = {
+            {77, 365, 468, 100},
+            {36, 529, 495, 79},
+            {549, 529, 495, 79},
+            {926, 28, 104, 36}
+        };
 
-        private Runnable onStartNewGame;
-        private Runnable onOpenGameHistory;
-        private Runnable onQuestionManager;
-
-        public StartScreenFrame() {
-                setTitle("Panda Ludo");
-                setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-
-                // Load the application icon from the Images folder
-                URL iconLocation = getClass().getResource(
-                                "/View/Images/panda_app_icon.png");
-
-                if (iconLocation != null) {
-                        setIconImage(
-                                        new javax.swing.ImageIcon(iconLocation).getImage());
-                }
-
-                StartMenuPanel menu = new StartMenuPanel();
-                setContentPane(menu);
-
-                pack();
-                setMinimumSize(new Dimension(800, 520));
-                WindowManager.prepare(this);
+        StartMenuPanel(Image pandaIcon, Runnable start, Runnable history, Runnable questions, Runnable exit) {
+            this.pandaIcon = pandaIcon;
+            setLayout(null);
+            setBackground(GameTheme.BACKGROUND);
+            setPreferredSize(new Dimension(DESIGN_W, DESIGN_H));
+            setMinimumSize(new Dimension(780, 475));
+            startButton.addActionListener(e -> runIfPresent(start));
+            historyButton.addActionListener(e -> runIfPresent(history));
+            questionsButton.addActionListener(e -> runIfPresent(questions));
+            exitButton.addActionListener(e -> runIfPresent(exit));
+            questionsButton.setToolTipText("Administrator question management");
+            for (JButton button : buttons) add(button);
         }
 
-        // Called by Main.java when the game starts
-        public void setOnStartNewGame(Runnable onStartNewGame) {
-                this.onStartNewGame = onStartNewGame;
+        private double scale() {
+            return Math.max(.01, Math.min(getWidth() / (double) DESIGN_W, getHeight() / (double) DESIGN_H));
         }
 
-        // Called by Main.java when the Question Manager is opened
-        public void setOnQuestionManager(Runnable onQuestionManager) {
-                this.onQuestionManager = onQuestionManager;
+        @Override public void doLayout() {
+            double s = scale();
+            int offsetX = (int) Math.round((getWidth() - DESIGN_W * s) / 2);
+            int offsetY = (int) Math.round((getHeight() - DESIGN_H * s) / 2);
+            for (int i = 0; i < buttons.length; i++) {
+                int[] r = bounds[i];
+                buttons[i].setBounds(offsetX + (int) Math.round(r[0] * s), offsetY + (int) Math.round(r[1] * s),
+                        Math.max(1, (int) Math.round(r[2] * s)), Math.max(1, (int) Math.round(r[3] * s)));
+            }
         }
 
-        // Called by Main.java when the Game History screen is opened
-        public void setOnOpenGameHistory(Runnable onOpenGameHistory) {
-                this.onOpenGameHistory = onOpenGameHistory;
+        @Override protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6), getWidth(), getHeight(), GameTheme.BACKGROUND));
+            g.fillRect(0, 0, getWidth(), getHeight());
+            double scale = scale();
+            double offsetX = (getWidth() - DESIGN_W * scale) / 2;
+            double offsetY = (getHeight() - DESIGN_H * scale) / 2;
+            g.translate(offsetX, offsetY);
+            g.scale(scale, scale);
+            paintHeader(g);
+            paintHero(g);
+            g.dispose();
         }
 
-        // Main menu panel
-        private final class StartMenuPanel extends JPanel {
-
-                private static final long serialVersionUID = 1L;
-
-                private static final int ART_WIDTH = 1536;
-                private static final int ART_HEIGHT = 1001;
-
-                private final Image artwork;
-
-                private final MenuButton startButton = new MenuButton("START NEW GAME", ButtonType.START);
-
-                private final MenuButton historyButton = new MenuButton("GAME HISTORY", ButtonType.HISTORY);
-
-                private final MenuButton questionsButton = new MenuButton("QUESTION MANAGER", ButtonType.QUESTIONS);
-
-                private final MenuButton exitButton = new MenuButton("EXIT", ButtonType.EXIT);
-
-                // Button positions on the background illustration
-                private final int[][] buttonBounds = {
-                                { 423, 502, 684, 100 },
-                                { 423, 613, 684, 96 },
-                                { 423, 718, 684, 96 },
-                                { 433, 831, 666, 96 }
-                };
-
-                StartMenuPanel() {
-                        setLayout(null);
-                        setBackground(new Color(173, 219, 246));
-                        setPreferredSize(new Dimension(1075, 700));
-
-                        artwork = loadArtwork();
-
-                        historyButton.setEnabled(true);
-                        questionsButton.setEnabled(true);
-                        questionsButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-                        questionsButton.setToolTipText(
-                                "Administrator question management");
-
-                        // Start the game using the original controller callback
-                        startButton.addActionListener(e -> {
-                                if (onStartNewGame != null) {
-                                        onStartNewGame.run();
-                                }
-                        });
-
-                        // Open the Game History screen
-                        historyButton.addActionListener(e -> {
-                                if (onOpenGameHistory != null) {
-                                        onOpenGameHistory.run();
-                                }
-                        });
-
-                        // Close the application
-                        exitButton.addActionListener(e -> StartScreenFrame.this.dispatchEvent(new WindowEvent(
-                                        StartScreenFrame.this,
-                                        WindowEvent.WINDOW_CLOSING)));
-
-                        questionsButton.addActionListener(e -> {
-                                if (onQuestionManager != null) {
-                                        onQuestionManager.run();
-                                }
-                        });
-
-                        add(startButton);
-                        add(historyButton);
-                        add(questionsButton);
-                        add(exitButton);
-                }
-
-                // Load background image from the Images folder
-                private Image loadArtwork() {
-                        URL imageUrl = getClass().getResource(
-                                        "/View/Images/panda_menu_background.png");
-
-                        if (imageUrl == null) {
-                                throw new IllegalStateException(
-                                                "Missing image: "
-                                                                + "/View/Images/panda_menu_background.png");
-                        }
-
-                        try {
-                                return ImageIO.read(imageUrl);
-                        } catch (IOException error) {
-                                throw new IllegalStateException(
-                                                "Could not load the background image", error);
-                        }
-                }
-
-                // Keep the illustration's aspect ratio
-                private double getScale() {
-                        return Math.min(
-                                        getWidth() / (double) ART_WIDTH,
-                                        getHeight() / (double) ART_HEIGHT);
-                }
-
-                @Override
-                public void doLayout() {
-                        double scale = getScale();
-
-                        int xOffset = (int) Math.round(
-                                        (getWidth() - ART_WIDTH * scale) / 2.0);
-
-                        int yOffset = (int) Math.round(
-                                        (getHeight() - ART_HEIGHT * scale) / 2.0);
-
-                        JButton[] controls = {
-                                        startButton,
-                                        historyButton,
-                                        questionsButton,
-                                        exitButton
-                        };
-
-                        for (int i = 0; i < controls.length; i++) {
-                                int[] r = buttonBounds[i];
-
-                                controls[i].setBounds(
-                                                xOffset + (int) Math.round(r[0] * scale),
-                                                yOffset + (int) Math.round(r[1] * scale),
-                                                Math.max(1, (int) Math.round(r[2] * scale)),
-                                                Math.max(1, (int) Math.round(r[3] * scale)));
-                        }
-                }
-
-                @Override
-                protected void paintComponent(Graphics graphics) {
-                        super.paintComponent(graphics);
-
-                        Graphics2D g2 = (Graphics2D) graphics.create();
-
-                        g2.setRenderingHint(
-                                        RenderingHints.KEY_INTERPOLATION,
-                                        RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-
-                        g2.setRenderingHint(
-                                        RenderingHints.KEY_RENDERING,
-                                        RenderingHints.VALUE_RENDER_QUALITY);
-
-                        double scale = getScale();
-
-                        int w = (int) Math.round(ART_WIDTH * scale);
-                        int h = (int) Math.round(ART_HEIGHT * scale);
-
-                        g2.drawImage(
-                                        artwork,
-                                        (getWidth() - w) / 2,
-                                        (getHeight() - h) / 2,
-                                        w,
-                                        h,
-                                        this);
-
-                        g2.dispose();
-                }
+        private void paintHeader(Graphics2D g) {
+            g.setColor(GameTheme.NAVY);
+            g.fillRoundRect(36, 19, 1008, 56, 16, 16);
+            g.fillRect(36, 48, 1008, 27);
+            if (pandaIcon != null) g.drawImage(pandaIcon, 52, 30, 33, 33, this);
+            g.setFont(GameTheme.font(Font.BOLD, 23));
+            g.setColor(Color.WHITE);
+            g.drawString("PANDA LUDO", pandaIcon == null ? 52 : 96, 55);
+            Color[] stripe = {GameTheme.RED, GameTheme.BLUE, GameTheme.GREEN, GameTheme.YELLOW};
+            for (int i = 0; i < stripe.length; i++) {
+                g.setColor(stripe[i]);
+                g.fillRect(36 + i * 252, 70, 252, 5);
+            }
         }
 
-        private enum ButtonType {
-                START, HISTORY, QUESTIONS, EXIT
+        private void paintHero(Graphics2D g) {
+            g.setColor(new Color(20, 44, 76, 28));
+            g.fillRoundRect(HERO_X + 2, HERO_Y + 7, HERO_W, HERO_H, 28, 28);
+            Shape hero = new RoundRectangle2D.Double(HERO_X, HERO_Y, HERO_W, HERO_H, 28, 28);
+            Graphics2D h = (Graphics2D) g.create();
+            h.clip(hero);
+            h.setPaint(new GradientPaint(HERO_X, HERO_Y, new Color(0x10294F), HERO_X + HERO_W, HERO_Y + HERO_H, GameTheme.NAVY_LIGHT));
+            h.fill(hero);
+            // Subtle concentric lines add depth without depending on a background asset.
+            h.setStroke(new BasicStroke(2f));
+            h.setColor(new Color(255, 255, 255, 19));
+            for (int i = 0; i < 7; i++) {
+                int diameter = 160 + i * 72;
+                h.drawOval(856 - diameter / 2, 288 - diameter / 2, diameter, diameter);
+            }
+            Graphics2D art = (Graphics2D) h.create();
+            art.translate(835, 288);
+            art.scale(1.24, 1.24);
+            art.translate(-835, -210);
+            paintBoardEmblem(art, 827, 210);
+            paintArtDie(art, 929, 275, 66, -19, 5);
+            paintArtDie(art, 849, 291, 56, 14, 3);
+            art.dispose();
+            if (pandaIcon != null) h.drawImage(pandaIcon, HERO_X + 39, HERO_Y + 19, 66, 66, this);
+            h.setFont(GameTheme.font(Font.BOLD, 63));
+            h.setColor(Color.WHITE);
+            h.drawString("PANDA", HERO_X + 38, HERO_Y + 146);
+            h.setFont(GameTheme.font(Font.BOLD, 47));
+            h.setColor(GameTheme.GOLD);
+            h.drawString("LUDO", HERO_X + 39, HERO_Y + 196);
+            h.setFont(GameTheme.font(Font.PLAIN, 16));
+            h.setColor(new Color(0xE6EDF8));
+            h.drawString("Roll the dice. Challenge your mind.", HERO_X + 41, HERO_Y + 236);
+            h.dispose();
         }
 
-        // Custom rounded Swing button
-        private static final class MenuButton extends JButton {
-
-                private static final long serialVersionUID = 1L;
-
-                private final ButtonType type;
-
-                private final Color ink = new Color(31, 53, 85);
-                private final Color red = new Color(207, 64, 82);
-
-                MenuButton(String label, ButtonType type) {
-                        super(label);
-                        this.type = type;
-
-                        setOpaque(false);
-                        setBorderPainted(false);
-                        setContentAreaFilled(false);
-                        setFocusPainted(false);
-                        setRolloverEnabled(true);
-
-                        setCursor(
-                                        type == ButtonType.START
-                                                        || type == ButtonType.HISTORY
-                                                        || type == ButtonType.EXIT
-                                                        ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
-                                                        : Cursor.getDefaultCursor());
-
-                        getAccessibleContext().setAccessibleName(label);
+        /** Decorative, original board-game emblem; not the actual game board. */
+        private void paintBoardEmblem(Graphics2D g, int centerX, int centerY) {
+            Graphics2D b = (Graphics2D) g.create();
+            b.translate(centerX, centerY);
+            b.rotate(Math.toRadians(13));
+            int size = 190, half = size / 2;
+            b.setColor(new Color(0, 0, 0, 40));
+            b.fillRoundRect(-half + 10, -half + 13, size, size, 26, 26);
+            b.setColor(new Color(0xF9FAFA));
+            b.fillRoundRect(-half, -half, size, size, 26, 26);
+            int tile = 71, gap = 18;
+            Color[] colors = {GameTheme.RED, GameTheme.BLUE, GameTheme.GREEN, GameTheme.YELLOW};
+            for (int i = 0; i < 4; i++) {
+                int x = -half + 15 + (i % 2) * (tile + gap);
+                int y = -half + 15 + (i / 2) * (tile + gap);
+                b.setColor(colors[i]);
+                b.fillRoundRect(x, y, tile, tile, 12, 12);
+                for (int j = 0; j < 4; j++) {
+                    int px = x + 14 + (j % 2) * 26;
+                    int py = y + 14 + (j / 2) * 26;
+                    b.setColor(new Color(255, 255, 255, 218));
+                    b.fillOval(px, py, 17, 17);
                 }
-
-                @Override
-                protected void paintComponent(Graphics graphics) {
-                        Graphics2D g = (Graphics2D) graphics.create();
-
-                        g.setRenderingHint(
-                                        RenderingHints.KEY_ANTIALIASING,
-                                        RenderingHints.VALUE_ANTIALIAS_ON);
-
-                        g.setRenderingHint(
-                                        RenderingHints.KEY_RENDERING,
-                                        RenderingHints.VALUE_RENDER_QUALITY);
-
-                        g.scale(
-                                        getWidth() / 684.0,
-                                        getHeight() / 100.0);
-
-                        boolean over = isEnabled() && getModel().isRollover();
-
-                        boolean pressed = isEnabled() && getModel().isPressed();
-
-                        boolean exit = type == ButtonType.EXIT;
-                        boolean start = type == ButtonType.START;
-
-                        Shape base = new RoundRectangle2D.Double(
-                                        4, 4, 676, 87, 62, 62);
-
-                        Shape shadow = new RoundRectangle2D.Double(
-                                        6, 10, 672, 86, 62, 62);
-
-                        if (!exit) {
-                                g.setColor(new Color(38, 75, 98, 45));
-                                g.fill(shadow);
-                        }
-
-                        Color top;
-                        Color bottom;
-                        Color outline;
-
-                        if (start) {
-                                top = over
-                                                ? new Color(89, 228, 103)
-                                                : new Color(60, 205, 82);
-
-                                bottom = pressed
-                                                ? new Color(3, 111, 56)
-                                                : over
-                                                                ? new Color(4, 159, 72)
-                                                                : new Color(3, 126, 64);
-
-                                outline = new Color(42, 145, 75);
-
-                        } else if (exit) {
-                                top = over
-                                                ? new Color(255, 241, 244)
-                                                : new Color(248, 251, 253);
-
-                                bottom = pressed
-                                                ? new Color(253, 214, 219)
-                                                : new Color(226, 235, 241);
-
-                                outline = red;
-
-                        } else {
-                                top = over
-                                                ? new Color(255, 255, 255)
-                                                : new Color(248, 251, 254);
-                                bottom = pressed
-                                                ? new Color(195, 214, 232)
-                                                : new Color(210, 224, 236);
-                                outline = new Color(204, 219, 232);
-                        }
-
-                        g.setPaint(new GradientPaint(
-                                        0, 5, top, 0, 91, bottom));
-
-                        g.fill(base);
-                        g.setColor(outline);
-
-                        g.setStroke(new BasicStroke(
-                                        exit ? 2.6f : 2.4f));
-
-                        g.draw(base);
-
-                        if (!exit) {
-                                g.setColor(new Color(
-                                                255, 255, 255,
-                                                start ? 105 : 170));
-
-                                g.setStroke(new BasicStroke(2));
-
-                                g.draw(new Arc2D.Double(
-                                                11, 8, 663, 75,
-                                                2, 176, Arc2D.OPEN));
-                        }
-
-                        if (start
-                                        || type == ButtonType.HISTORY
-                                        || type == ButtonType.QUESTIONS) {
-
-                                g.setColor(start
-                                                ? new Color(255, 255, 255, 210)
-                                                : new Color(139, 158, 179, 190));
-
-                                g.setStroke(new BasicStroke(
-                                                3.0f,
-                                                BasicStroke.CAP_ROUND,
-                                                BasicStroke.JOIN_ROUND));
-
-                                g.drawLine(185, 24, 185, 72);
-                        }
-
-                        Color textColor = start
-                                        ? Color.WHITE
-                                        : exit ? red : ink;
-
-                        paintIcon(g, textColor);
-
-                        g.setFont(new Font(
-                                        Font.SANS_SERIF,
-                                        Font.BOLD,
-                                        start ? 34 : exit ? 34 : 30));
-
-                        FontMetrics fm = g.getFontMetrics();
-                        String caption = getText();
-
-                        int textCenter = exit ? 390 : 431;
-                        int textX = textCenter
-                                        - fm.stringWidth(caption) / 2;
-
-                        int baseline = (100 - fm.getHeight()) / 2
-                                        + fm.getAscent() + 1;
-
-                        if (start) {
-                                g.setColor(new Color(7, 91, 49, 90));
-                                g.drawString(caption, textX, baseline + 2);
-                        }
-
-                        g.setColor(textColor);
-                        g.drawString(caption, textX, baseline);
-
-                        if (hasFocus() && isEnabled()) {
-                                g.setColor(new Color(255, 255, 255, 165));
-                                g.setStroke(new BasicStroke(3));
-
-                                g.draw(new RoundRectangle2D.Double(
-                                                8, 7, 668, 81, 59, 59));
-                        }
-
-                        g.dispose();
-                }
-
-                private void paintIcon(Graphics2D g, Color color) {
-                        g.setColor(color);
-
-                        g.setStroke(new BasicStroke(
-                                        5.3f,
-                                        BasicStroke.CAP_ROUND,
-                                        BasicStroke.JOIN_ROUND));
-
-                        if (type == ButtonType.START) {
-
-                                Path2D triangle = new Path2D.Double();
-
-                                triangle.moveTo(91, 25);
-                                triangle.quadTo(87, 22, 87, 31);
-                                triangle.lineTo(87, 72);
-                                triangle.quadTo(88, 79, 96, 75);
-                                triangle.lineTo(137, 52);
-                                triangle.quadTo(142, 49, 137, 45);
-                                triangle.closePath();
-
-                                g.fill(triangle);
-
-                        } else if (type == ButtonType.HISTORY) {
-
-                                g.draw(new Arc2D.Double(
-                                                79, 26, 47, 47,
-                                                -72, 308, Arc2D.OPEN));
-
-                                g.drawLine(102, 36, 102, 50);
-                                g.drawLine(102, 50, 116, 57);
-
-                                Path2D arrow = new Path2D.Double();
-                                arrow.moveTo(75, 33);
-                                arrow.lineTo(82, 29);
-                                arrow.lineTo(82, 39);
-                                arrow.closePath();
-
-                                g.fill(arrow);
-
-                        } else if (type == ButtonType.QUESTIONS) {
-
-                                Path2D gear = new Path2D.Double();
-
-                                for (int i = 0; i < 32; i++) {
-                                        double angle = (i * Math.PI / 16.0) - Math.PI / 2;
-
-                                        double radius = (i % 4 == 0 || i % 4 == 3)
-                                                        ? 30
-                                                        : 23;
-
-                                        double x = 105
-                                                        + radius * Math.cos(angle);
-
-                                        double y = 50
-                                                        + radius * Math.sin(angle);
-
-                                        if (i == 0) {
-                                                gear.moveTo(x, y);
-                                        } else {
-                                                gear.lineTo(x, y);
-                                        }
-                                }
-
-                                gear.closePath();
-                                g.fill(gear);
-
-                                g.setColor(new Color(231, 241, 249));
-                                g.fillOval(96, 41, 18, 18);
-
-                        } else {
-                                g.setColor(red);
-
-                                g.setStroke(new BasicStroke(
-                                                5,
-                                                BasicStroke.CAP_ROUND,
-                                                BasicStroke.JOIN_ROUND));
-
-                                g.drawRoundRect(82, 28, 36, 48, 3, 3);
-
-                                g.drawLine(102, 52, 142, 52);
-                                g.drawLine(130, 41, 142, 52);
-                                g.drawLine(130, 63, 142, 52);
-                        }
-                }
+            }
+            b.dispose();
         }
+
+        private void paintArtDie(Graphics2D g, int x, int y, int size, int angle, int value) {
+            Graphics2D d = (Graphics2D) g.create();
+            d.translate(x, y);
+            d.rotate(Math.toRadians(angle));
+            int half = size / 2;
+            d.setColor(new Color(0, 0, 0, 42));
+            d.fillRoundRect(-half + 3, -half + 7, size, size, 13, 13);
+            d.setColor(new Color(0xC3CDDB));
+            d.fillRoundRect(-half, -half + 4, size, size, 13, 13);
+            d.setColor(Color.WHITE);
+            d.fillRoundRect(-half, -half, size, size, 13, 13);
+            int p = Math.max(6, size / 7);
+            int step = size / 4;
+            d.setColor(GameTheme.NAVY);
+            if (value == 5) {
+                d.fillOval(-step - p / 2, step - p / 2, p, p);
+                d.fillOval(step - p / 2, -step - p / 2, p, p);
+            }
+            d.fillOval(-step - p / 2, -step - p / 2, p, p);
+            d.fillOval(-p / 2, -p / 2, p, p);
+            d.fillOval(step - p / 2, step - p / 2, p, p);
+            d.dispose();
+        }
+    }
+
+    private enum ButtonType {
+        START(GameTheme.GREEN, Color.WHITE),
+        HISTORY(GameTheme.BLUE, Color.WHITE),
+        QUESTIONS(GameTheme.RED, Color.WHITE),
+        EXIT(GameTheme.NAVY_LIGHT, Color.WHITE);
+        final Color background, foreground;
+        ButtonType(Color background, Color foreground) {
+            this.background = background;
+            this.foreground = foreground;
+        }
+    }
+
+    private static final class MenuButton extends JButton {
+        private static final long serialVersionUID = 1L;
+        private final ButtonType type;
+        MenuButton(String text, ButtonType type) {
+            super(text);
+            this.type = type;
+            setOpaque(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            getAccessibleContext().setAccessibleName(text);
+        }
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            boolean primary = type == ButtonType.START;
+            boolean exit = type == ButtonType.EXIT;
+            boolean secondary = !primary && !exit;
+            int radius = Math.max(8, (int) Math.round(h * .16));
+            int shadow = exit ? 2 : Math.max(3, Math.round(h * .055f));
+            int pressOffset = getModel().isPressed() ? shadow : 0;
+
+            Color fill = secondary ? Color.WHITE : type.background;
+            if (!isEnabled()) fill = GameTheme.shade(fill, .74);
+            else if (getModel().isPressed()) fill = GameTheme.shade(fill, .93);
+            else if (getModel().isRollover() || hasFocus())
+                fill = secondary ? new Color(0xEAF0F8) : GameTheme.shade(fill, 1.08);
+            g.setColor(secondary ? new Color(0xCCD7E5) : GameTheme.shade(type.background, .73));
+            g.fillRoundRect(2, 2 + shadow, w - 4, h - shadow - 4, radius, radius);
+            g.setColor(fill);
+            g.fillRoundRect(2, 2 + pressOffset, w - 4, h - shadow - 4, radius, radius);
+            if (secondary) {
+                g.setColor(GameTheme.BORDER);
+                g.drawRoundRect(2, 2 + pressOffset, w - 5, h - shadow - 5, radius, radius);
+            }
+            g.translate(0, pressOffset);
+
+            int iconSize = Math.max(12, Math.round(h * (primary ? .43f : exit ? .52f : .43f)));
+            int gap = Math.max(5, Math.round(h * (primary ? .15f : .12f)));
+            int fontSize = Math.max(10, Math.round(h * (primary ? .28f : exit ? .34f : .23f)));
+            g.setFont(GameTheme.font(Font.BOLD, fontSize));
+            FontMetrics fm = g.getFontMetrics();
+            String label = getText();
+            int horizontalPadding = Math.max(8, Math.round(h * .13f));
+            int maxText = Math.max(20, w - iconSize - gap - horizontalPadding * 2);
+            while (fm.stringWidth(label) > maxText && fontSize > 10) {
+                g.setFont(GameTheme.font(Font.BOLD, --fontSize));
+                fm = g.getFontMetrics();
+            }
+
+            int groupWidth = iconSize + gap + fm.stringWidth(label);
+            int left = Math.max(horizontalPadding, (w - groupWidth) / 2);
+            int top = (h - shadow - iconSize) / 2;
+            if (secondary) {
+                g.setColor(type == ButtonType.HISTORY ? new Color(0xE4EEFD) : new Color(0xFBE6E8));
+                g.fillRoundRect(left, top, iconSize, iconSize, 8, 8);
+            } else if (primary) {
+                g.setColor(new Color(255, 255, 255, 48));
+                g.fillRoundRect(left, top, iconSize, iconSize, 9, 9);
+            }
+            drawIcon(g, left, top, iconSize, secondary ? type.background : Color.WHITE);
+
+            int baseline = (h - shadow - fm.getHeight()) / 2 + fm.getAscent();
+            g.setColor(secondary ? GameTheme.NAVY : Color.WHITE);
+            g.drawString(label, left + iconSize + gap, baseline);
+            g.dispose();
+        }
+        private void drawIcon(Graphics2D graphics, int x, int y, int size, Color color) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.translate(x, y);
+            g.scale(size / 36.0, size / 36.0);
+            g.setColor(color);
+            g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            switch (type) {
+                case START -> {
+                    Path2D triangle = new Path2D.Double();
+                    triangle.moveTo(13, 9); triangle.lineTo(27, 18); triangle.lineTo(13, 27); triangle.closePath();
+                    g.fill(triangle);
+                }
+                case HISTORY -> {
+                    g.drawArc(8, 8, 20, 20, 35, 305);
+                    g.drawLine(8, 13, 8, 6); g.drawLine(8, 13, 15, 13);
+                    g.drawLine(18, 12, 18, 18); g.drawLine(18, 18, 23, 21);
+                }
+                case QUESTIONS -> {
+                    g.drawRoundRect(8, 7, 20, 22, 4, 4);
+                    for (int yLine : new int[] {13, 18, 23}) {
+                        g.fillOval(12, yLine - 1, 3, 3);
+                        g.drawLine(18, yLine, 24, yLine);
+                    }
+                }
+                case EXIT -> {
+                    g.drawRect(9, 8, 12, 20);
+                    g.drawLine(15, 18, 29, 18);
+                    g.drawLine(24, 13, 29, 18); g.drawLine(24, 23, 29, 18);
+                }
+            }
+            g.dispose();
+        }
+    }
 }
