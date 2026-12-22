@@ -37,19 +37,19 @@ public class GameSidebarPanel extends JPanel
     private static final long serialVersionUID = 1L;
 
     private static final Color STATUS_NAVY =
-            new Color(24, 52, 95);
+            GameTheme.TEXT;
 
     private static final Color WARNING_TEXT =
-            new Color(117, 75, 22);
+            new Color(0x79510F);
 
     private static final Color WARNING_TITLE =
-            new Color(150, 93, 18);
+            new Color(0x84530A);
 
     private static final Color SUCCESS_TEXT =
-            new Color(27, 101, 63);
+            new Color(0x12683A);
 
     private static final Color SUCCESS_TITLE =
-            new Color(21, 110, 68);
+            GameTheme.GREEN;
 
     private enum StatusTone {
         NORMAL, WARNING, SUCCESS
@@ -71,7 +71,7 @@ public class GameSidebarPanel extends JPanel
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 
         setBorder(
-                BorderFactory.createEmptyBorder(2, 1, 3, 3));
+                BorderFactory.createEmptyBorder(0, 0, 3, 2));
 
         // Current turn and dice section.
         Section diceSection =
@@ -80,7 +80,7 @@ public class GameSidebarPanel extends JPanel
         diceSection.addContent(dicePanel);
 
         add(diceSection);
-        add(Box.createVerticalStrut(6));
+        add(Box.createVerticalStrut(7));
 
         // Players section.
         Section playerSection =
@@ -113,7 +113,7 @@ public class GameSidebarPanel extends JPanel
         playerSection.addContent(list);
 
         add(playerSection);
-        add(Box.createVerticalStrut(6));
+        add(Box.createVerticalStrut(7));
 
         // Game status section.
         Section statusSection =
@@ -124,7 +124,7 @@ public class GameSidebarPanel extends JPanel
         statusHeading = new JLabel();
 
         statusHeading.setFont(
-                new Font(Font.SANS_SERIF, Font.BOLD, 15));
+                GameTheme.font(Font.BOLD, 15));
 
         statusHeading.setForeground(WARNING_TITLE);
 
@@ -146,7 +146,7 @@ public class GameSidebarPanel extends JPanel
         statusLabel.setForeground(STATUS_NAVY);
 
         statusLabel.setFont(
-                new Font(Font.SANS_SERIF, Font.BOLD, 15));
+                GameTheme.font(Font.BOLD, 15));
 
         statusContent.add(
                 statusLabel,
@@ -264,7 +264,7 @@ public class GameSidebarPanel extends JPanel
 
             setBorder(
                     BorderFactory.createEmptyBorder(
-                            7, 9, 7, 9));
+                            5, 8, 5, 8));
         }
 
         void setTone(StatusTone tone) {
@@ -386,11 +386,11 @@ public class GameSidebarPanel extends JPanel
     private static Color playerColor(String color) {
 
         return switch (color) {
-            case "Red" -> new Color(227, 54, 71);
-            case "Green" -> new Color(19, 170, 97);
-            case "Blue" -> new Color(29, 111, 230);
-            case "Yellow" -> new Color(238, 175, 20);
-            default -> new Color(121, 144, 168);
+            case "Red" -> GameTheme.RED;
+            case "Green" -> GameTheme.GREEN;
+            case "Blue" -> GameTheme.BLUE;
+            case "Yellow" -> GameTheme.YELLOW;
+            default -> GameTheme.MUTED;
         };
     }
 
@@ -408,21 +408,21 @@ public class GameSidebarPanel extends JPanel
 
             setBorder(
                     BorderFactory.createEmptyBorder(
-                            2, 6, 9, 6));
+                            6, 10, 7, 10));
 
-            JLabel heading = new HeaderPill(name);
+            JLabel heading = new JLabel(name);
 
-            heading.setForeground(Color.WHITE);
+            heading.setForeground(GameTheme.TEXT);
 
             heading.setFont(
-                    new Font(Font.SANS_SERIF, Font.BOLD, 15));
+                    GameTheme.font(Font.BOLD, 15));
 
             heading.setHorizontalAlignment(
-                    SwingConstants.CENTER);
+                    SwingConstants.LEFT);
 
             heading.setBorder(
                     BorderFactory.createEmptyBorder(
-                            4, 8, 4, 8));
+                            1, 3, 4, 3));
 
             add(heading, BorderLayout.NORTH);
 
@@ -432,7 +432,7 @@ public class GameSidebarPanel extends JPanel
 
             body.setBorder(
                     BorderFactory.createEmptyBorder(
-                            3, 3, 0, 3));
+                            3, 0, 0, 0));
 
             add(body, BorderLayout.CENTER);
         }
@@ -451,89 +451,17 @@ public class GameSidebarPanel extends JPanel
 
         @Override
         protected void paintComponent(Graphics graphics) {
-
-            Graphics2D g =
-                    (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            int w = getWidth();
-            int h = getHeight();
-
-            g.setColor(new Color(29, 81, 140, 44));
-
-            g.fill(new RoundRectangle2D.Double(
-                    2, 5,
-                    w - 5,
-                    h - 7,
-                    33, 33));
-
-            g.setPaint(new GradientPaint(
-                    0, 0, Color.WHITE,
-                    0, h,
-                    new Color(235, 246, 255)));
-
-            g.fill(new RoundRectangle2D.Double(
-                    1, 1,
-                    w - 4,
-                    h - 8,
-                    33, 33));
-
-            g.setColor(Color.WHITE);
-
-            g.setStroke(new BasicStroke(2.5f));
-
-            g.draw(new RoundRectangle2D.Double(
-                    2, 2,
-                    w - 6,
-                    h - 10,
-                    32, 32));
-
-            g.dispose();
-
             super.paintComponent(graphics);
-        }
-    }
-
-    private static final class HeaderPill extends JLabel {
-
-        private static final long serialVersionUID = 1L;
-
-        HeaderPill(String text) {
-
-            super(text);
-
-            setOpaque(false);
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-
-            Graphics2D g =
-                    (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            g.setPaint(new GradientPaint(
-                    0, 0,
-                    new Color(43, 131, 221),
-                    0, getHeight(),
-                    new Color(21, 87, 165)));
-
-            g.fillRoundRect(
-                    0, 0,
-                    getWidth(),
-                    getHeight(),
-                    getHeight(),
-                    getHeight());
-
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            g.setColor(new Color(20, 44, 76, 19));
+            g.fillRoundRect(1, 3, w - 2, h - 3, 20, 20);
+            g.setColor(GameTheme.SURFACE);
+            g.fillRoundRect(0, 0, w - 1, h - 4, 20, 20);
+            g.setColor(GameTheme.BORDER);
+            g.drawRoundRect(0, 0, w - 1, h - 4, 20, 20);
             g.dispose();
-
-            super.paintComponent(graphics);
         }
     }
 
@@ -557,13 +485,13 @@ public class GameSidebarPanel extends JPanel
             setPreferredSize(
                     new Dimension(
                             compact ? 130 : 260,
-                            32));
+                            33));
 
             setMinimumSize(
-                    new Dimension(0, 32));
+                    new Dimension(0, 33));
 
             setMaximumSize(
-                    new Dimension(Integer.MAX_VALUE, 32));
+                    new Dimension(Integer.MAX_VALUE, 33));
 
             setBorder(
                     BorderFactory.createEmptyBorder(
@@ -581,7 +509,7 @@ public class GameSidebarPanel extends JPanel
                     playerColor(player.getColor()));
 
             coloredDot.setFont(
-                    new Font(Font.SANS_SERIF, Font.BOLD, 19));
+                    GameTheme.font(Font.BOLD, 19));
 
             add(coloredDot, BorderLayout.WEST);
 
@@ -589,10 +517,10 @@ public class GameSidebarPanel extends JPanel
                     new JLabel(player.getName());
 
             name.setForeground(
-                    new Color(25, 54, 106));
+                    GameTheme.TEXT);
 
             name.setFont(
-                    new Font(Font.SANS_SERIF, Font.BOLD, 15));
+                    GameTheme.font(Font.BOLD, 15));
 
             add(name, BorderLayout.CENTER);
         }
@@ -600,7 +528,7 @@ public class GameSidebarPanel extends JPanel
         void setActive(boolean current) {
 
             active = current;
-
+            setToolTipText(player.getName() + (current ? " (current turn)" : ""));
             repaint();
         }
 
@@ -623,29 +551,33 @@ public class GameSidebarPanel extends JPanel
                             tint.getGreen(),
                             tint.getBlue(),
                             40)
-                    : new Color(222, 238, 255, 137));
+                    : new Color(0xF4F7FB));
 
             g.fillRoundRect(
                     2, 1,
                     getWidth() - 4,
                     getHeight() - 3,
-                    23, 23);
+                    12, 12);
 
             g.setColor(new Color(
                     tint.getRed(),
                     tint.getGreen(),
                     tint.getBlue(),
-                    active ? 150 : 55));
+                    active ? 205 : 45));
 
             g.setStroke(new BasicStroke(
-                    active ? 2.2f : 1.4f));
+                    active ? 2.0f : 1.0f));
 
             g.drawRoundRect(
                     2, 1,
                     getWidth() - 4,
                     getHeight() - 3,
-                    23, 23);
+                    12, 12);
 
+            if (active) {
+                g.setColor(tint);
+                g.fillRoundRect(3, 5, 4, getHeight() - 10, 4, 4);
+            }
             g.dispose();
 
             super.paintComponent(graphics);

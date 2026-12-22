@@ -67,7 +67,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 new Font(Font.SANS_SERIF, Font.BOLD, 16));
 
         activePlayerLabel.setForeground(
-                new Color(26, 58, 113));
+                GameTheme.NAVY);
 
         diceResultLabel = new JLabel("-", SwingConstants.CENTER);
         boostResultLabel = new JLabel("-", SwingConstants.CENTER);
@@ -79,7 +79,7 @@ public class DicePanel extends JPanel implements GameObserver {
                     new Font(Font.SANS_SERIF, Font.BOLD, 19));
 
             label.setForeground(
-                    new Color(31, 61, 107));
+                    GameTheme.TEXT);
         }
 
         boostCaptionLabel = new JLabel(
@@ -133,7 +133,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 new Font(Font.SANS_SERIF, Font.BOLD, 14));
 
         movementLabel.setForeground(
-                new Color(31, 61, 107));
+                GameTheme.TEXT);
 
         rollButton = new BlueRollButton();
 
@@ -141,7 +141,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 new Font(Font.SANS_SERIF, Font.BOLD, 18));
 
         rollButton.setPreferredSize(
-                new Dimension(260, 42));
+                new Dimension(224, 42));
 
         rollButton.addActionListener(e -> {
 
@@ -160,7 +160,7 @@ public class DicePanel extends JPanel implements GameObserver {
         c.gridx = 0;
         c.weightx = 1;
         c.fill = GridBagConstraints.HORIZONTAL;
-        c.insets = new Insets(1, 0, 3, 0);
+        c.insets = new Insets(0, 0, 1, 0);
 
         c.gridy = 0;
         add(activePlayerLabel, c);
@@ -174,7 +174,7 @@ public class DicePanel extends JPanel implements GameObserver {
         add(movementLabel, c);
 
         c.gridy = 3;
-        c.insets = new Insets(2, 0, 0, 0);
+        c.insets = new Insets(1, 0, 0, 0);
         add(rollButton, c);
     }
 
@@ -207,7 +207,7 @@ public class DicePanel extends JPanel implements GameObserver {
         box.add(face, BorderLayout.CENTER);
 
         box.setPreferredSize(
-                new Dimension(112, 128));
+                new Dimension(112, 118));
 
         return box;
     }
@@ -341,6 +341,7 @@ public class DicePanel extends JPanel implements GameObserver {
 
         activePlayerLabel.setText(
                 "Active Player: " + playerName);
+        activePlayerLabel.setToolTipText(playerName);
     }
 
     // Updates the dice panel according to game events.
@@ -1027,13 +1028,13 @@ public class DicePanel extends JPanel implements GameObserver {
                     RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON);
 
-            g.setColor(new Color(39, 89, 145, 33));
+            g.setColor(new Color(20, 44, 76, 15));
 
             g.fillRoundRect(
                     4, 6,
                     getWidth() - 8,
                     getHeight() - 9,
-                    26, 26);
+                    14, 14);
 
             g.setColor(Color.WHITE);
 
@@ -1041,9 +1042,9 @@ public class DicePanel extends JPanel implements GameObserver {
                     2, 2,
                     getWidth() - 7,
                     getHeight() - 10,
-                    24, 24);
+                    12, 12);
 
-            g.setColor(new Color(164, 194, 229));
+            g.setColor(GameTheme.BORDER);
 
             g.setStroke(new BasicStroke(2));
 
@@ -1051,7 +1052,7 @@ public class DicePanel extends JPanel implements GameObserver {
                     2, 2,
                     getWidth() - 7,
                     getHeight() - 10,
-                    24, 24);
+                    12, 12);
 
             g.dispose();
 
@@ -1079,78 +1080,26 @@ public class DicePanel extends JPanel implements GameObserver {
 
         @Override
         protected void paintComponent(Graphics graphics) {
-
             Graphics2D g = (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            int w = getWidth();
-            int h = getHeight();
-
-            g.setColor(new Color(36, 73, 127, 37));
-
-            g.fillRoundRect(
-                    3, 6,
-                    w - 6,
-                    h - 8,
-                    h, h);
-
-            Color bright = isEnabled()
-
-                    ? new Color(25, 152, 252)
-
-                    : new Color(156, 180, 205);
-
-            Color dark = isEnabled()
-
-                    ? new Color(12, 87, 203)
-
-                    : new Color(115, 136, 157);
-
-            g.setPaint(new GradientPaint(
-                    0, 2, bright,
-                    0, h, dark));
-
-            g.fillRoundRect(
-                    2, 2,
-                    w - 5,
-                    h - 9,
-                    h, h);
-
-            if (getModel().isRollover() && isEnabled()) {
-
-                g.setColor(new Color(255, 255, 255, 70));
-
-                g.setStroke(new BasicStroke(2));
-
-                g.drawRoundRect(
-                        5, 4,
-                        w - 12,
-                        h - 16,
-                        h, h);
-            }
-
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            Color base = isEnabled() ? GameTheme.GREEN : new Color(0xDCE3E9);
+            if (isEnabled() && getModel().isPressed()) base = GameTheme.shade(base, .84);
+            else if (isEnabled() && getModel().isRollover()) base = GameTheme.shade(base, 1.10);
+            g.setColor(GameTheme.shade(base, .78));
+            g.fillRoundRect(0, 3, w, h - 3, 12, 12);
+            g.setColor(base);
+            g.fillRoundRect(0, 0, w, h - 4, 12, 12);
             g.setFont(getFont());
-
-            g.setColor(
-                    isEnabled()
-                            ? Color.WHITE
-                            : new Color(26, 51, 93));
-
+            g.setColor(isEnabled() ? Color.WHITE : GameTheme.MUTED);
             FontMetrics fm = g.getFontMetrics();
-
             String text = getText();
-
-            int textX =
-                    (w - fm.stringWidth(text)) / 2;
-
-            int textY =
-                    (h + fm.getAscent() - fm.getDescent()) / 2 - 3;
-
-            g.drawString(text, textX, textY);
-
+            g.drawString(text, (w - fm.stringWidth(text)) / 2,
+                    (h + fm.getAscent() - fm.getDescent()) / 2 - 2);
+            if (hasFocus()) {
+                g.setStroke(new BasicStroke(1.5f));
+                g.drawRoundRect(4, 4, w - 9, h - 12, 9, 9);
+            }
             g.dispose();
         }
     }

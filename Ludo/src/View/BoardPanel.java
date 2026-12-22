@@ -7,6 +7,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Polygon;
@@ -35,6 +36,7 @@ import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.HomePath;
 import Model.Piece;
+import Model.Player;
 import Model.Square;
 import Model.SquareType;
 import Model.GameEvent;
@@ -79,17 +81,17 @@ public class BoardPanel extends JPanel implements GameObserver {
     private static final String[] ARROW_SYMBOLS = { "→", "↓", "←", "↑" };
 
     private static final Map<String, Color> PLAYER_COLORS = Map.of(
-            "Green", new Color(0, 153, 90),
-            "Yellow", new Color(245, 196, 40),
-            "Blue", new Color(45, 91, 171),
-            "Red", new Color(220, 58, 62));
+            "Green", GameTheme.GREEN,
+            "Yellow", GameTheme.YELLOW,
+            "Blue", GameTheme.BLUE,
+            "Red", GameTheme.RED);
 
     private static final Map<SquareType, Color> SQUARE_BACKGROUNDS = Map.of(
-            SquareType.SAFE, new Color(255, 248, 220),
-            SquareType.QUESTION_EASY, new Color(205, 241, 215),
-            SquareType.QUESTION_MEDIUM, new Color(255, 235, 160),
-            SquareType.QUESTION_HARD, new Color(255, 205, 205),
-            SquareType.SURPRISE, new Color(232, 212, 255));
+            SquareType.SAFE, new Color(0xFFE9AA),
+            SquareType.QUESTION_EASY, new Color(0xBCE8CB),
+            SquareType.QUESTION_MEDIUM, new Color(0xFFD985),
+            SquareType.QUESTION_HARD, new Color(0xF4B5C0),
+            SquareType.SURPRISE, new Color(0xDCC6F6));
 
     // Coordinates of the original 52-square path: {row, column}.
     private static final int[][] PATH_CELLS = {
@@ -132,7 +134,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         initializeLayout();
 
         setPreferredSize(new Dimension(600, 600));
-        setBackground(new Color(245, 247, 250));
+        setBackground(GameTheme.NAVY);
 
         addMouseListener(new MouseAdapter() {
             @Override
@@ -418,15 +420,19 @@ public class BoardPanel extends JPanel implements GameObserver {
         Graphics2D g2 = (Graphics2D) graphics.create();
 
         try {
-            g2.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
+            GameTheme.configure(g2);
 
             int left = (getWidth() - gridSize * cellSize) / 2;
 
             int top = (getHeight() - gridSize * cellSize) / 2;
 
             g2.translate(left, top);
+
+            int boardSize = gridSize * cellSize;
+            // The navy playing surface is visible between raised tiles.
+            // Its extent is exactly the same grid used for mouse hit testing.
+            g2.setColor(new Color(0x10263F));
+            g2.fillRoundRect(0, 0, boardSize, boardSize, Math.max(6, cellSize / 2), Math.max(6, cellSize / 2));
 
             g2.setFont(new Font(
                     Font.DIALOG,
@@ -464,16 +470,12 @@ public class BoardPanel extends JPanel implements GameObserver {
             Graphics2D g2, Square square,
             int x, int y, int size) {
 
-        Color background = square.getType() == SquareType.START
-                ? colorFor(square.getPlayerColor())
-                : SQUARE_BACKGROUNDS.getOrDefault(
-                        square.getType(), Color.WHITE);
-
-        g2.setColor(background);
-        g2.fillRect(x, y, size, size);
-
-        g2.setColor(Color.DARK_GRAY);
-        g2.drawRect(x, y, size - 1, size - 1);
+        Color background = switch (square.getType()) {
+            case START -> colorFor(square.getPlayerColor());
+            case ARROW -> mix(colorFor(square.getPlayerColor()), Color.WHITE, .83);
+            default -> SQUARE_BACKGROUNDS.getOrDefault(square.getType(), new Color(0xF5F8FC));
+        };
+        drawTile(g2, x, y, size, background);
 
         String symbol = switch (square.getType()) {
             case START -> "#";
@@ -487,10 +489,11 @@ public class BoardPanel extends JPanel implements GameObserver {
             default -> "";
         };
 
-        Color symbolColor = Color.BLACK;
+        Color symbolColor = GameTheme.TEXT;
 
         if (square.getType() == SquareType.ARROW) {
-            symbolColor = colorFor(square.getPlayerColor());
+            symbolColor = GameTheme.shade(colorFor(square.getPlayerColor()),
+                    "Yellow".equals(square.getPlayerColor()) ? .65 : .86);
 
         } else if (square.getType() == SquareType.START
                 && !"Yellow".equals(square.getPlayerColor())) {
@@ -498,6 +501,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             symbolColor = Color.WHITE;
         }
 
+        g2.setFont(GameTheme.font(Font.BOLD, Math.max(11, size * .46f)));
         g2.setColor(symbolColor);
 
         FontMetrics metrics = g2.getFontMetrics();
@@ -508,6 +512,63 @@ public class BoardPanel extends JPanel implements GameObserver {
                 + metrics.getAscent();
 
         g2.drawString(symbol, textX, textY);
+    }
+
+    /** Small gaps and soft edges add a tactile tile appearance without changing a cell's hit area. */
+    private void drawTile(Graphics2D g, int x, int y, int size, Color color) {
+        if (size < 9) {
+            g.setColor(color);
+            g.fillRect(x, y, size, size);
+            return;
+        }
+        int inset = size >= 34 ? 2 : 1;
+        int w = size - inset * 2;
+        int radius = Math.max(3, size / 6);
+        g.setColor(GameTheme.shade(color, .78));
+        g.fillRoundRect(x + inset, y + inset + 1, w, w - 1, radius, radius);
+        g.setPaint(new GradientPaint(x, y, mix(color, Color.WHITE, .10),
+                x, y + size, color));
+        g.fillRoundRect(x + inset, y + inset, w, Math.max(1, w - 2), radius, radius);
+    }
+
+    private static Color mix(Color first, Color second, double amount) {
+        return new Color(
+                (int) Math.round(first.getRed() * (1 - amount) + second.getRed() * amount),
+                (int) Math.round(first.getGreen() * (1 - amount) + second.getGreen() * amount),
+                (int) Math.round(first.getBlue() * (1 - amount) + second.getBlue() * amount));
+    }
+
+    private String castleName(String color) {
+        if (gameState != null) {
+            for (Player player : gameState.getConfiguration().getPlayers()) {
+                if (color.equals(player.getColor())) return player.getName();
+            }
+        }
+        return color;
+    }
+
+    private void fitCastleLabel(Graphics2D g, String name, int centerX, int baseline, int maxWidth, int fontSize) {
+        g.setFont(GameTheme.font(Font.BOLD, fontSize));
+        FontMetrics fm = g.getFontMetrics();
+        if (fm.stringWidth(name) > maxWidth) {
+            String suffix = "…";
+            while (!name.isEmpty() && fm.stringWidth(name + suffix) > maxWidth) {
+                name = name.substring(0, name.length() - 1);
+            }
+            name += suffix;
+        }
+        g.drawString(name, centerX - fm.stringWidth(name) / 2, baseline);
+    }
+
+    // View-only helpers for a legend that matches the actual board.
+    static Color squareBackground(SquareType type) {
+        return SQUARE_BACKGROUNDS.getOrDefault(type, Color.WHITE);
+    }
+
+    boolean hasSquareType(SquareType type) {
+        return board.getPaths().values().stream()
+                .flatMap(List::stream)
+                .anyMatch(square -> square.getType() == type);
     }
 
     private Color colorFor(String playerColor) {
@@ -528,29 +589,41 @@ public class BoardPanel extends JPanel implements GameObserver {
             int y = origin[0] * cellSize;
             int size = 6 * cellSize;
 
-            g2.setColor(colorFor(color));
-            g2.fillRect(x, y, size, size);
+            Color colorBase = colorFor(color);
+            int pad = Math.max(1, cellSize / 14);
+            int radius = Math.max(5, cellSize * 2 / 3);
+            g2.setColor(GameTheme.shade(colorBase, .64));
+            g2.fillRoundRect(x + pad, y + pad, size - 2 * pad, size - 2 * pad, radius, radius);
+            g2.setPaint(new GradientPaint(x, y, mix(colorBase, Color.WHITE, .11),
+                    x + size, y + size, GameTheme.shade(colorBase, .84)));
+            g2.fillRoundRect(x + pad, y + pad, size - 2 * pad, size - 3 * pad, radius, radius);
 
-            g2.setColor(Color.DARK_GRAY);
-            g2.drawRect(x, y, size - 1, size - 1);
+            // Colored name strip, then four independent recessed sockets.
+            g2.setColor("Yellow".equals(color) ? GameTheme.NAVY : Color.WHITE);
+            fitCastleLabel(g2, castleName(color), x + size / 2, y + (int) (cellSize * .82),
+                    size - cellSize, Math.max(10, (int) (cellSize * .42)));
 
-            g2.setColor(Color.WHITE);
-            g2.fillRoundRect(
-                    x + cellSize,
-                    y + cellSize,
-                    4 * cellSize,
-                    4 * cellSize,
-                    cellSize,
-                    cellSize);
+            int innerX = x + (int) (cellSize * .65), innerY = y + (int) (cellSize * 1.10);
+            int innerW = size - 2 * (int) (cellSize * .65);
+            int innerH = size - (int) (cellSize * 1.65);
+            int innerRadius = Math.max(6, cellSize / 2);
+            g2.setColor(mix(colorBase, Color.WHITE, .88));
+            g2.fillRoundRect(innerX, innerY, innerW, innerH, innerRadius, innerRadius);
+            g2.setColor(mix(colorBase, Color.WHITE, .64));
+            g2.drawRoundRect(innerX, innerY, innerW - 1, innerH - 1, innerRadius, innerRadius);
 
-            g2.setColor(Color.DARK_GRAY);
-            g2.drawRoundRect(
-                    x + cellSize,
-                    y + cellSize,
-                    4 * cellSize - 1,
-                    4 * cellSize - 1,
-                    cellSize,
-                    cellSize);
+            int socket = Math.max(4, (int) (cellSize * 1.43));
+            for (int i = 0; i < 4; i++) {
+                int centerX = (origin[1] + 2 + 2 * (i % 2)) * cellSize;
+                int centerY = (origin[0] + 2 + 2 * (i / 2)) * cellSize;
+                int sx = centerX - socket / 2, sy = centerY - socket / 2;
+                g2.setColor(mix(colorBase, Color.WHITE, .64));
+                g2.fillOval(sx, sy, socket, socket);
+                g2.setColor(mix(colorBase, Color.WHITE, .93));
+                g2.fillOval(sx + pad, sy + pad, socket - 2 * pad, socket - 2 * pad);
+                g2.setColor(mix(colorBase, Color.WHITE, .42));
+                g2.drawOval(sx, sy, socket - 1, socket - 1);
+            }
         }
 
         for (Castle castle : board.getCastles()) {
@@ -593,12 +666,7 @@ public class BoardPanel extends JPanel implements GameObserver {
                 int x = position[1] * cellSize;
                 int y = position[0] * cellSize;
 
-                g2.setColor(colorFor(color));
-                g2.fillRect(x, y, cellSize, cellSize);
-
-                g2.setColor(Color.DARK_GRAY);
-                g2.drawRect(
-                        x, y, cellSize - 1, cellSize - 1);
+                drawTile(g2, x, y, cellSize, colorFor(color));
             }
 
             drawFinishTriangle(g2, color, cellSize);
@@ -639,11 +707,14 @@ public class BoardPanel extends JPanel implements GameObserver {
                     "Unknown color: " + playerColor);
         };
 
-        g2.setColor(colorFor(playerColor));
+        Color color = colorFor(playerColor);
+        g2.setPaint(new GradientPaint(low, low, mix(color, Color.WHITE, .10),
+                high, high, GameTheme.shade(color, .82)));
         g2.fillPolygon(triangle);
-
-        g2.setColor(Color.DARK_GRAY);
+        g2.setColor(new Color(0x10263F));
+        g2.setStroke(new BasicStroke(Math.max(1f, cellSize / 20f)));
         g2.drawPolygon(triangle);
+        g2.setStroke(new BasicStroke(1f));
     }
 
     /** Draws a panda face in a lighter shade of the player's color. */
@@ -658,61 +729,47 @@ public class BoardPanel extends JPanel implements GameObserver {
             panda.scale(size / 100.0, size / 100.0);
 
             Color base = colorFor(playerColor);
+            Color dark = new Color(0x18283A);
 
-            Color face = new Color(
-                    (base.getRed() + 3 * 255) / 4,
-                    (base.getGreen() + 3 * 255) / 4,
-                    (base.getBlue() + 3 * 255) / 4);
-
-            Color dark = new Color(32, 35, 40);
-
-            panda.setStroke(new BasicStroke(
-                    3f,
-                    BasicStroke.CAP_ROUND,
-                    BasicStroke.JOIN_ROUND));
-
-            // Shadow.
-            panda.setColor(new Color(0, 0, 0, 25));
-            panda.fillOval(12, 20, 84, 78);
-
-            // Ears.
-            panda.setColor(dark);
-            panda.fillOval(7, 2, 30, 30);
-            panda.fillOval(63, 2, 30, 30);
-
-            // Face and player-color outline.
-            panda.setColor(face);
-            panda.fillOval(8, 14, 84, 82);
-
-            panda.setColor(base.darker());
-            panda.drawOval(8, 14, 84, 82);
-
-            // Eye patches.
-            panda.setColor(dark);
-            panda.fillOval(21, 34, 24, 31);
-            panda.fillOval(55, 34, 24, 31);
-
-            // Eyes.
+            // A round club token: thick player-color rim, white panda face.
+            // It stays inside the original piece selection rectangle.
+            panda.setColor(new Color(10, 23, 40, 80));
+            panda.fillOval(4, 9, 92, 90);
+            panda.setColor(GameTheme.shade(base, .64));
+            panda.fillOval(4, 4, 92, 91);
+            panda.setPaint(new GradientPaint(7, 5, mix(base, Color.WHITE, .17),
+                    85, 91, base));
+            panda.fillOval(4, 2, 92, 89);
+            panda.setColor(mix(base, Color.WHITE, .75));
+            panda.setStroke(new BasicStroke(2.2f));
+            panda.drawOval(7, 5, 86, 83);
             panda.setColor(Color.WHITE);
-            panda.fillOval(29, 44, 9, 11);
-            panda.fillOval(62, 44, 9, 11);
+            panda.fillOval(13, 11, 74, 73);
 
+            // Ears, head, eye patches and eyes.
             panda.setColor(dark);
-            panda.fillOval(33, 48, 5, 6);
-            panda.fillOval(63, 48, 5, 6);
-
-            // Cheeks.
-            panda.setColor(new Color(245, 159, 170));
-            panda.fillOval(16, 64, 14, 7);
-            panda.fillOval(69, 64, 14, 7);
-
-            // Nose and smile.
+            panda.fillOval(21, 19, 21, 20);
+            panda.fillOval(58, 19, 21, 20);
+            panda.setColor(new Color(0xFAFCFF));
+            panda.fillOval(21, 27, 58, 51);
             panda.setColor(dark);
-            panda.fillOval(43, 61, 14, 10);
-            panda.drawLine(50, 70, 50, 74);
-            panda.drawArc(38, 68, 12, 12, 180, 180);
-            panda.drawArc(50, 68, 12, 12, 180, 180);
-
+            panda.fillOval(29, 40, 17, 21);
+            panda.fillOval(54, 40, 17, 21);
+            panda.setColor(Color.WHITE);
+            panda.fillOval(34, 44, 7, 8);
+            panda.fillOval(60, 44, 7, 8);
+            panda.setColor(dark);
+            panda.fillOval(36, 47, 4, 4);
+            panda.fillOval(61, 47, 4, 4);
+            panda.setColor(new Color(0xF3B0BB));
+            panda.fillOval(27, 61, 10, 5);
+            panda.fillOval(64, 61, 10, 5);
+            panda.setColor(dark);
+            panda.fillOval(45, 61, 10, 7);
+            panda.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            panda.drawLine(50, 66, 50, 69);
+            panda.drawArc(43, 66, 7, 7, 180, 180);
+            panda.drawArc(50, 66, 7, 7, 180, 180);
         } finally {
             panda.dispose();
         }
@@ -749,7 +806,7 @@ public class BoardPanel extends JPanel implements GameObserver {
 
                 Graphics2D highlight = (Graphics2D) g2.create();
 
-                highlight.setColor(new Color(255, 193, 7));
+                highlight.setColor(GameTheme.GOLD);
                 highlight.setStroke(new BasicStroke(3f));
 
                 highlight.drawRoundRect(
