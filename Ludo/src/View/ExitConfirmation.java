@@ -1,278 +1,344 @@
 package View;
 
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Cursor;
-import java.awt.Dialog;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.GradientPaint;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.Window;
+import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.geom.RoundRectangle2D;
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.JButton;
-import javax.swing.JComponent;
-import javax.swing.JDialog;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
+import java.net.URL;
+import javax.swing.*;
 
-/** Shared, themed exit confirmation for all Panda Ludo screens. */
+/** Shared themed exit confirmations, informational messages and gameplay feedback. */
 public final class ExitConfirmation {
 
-	private static final Color NAVY = new Color(26, 51, 93);
+    private ExitConfirmation() { }
 
-	private ExitConfirmation() {
-		// Utility class.
-	}
+    public static boolean confirmExit(Component parent, boolean gameInProgress) {
+        return showDialog(parent, "Exit Panda Ludo?",
+                "Are you sure you want to exit Panda Ludo?",
+                gameInProgress ? "Your current game progress will be lost." : null,
+                GameTheme.RED, "Cancel", "Exit");
+    }
 
-	public static boolean confirmExit(Component parent, boolean gameInProgress) {
-		return showDialog(parent, "Exit Panda Ludo?", "Are you sure you want to exit Panda Ludo?",
-				gameInProgress ? "Your current game progress will be lost." : null, true);
-	}
+    /** Confirms leaving an unfinished game and returning to Game Setup. */
+    public static boolean confirmLeaveGame(Component parent) {
+        return showDialog(parent, "Leave current game?",
+                "Are you sure you want to return to Game Setup?",
+                "Your progress will be lost.\nThis game will not be saved to Game History.",
+                GameTheme.RED, "Continue Playing", "Leave Game");
+    }
 
-	/** Confirms leaving an unfinished game and returning to Game Setup. */
-	public static boolean confirmLeaveGame(Component parent) {
-		return showDialog(parent, "Leave current game?",
-				"Are you sure you want to return to Game Setup?",
-				"Your progress will be lost.\nThis game will not be saved to Game History.",
-				true, NAVY, false, "Continue Playing", "Leave Game");
-	}
+    public static void showWarning(Component parent, String title, String message) {
+        showDialog(parent, title, message, null, GameTheme.GOLD, null, null);
+    }
 
-	/** Displays a themed warning dialog with a single OK button. */
-	public static void showWarning(Component parent, String title, String message) {
-		showDialog(parent, title, message, null, false);
-	}
+    public static void showMessage(Component parent, String title, String message) {
+        showDialog(parent, title, message, null, GameTheme.BLUE, null, null);
+    }
 
-	/**
-	 * Displays a themed informational message.
-	 */
-	public static void showMessage(Component parent, String title, String message) {
-		showDialog(parent, title, message, null, false);
-	}
+    public static void showAnswerFeedback(Component parent, boolean correct, String message) {
+        String title = correct ? "\u2713  Correct Answer!" : "\u2717  Incorrect Answer";
+        showDialog(parent, title, message, null,
+                correct ? GameTheme.GREEN : GameTheme.RED, null, null);
+    }
 
-	/**
-	 * Displays a themed feedback dialog for correct or incorrect answers.
-	 */
-	public static void showAnswerFeedback(Component parent, boolean correct, String message) {
+    private static boolean showDialog(Component parent, String titleText,
+            String messageText, String warningText, Color accent,
+            String cancelLabel, String confirmLabel) {
 
-		String title = correct ? "\u2713  Correct Answer!" : "\u2717  Incorrect Answer";
+        Window owner = parent instanceof Window ? (Window) parent
+                : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        JDialog dialog = new JDialog(owner, Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setUndecorated(true);
+        dialog.setBackground(GameTheme.BACKGROUND);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
-		Color titleColor = correct ? new Color(25, 145, 83) : new Color(195, 65, 74);
+        boolean[] confirmed = {false};
+        DialogContent content = createContent(titleText, messageText, warningText,
+                accent, cancelLabel, confirmLabel, dialog::dispose, () -> {
+                    confirmed[0] = true;
+                    dialog.dispose();
+                });
+        dialog.setContentPane(content.root());
+        dialog.getRootPane().setDefaultButton(content.defaultButton());
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
 
-		showDialog(parent, title, message, null, false, titleColor, true);
-	}
+        dialog.pack();
+        Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds();
+        dialog.setSize(Math.min(dialog.getWidth(), Math.max(1, usable.width - 24)),
+                Math.min(dialog.getHeight(), Math.max(1, usable.height - 24)));
+        try {
+            dialog.setShape(new RoundRectangle2D.Double(0, 0,
+                    dialog.getWidth(), dialog.getHeight(), 28, 28));
+        } catch (UnsupportedOperationException ignored) {
+            // Use the regular window shape if unsupported.
+        }
+        dialog.setLocationRelativeTo(parent);
+        SwingUtilities.invokeLater(() -> content.defaultButton().requestFocusInWindow());
+        dialog.setVisible(true);
+        return confirmed[0];
+    }
 
-	/** Builds the shared dialog for exit confirmations and warnings. */
-	private static boolean showDialog(Component parent, String titleText, String messageText, String warningText,
-			boolean exitConfirmation) {
+    /** Builds the same controls independently of the modal window. */
+    record DialogContent(JPanel root, JButton defaultButton) { }
 
-		return showDialog(parent, titleText, messageText, warningText, exitConfirmation, NAVY, false);
-	}
+    static DialogContent createContent(String titleText, String messageText, String warningText,
+            Color accent, String cancelLabel, String confirmLabel,
+            Runnable dismiss, Runnable confirm) {
 
-	private static boolean showDialog(Component parent, String titleText, String messageText, String warningText,
-			boolean exitConfirmation, Color titleColor, boolean answerFeedback) {
+        JPanel root = new JPanel(new BorderLayout(0, 11)) {
+            @Override public Dimension getPreferredSize() {
+                Dimension preferred = super.getPreferredSize();
+                return new Dimension(Math.max(550, preferred.width), preferred.height);
+            }
 
-		return showDialog(parent, titleText, messageText, warningText, exitConfirmation,
-				titleColor, answerFeedback, "Cancel", "Exit");
-	}
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                int w = getWidth(), h = getHeight();
+                g.setColor(GameTheme.BACKGROUND);
+                g.fillRect(0, 0, w, h);
+                g.setColor(GameTheme.BORDER);
+                g.drawRoundRect(0, 0, w - 1, h - 1, 26, 26);
+                g.dispose();
+            }
+        };
+        root.setBorder(BorderFactory.createEmptyBorder(14, 14, 17, 14));
+        root.setBackground(GameTheme.BACKGROUND);
+        root.add(header(titleText, accent, dismiss), BorderLayout.NORTH);
 
-	private static boolean showDialog(Component parent, String titleText, String messageText, String warningText,
-			boolean exitConfirmation, Color titleColor, boolean answerFeedback,
-			String cancelLabel, String confirmLabel) {
+        JPanel card = new JPanel(new BorderLayout(0, 18)) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                int w = getWidth(), h = getHeight();
+                g.setColor(new Color(20, 44, 76, 26));
+                g.fillRoundRect(2, 4, w - 4, h - 4, 18, 18);
+                g.setColor(Color.WHITE);
+                g.fillRoundRect(0, 0, w - 3, h - 4, 18, 18);
+                g.setColor(GameTheme.BORDER);
+                g.drawRoundRect(0, 0, w - 4, h - 5, 18, 18);
+                g.dispose();
+            }
+        };
+        card.setOpaque(false);
+        card.setBorder(BorderFactory.createEmptyBorder(19, 20, 21, 20));
 
-		Window owner = parent instanceof Window ? (Window) parent : SwingUtilities.getWindowAncestor(parent);
-		JDialog dialog = new JDialog(owner, Dialog.ModalityType.APPLICATION_MODAL);
+        JPanel messages = new JPanel();
+        messages.setOpaque(false);
+        messages.setLayout(new BoxLayout(messages, BoxLayout.Y_AXIS));
+        addLines(messages, messageText, GameTheme.TEXT, Font.PLAIN, 15, 450);
+        if (warningText != null) {
+            messages.add(Box.createVerticalStrut(12));
+            JPanel warning = new JPanel() {
+                @Override protected void paintComponent(Graphics graphics) {
+                    Graphics2D g = (Graphics2D) graphics.create();
+                    GameTheme.configure(g);
+                    g.setColor(new Color(0xFDECEF));
+                    g.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                    g.dispose();
+                }
+            };
+            warning.setOpaque(false);
+            warning.setLayout(new BoxLayout(warning, BoxLayout.Y_AXIS));
+            warning.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+            warning.setAlignmentX(Component.LEFT_ALIGNMENT);
+            addLines(warning, warningText, new Color(0xA72D3B), Font.BOLD, 14, 425);
+            messages.add(warning);
+        }
 
-		// Remove the native Windows frame for a consistent game theme.
-		dialog.setUndecorated(true);
-		// Keep the dialog opaque so its appearance does not depend on the screen behind
-		// it.
-		dialog.setBackground(Color.WHITE);
-		dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        // Long informational messages remain readable without requiring a wide window.
+        JScrollPane messageScroll = new JScrollPane(messages,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        messageScroll.setBorder(BorderFactory.createEmptyBorder());
+        messageScroll.setOpaque(false);
+        messageScroll.getViewport().setOpaque(false);
+        messageScroll.getVerticalScrollBar().setUnitIncrement(16);
+        Dimension preferred = messages.getPreferredSize();
+        messageScroll.setPreferredSize(new Dimension(475, Math.min(250, preferred.height + 1)));
+        card.add(messageScroll, BorderLayout.CENTER);
 
-		boolean[] confirmed = { false };
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actions.setOpaque(false);
 
-		JPanel content = new JPanel(new BorderLayout(0, 18)) {
-			private static final long serialVersionUID = 1L;
+        JButton defaultButton;
+        if (confirmLabel != null) {
+            JButton cancel = styledButton(cancelLabel, new Color(0xF4F7FB), GameTheme.BORDER);
+            JButton exit = styledButton(confirmLabel, GameTheme.RED, new Color(0xA72D3B));
+            cancel.addActionListener(e -> dismiss.run());
+            exit.addActionListener(e -> confirm.run());
+            actions.add(cancel);
+            actions.add(exit);
+            defaultButton = cancel;
+        } else {
+            JButton ok = styledButton("OK", GameTheme.BLUE, GameTheme.PRIMARY);
+            ok.addActionListener(e -> dismiss.run());
+            actions.add(ok);
+            defaultButton = ok;
+        }
+        card.add(actions, BorderLayout.SOUTH);
+        root.add(card, BorderLayout.CENTER);
+        return new DialogContent(root, defaultButton);
+    }
 
-			@Override
-			protected void paintComponent(Graphics graphics) {
-				Graphics2D g = (Graphics2D) graphics.create();
-				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    private static JPanel header(String titleText, Color accent, Runnable dismiss) {
+        JPanel header = new JPanel(new BorderLayout(11, 0)) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                int w = getWidth(), h = getHeight();
+                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY,
+                        w, h, GameTheme.NAVY_LIGHT));
+                g.fillRoundRect(0, 0, w, h, 18, 18);
+                g.clip(new RoundRectangle2D.Double(0, 0, w, h, 18, 18));
+                g.setColor(accent);
+                g.fillRect(0, h - 5, w, 5);
+                g.dispose();
+            }
+        };
+        header.setOpaque(false);
+        header.setBorder(BorderFactory.createEmptyBorder(12, 14, 16, 13));
+        URL logo = ExitConfirmation.class.getResource("/View/Images/panda_app_icon.png");
+        if (logo != null) {
+            Image image = new ImageIcon(logo).getImage().getScaledInstance(39, 39, Image.SCALE_SMOOTH);
+            header.add(new JLabel(new ImageIcon(image)), BorderLayout.WEST);
+        }
+        JLabel title = new JLabel(titleText);
+        title.setForeground(Color.WHITE);
+        title.setFont(GameTheme.font(Font.BOLD, 22));
+        title.putClientProperty("html.disable", Boolean.TRUE);
+        header.add(title, BorderLayout.CENTER);
 
-				int w = getWidth();
-				int h = getHeight();
+        JButton close = new JButton("\u00D7");
+        close.setFont(GameTheme.font(Font.PLAIN, 25));
+        close.setForeground(Color.WHITE);
+        close.setContentAreaFilled(false);
+        close.setBorderPainted(false);
+        close.setFocusPainted(false);
+        close.setOpaque(false);
+        close.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+        close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        close.getAccessibleContext().setAccessibleName("Close");
+        close.addActionListener(e -> dismiss.run());
+        header.add(close, BorderLayout.EAST);
+        return header;
+    }
 
-				// Paint a consistent opaque background for all Panda Ludo dialogs.
-				g.setPaint(new GradientPaint(0, 0, Color.WHITE, 0, h, new Color(239, 247, 255)));
+    /** Preserve exact labels for short messages, and wrap longer lines as plain text. */
+    private static void addLines(JPanel panel, String text, Color foreground,
+            int style, int fontSize, int width) {
+        Font font = GameTheme.font(style, fontSize);
+        for (String line : (text == null ? "" : text).split("\\R", -1)) {
+            JLabel label = new JLabel(line);
+            label.setFont(font);
+            label.setForeground(foreground);
+            label.setAlignmentX(Component.LEFT_ALIGNMENT);
+            label.putClientProperty("html.disable", Boolean.TRUE);
+            if (label.getFontMetrics(font).stringWidth(line) <= width) {
+                panel.add(label);
+            } else {
+                panel.add(new WrappedMessageLabel(line, font, foreground, width));
+            }
+        }
+    }
 
-				g.fillRect(0, 0, w, h);
+    /** Keeps the original plain JLabel text while laying out multiple visual lines. */
+    private static final class WrappedMessageLabel extends JLabel {
+        private final int wrapWidth;
 
-				// Draw a subtle blue outline.
-				g.setColor(new Color(165, 203, 235));
-				g.setStroke(new java.awt.BasicStroke(1.5f));
-				g.drawRoundRect(1, 1, w - 3, h - 3, 26, 26);
+        WrappedMessageLabel(String text, Font font, Color foreground, int wrapWidth) {
+            super(text);
+            this.wrapWidth = wrapWidth;
+            putClientProperty("html.disable", Boolean.TRUE);
+            setFont(font);
+            setForeground(foreground);
+            setAlignmentX(Component.LEFT_ALIGNMENT);
+            setOpaque(false);
+        }
 
-				g.dispose();
-			}
-		};
+        private java.util.List<java.awt.font.TextLayout> lines(
+                java.awt.font.FontRenderContext context, int width) {
+            java.text.AttributedString text = new java.text.AttributedString(getText());
+            text.addAttribute(java.awt.font.TextAttribute.FONT, getFont());
+            java.text.AttributedCharacterIterator iterator = text.getIterator();
+            java.awt.font.LineBreakMeasurer breaker =
+                    new java.awt.font.LineBreakMeasurer(iterator, context);
+            java.util.List<java.awt.font.TextLayout> result = new java.util.ArrayList<>();
+            while (breaker.getPosition() < iterator.getEndIndex()) {
+                result.add(breaker.nextLayout(Math.max(1, width)));
+            }
+            return result;
+        }
 
-		content.setOpaque(true);
-		content.setBackground(Color.WHITE);
-		content.setBorder(BorderFactory.createEmptyBorder(25, 28, 24, 38));
+        @Override public Dimension getPreferredSize() {
+            float height = 0;
+            for (java.awt.font.TextLayout line : lines(
+                    getFontMetrics(getFont()).getFontRenderContext(), wrapWidth)) {
+                height += line.getAscent() + line.getDescent() + line.getLeading();
+            }
+            return new Dimension(wrapWidth, (int) Math.ceil(height) + 2);
+        }
 
-		// Header with a custom close button.
-		JPanel header = new JPanel(new BorderLayout());
-		header.setOpaque(false);
+        @Override public Dimension getMaximumSize() {
+            return getPreferredSize();
+        }
 
-		JLabel title = new JLabel(titleText);
-		title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 24));
-		title.setForeground(titleColor);
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            g.setColor(getForeground());
+            float y = 0;
+            for (java.awt.font.TextLayout line : lines(
+                    getFontMetrics(getFont()).getFontRenderContext(), Math.min(wrapWidth, getWidth()))) {
+                y += line.getAscent();
+                line.draw(g, 0, y);
+                y += line.getDescent() + line.getLeading();
+            }
+            g.dispose();
+        }
+    }
 
-		JButton closeButton = new JButton("\u00D7");
-		closeButton.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 27));
-		closeButton.setForeground(NAVY);
-		closeButton.setContentAreaFilled(false);
-		closeButton.setBorderPainted(false);
-		closeButton.setFocusPainted(false);
-		closeButton.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
-		closeButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-		closeButton.addActionListener(e -> dialog.dispose());
-
-		header.add(title, BorderLayout.WEST);
-		header.add(closeButton, BorderLayout.EAST);
-		content.add(header, BorderLayout.NORTH);
-
-		// Confirmation message.
-		JPanel message = new JPanel();
-		message.setOpaque(false);
-		message.setLayout(new BoxLayout(message, BoxLayout.Y_AXIS));
-
-		// Display each message line separately.
-		for (String line : messageText.split("\\R")) {
-			JLabel question = new JLabel(line);
-			question.setForeground(NAVY);
-			question.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 16));
-			question.setAlignmentX(Component.LEFT_ALIGNMENT);
-			message.add(question);
-		}
-
-		if (warningText != null) {
-			message.add(Box.createVerticalStrut(10));
-
-			for (String line : warningText.split("\\R")) {
-				JLabel warning = new JLabel(line);
-				warning.setForeground(new Color(190, 58, 69));
-				warning.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
-				warning.setAlignmentX(Component.LEFT_ALIGNMENT);
-				message.add(warning);
-			}
-		}
-
-		content.add(message, BorderLayout.CENTER);
-
-		// Use the same button style for exit confirmations and warnings.
-		JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
-		actions.setOpaque(false);
-
-		if (exitConfirmation) {
-			JButton cancelButton = styledButton(cancelLabel, new Color(67, 157, 246), new Color(17, 104, 208));
-
-			JButton exitButton = styledButton(confirmLabel, new Color(241, 105, 111), new Color(209, 55, 68));
-
-			cancelButton.addActionListener(e -> dialog.dispose());
-
-			exitButton.addActionListener(e -> {
-				confirmed[0] = true;
-				dialog.dispose();
-			});
-
-			actions.add(cancelButton);
-			actions.add(exitButton);
-
-			dialog.getRootPane().setDefaultButton(cancelButton);
-		} else {
-			JButton okButton = styledButton("OK", new Color(67, 157, 246), new Color(17, 104, 208));
-
-			okButton.addActionListener(e -> dialog.dispose());
-
-			actions.add(okButton);
-			dialog.getRootPane().setDefaultButton(okButton);
-		}
-
-		content.add(actions, BorderLayout.SOUTH);
-
-		dialog.setContentPane(content);
-
-		// Calculate the required size based on the content.
-		dialog.pack();
-
-		// Preserve the minimum dialog size.
-		int minWidth = answerFeedback ? 560 : 520;
-		int minHeight = answerFeedback ? 245 : (warningText != null ? 238 : 213);
-
-		dialog.setSize(Math.max(minWidth, dialog.getWidth()), Math.max(minHeight, dialog.getHeight()));
-
-		// Round the dialog window without making it transparent.
-		try {
-			dialog.setShape(new RoundRectangle2D.Double(0, 0, dialog.getWidth(), dialog.getHeight(), 28, 28));
-		} catch (UnsupportedOperationException e) {
-			// Use the regular window shape if unsupported.
-		}
-
-		dialog.setLocationRelativeTo(parent);
-
-		// Enter defaults to the safe action; Escape also dismisses safely.
-		dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
-				KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
-
-		dialog.setVisible(true);
-		return confirmed[0];
-	}
-
-	/** Creates a reusable rounded button with a vertical gradient. */
-	private static JButton styledButton(String label, Color top, Color bottom) {
-		JButton button = new JButton(label) {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void paintComponent(Graphics graphics) {
-				Graphics2D g = (Graphics2D) graphics.create();
-				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-				g.setPaint(new GradientPaint(0, 0, top, 0, getHeight(), bottom));
-				g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 22, 22);
-
-				g.dispose();
-				super.paintComponent(graphics);
-			}
-		};
-
-		button.setOpaque(false);
-		button.setContentAreaFilled(false);
-		button.setBorderPainted(false);
-		button.setFocusPainted(false);
-		button.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
-		button.setForeground(Color.WHITE);
-		button.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
-
-		// Keep longer confirmation labels fully visible.
-		int labelWidth = button.getFontMetrics(button.getFont()).stringWidth(label);
-		int horizontalInsets = button.getInsets().left + button.getInsets().right;
-		button.setPreferredSize(new Dimension(
-				Math.max(128, labelWidth + horizontalInsets + 8), 43));
-		button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-		return button;
-	}
+    /** The existing signature is retained for the button sizing regression check. */
+    private static JButton styledButton(String label, Color top, Color bottom) {
+        boolean secondary = new Color(0xF4F7FB).equals(top);
+        JButton button = new JButton(label) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                int w = getWidth(), h = getHeight();
+                Color fill = top;
+                if (getModel().isPressed()) fill = GameTheme.shade(fill, .85);
+                else if (getModel().isRollover() || isFocusOwner())
+                    fill = GameTheme.shade(fill, .95);
+                g.setColor(bottom);
+                g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
+                g.setColor(fill);
+                g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
+                if (secondary) {
+                    g.setColor(GameTheme.BORDER);
+                    g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
+                }
+                g.setFont(getFont());
+                g.setColor(getForeground());
+                FontMetrics fm = g.getFontMetrics();
+                g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
+                        (h - 4 - fm.getHeight()) / 2 + fm.getAscent());
+                g.dispose();
+            }
+        };
+        button.setOpaque(false);
+        button.setContentAreaFilled(false);
+        button.setBorderPainted(false);
+        button.setFocusPainted(false);
+        button.setRolloverEnabled(true);
+        button.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
+        button.setForeground(secondary ? GameTheme.NAVY : Color.WHITE);
+        button.setFont(GameTheme.font(Font.BOLD, 15));
+        int labelWidth = button.getFontMetrics(button.getFont()).stringWidth(label);
+        button.setPreferredSize(new Dimension(Math.max(115, labelWidth + 42), 44));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return button;
+    }
 }
