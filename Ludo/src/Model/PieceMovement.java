@@ -647,6 +647,31 @@ public class PieceMovement {
                 true, stepsMoved, landedSquare, captured, movementPath);
     }
 
+    /**
+     * Returns the exact route of a legal normal move for the current pending roll.
+     * This is a read-only query: it never applies the move, captures a piece,
+     * clears the dice result, publishes an event or resolves landing effects.
+     * An empty list means the piece cannot currently move.
+     */
+    public List<MovementStep> previewMovePath(
+            Piece piece, Player player,
+            GameBoard board, GameState state) {
+        MoveTarget target = resolvePendingMove(piece, player, board, state);
+        if (target == null) {
+            return List.of();
+        }
+
+        PiecePosition before = state.getPiecePosition(piece);
+        if (before.getZone() == target.zone
+                && before.getPath() == target.path
+                && before.getIndex() == target.index) {
+            return List.of();
+        }
+
+        return List.copyOf(buildMovementPath(piece, before, target,
+                target.actualStepsMoved, false, board));
+    }
+
     public boolean canMove(
             Piece piece, Player player,
             GameBoard board, GameState state) {

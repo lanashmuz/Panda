@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.swing.Timer;
 import Model.GameState.PieceZone;
 import Model.PieceMovement.MovementStep;
@@ -40,7 +41,7 @@ import Model.SquareType;
 import Model.GameEvent;
 import Model.GameObserver;
 /**
- * Shared board display for Easy and Medium difficulty.
+ * Shared board display for Easy, Medium and Hard difficulty.
  *
  * <p>
  * Draws shared paths, castles, home lanes, and pieces.
@@ -51,6 +52,10 @@ public class BoardPanel extends JPanel implements GameObserver {
     private final GameBoard board;
     private GameState gameState;
     private Consumer<Piece> onPieceSelected;
+    private Function<Piece, List<MovementStep>> movePreviewProvider = piece -> List.of();
+    private Piece hoveredPiece;
+    private static final Color PREVIEW_TRAIL = new Color(0x48D9F5);
+    private static final Color PREVIEW_TARGET = new Color(0xFFD764);
     private List<Piece> selectableOpponentPieces = List.of();
     private Consumer<Piece> onOpponentPieceSelected;
     private static final int FRAME_DELAY_MS = 16;
@@ -129,6 +134,7 @@ public class BoardPanel extends JPanel implements GameObserver {
                 if (selectedPiece == null) {
                     return;
                 }
+                clearMovePreview();
                 // Handle opponent selection during a surprise.
                 if (onOpponentPieceSelected != null) {
                     if (selectableOpponentPieces.contains(selectedPiece)) {
@@ -141,16 +147,27 @@ public class BoardPanel extends JPanel implements GameObserver {
                     onPieceSelected.accept(selectedPiece);
                 }
             }
+
+            @Override
+            public void mouseEntered(MouseEvent event) {
+                updateHover(event);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent event) {
+                clearMovePreview();
+                setCursor(Cursor.getDefaultCursor());
+            }
         });
         addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseMoved(MouseEvent event) {
-                Piece hoveredPiece = findClickedPiece(
-                        event.getX(), event.getY());
-                int cursorType = hoveredPiece != null
-                        ? Cursor.HAND_CURSOR
-                        : Cursor.DEFAULT_CURSOR;
-                setCursor(Cursor.getPredefinedCursor(cursorType));
+                updateHover(event);
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent event) {
+                clearMovePreview();
             }
         });
     }
@@ -248,6 +265,7 @@ public class BoardPanel extends JPanel implements GameObserver {
                     "Game state can't be null");
         }
         this.gameState = gameState;
+        clearMovePreview();
         repaint();
     }
     // Refreshes the board when the game state changes.
@@ -255,7 +273,10 @@ public class BoardPanel extends JPanel implements GameObserver {
     public void update(GameEvent event) {
         if (event.getType() == GameEvent.Type.PIECE_MOVED
                 || event.getType() == GameEvent.Type.PIECE_CAPTURED
+                || event.getType() == GameEvent.Type.TURN_CHANGED
+                || event.getType() == GameEvent.Type.PLAYER_FINISHED
                 || event.getType() == GameEvent.Type.GAME_ENDED) {
+            clearMovePreview();
             repaint();
         }
     }
@@ -295,6 +316,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         if (isAnimating()) {
             throw new IllegalStateException("A movement animation is already active");
         }
+        clearMovePreview();
         List<AnimationLeg> legs = new ArrayList<>();
         MovementStep from = previousPositions.get(piece);
         if (from == null) {
@@ -412,12 +434,82 @@ public class BoardPanel extends JPanel implements GameObserver {
                 }
             }
             drawHomePaths(g2, cellSize);
+            List<MovementStep> preview = currentMovePreview();
+            drawMovePreviewTiles(g2, cellSize, preview, false);
             drawMovedPieces(g2, cellSize);
             drawHoppingPanda(g2, cellSize);
+            // Draw outlines above occupied cells so the destination stays visible.
+            drawMovePreviewTiles(g2, cellSize, preview, true);
         } finally {
             g2.dispose();
         }
     }
+    /**
+     * Highlights only cells returned by the movement engine.
+     * Translucent fills leave square types and icons recognizable.
+     */
+    private void drawMovePreviewTiles(Graphics2D graphics, int cellSize,
+            List<MovementStep> path, boolean outlinePass) {
+        if (path.isEmpty() || hoveredPiece == null) {
+            return;
+        }
+        MovementStep target = path.get(path.size() - 1);
+        int[] destination = cellForMovedPiece(hoveredPiece, target);
+        Graphics2D g = (Graphics2D) graphics.create();
+        try {
+            // Draw intermediate squares first; always give the target priority.
+            for (int i = 0; i < path.size() - 1; i++) {
+                int[] cell = cellForMovedPiece(hoveredPiece, path.get(i));
+                if (cell == null || java.util.Arrays.equals(cell, destination)) {
+                    continue;
+                }
+                drawPreviewTile(g, cell, cellSize, false, outlinePass);
+            }
+            if (destination != null) {
+                drawPreviewTile(g, destination, cellSize, true, outlinePass);
+            }
+        } finally {
+            g.dispose();
+        }
+    }
+
+    private void drawPreviewTile(Graphics2D g, int[] cell, int size,
+            boolean target, boolean outlinePass) {
+        int pad = Math.max(2, size / 10);
+        int x = cell[1] * size + pad;
+        int y = cell[0] * size + pad;
+        int width = Math.max(1, size - 2 * pad);
+        int radius = Math.max(4, size / 4);
+        Color accent = target ? PREVIEW_TARGET : PREVIEW_TRAIL;
+        if (!outlinePass) {
+            g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(),
+                    target ? 120 : 82));
+            g.fillRoundRect(x, y, width, width, radius, radius);
+            return;
+        }
+        float stroke = Math.max(1.5f, size * (target ? .09f : .055f));
+        g.setStroke(new BasicStroke(stroke + Math.max(1f, size * .045f),
+                BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(GameTheme.NAVY);
+        g.drawRoundRect(x, y, width, width, radius, radius);
+        g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(accent);
+        g.drawRoundRect(x, y, width, width, radius, radius);
+        if (target) {
+            // A diamond distinguishes the target even without its color.
+            int r = Math.max(3, size / 8);
+            int cx = x + width - r, cy = y + r;
+            Polygon diamond = new Polygon(
+                    new int[]{cx, cx + r, cx, cx - r},
+                    new int[]{cy - r, cy, cy + r, cy}, 4);
+            g.setColor(GameTheme.NAVY);
+            g.fillPolygon(diamond);
+            g.setColor(PREVIEW_TARGET);
+            g.setStroke(new BasicStroke(Math.max(1f, size / 26f)));
+            g.drawPolygon(diamond);
+        }
+    }
+
     /** Paints a square using its type, difficulty, and player color. */
     private void drawSquare(
             Graphics2D g2, Square square,
@@ -736,16 +828,51 @@ public class BoardPanel extends JPanel implements GameObserver {
             Consumer<Piece> onPieceSelected) {
         this.onPieceSelected = onPieceSelected;
     }
+    /** Registers a read-only route provider for normal movement. */
+    public void setMovePreviewProvider(Function<Piece, List<MovementStep>> provider) {
+        movePreviewProvider = java.util.Objects.requireNonNull(provider);
+        clearMovePreview();
+    }
+
+    private void updateHover(MouseEvent event) {
+        Piece piece = findClickedPiece(event.getX(), event.getY());
+        setCursor(Cursor.getPredefinedCursor(piece != null
+                ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        Piece next = onOpponentPieceSelected == null ? piece : null;
+        if (hoveredPiece != next || next != null) {
+            hoveredPiece = next;
+            repaint();
+        }
+    }
+
+    private void clearMovePreview() {
+        if (hoveredPiece != null) {
+            hoveredPiece = null;
+            repaint();
+        }
+    }
+
+    /** Revalidated on each repaint, so a preview cannot outlive a legal move. */
+    List<MovementStep> currentMovePreview() {
+        if (gameState == null || hoveredPiece == null || isAnimating()
+                || onOpponentPieceSelected != null) {
+            return List.of();
+        }
+        return movePreviewProvider.apply(hoveredPiece);
+    }
+
     // Enables opponent piece selection.
     public void beginOpponentSelection(
             List<Piece> eligiblePieces,
             Consumer<Piece> onSelected) {
+        clearMovePreview();
         selectableOpponentPieces = List.copyOf(eligiblePieces);
         onOpponentPieceSelected = onSelected;
         repaint();
     }
     // Restores normal piece selection.
     public void endOpponentSelection() {
+        clearMovePreview();
         selectableOpponentPieces = List.of();
         onOpponentPieceSelected = null;
         setCursor(Cursor.getDefaultCursor());

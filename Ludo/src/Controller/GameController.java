@@ -158,6 +158,7 @@ public class GameController {
 
         boardPanel.setOnPieceSelected(
                 piece -> attemptPieceMove(piece, boardPanel));
+        boardPanel.setMovePreviewProvider(this::previewNormalMove);
 
         gameFrame.setOnBackToMainMenu(() -> {
 
@@ -485,6 +486,18 @@ public class GameController {
                         + nextTurn);
 
         dicePanel.setRollEnabled(true);
+    }
+
+    /** Allows a preview only in the same normal-move phase as piece selection. */
+    private List<MovementStep> previewNormalMove(Piece piece) {
+        if (gameEnded || movementInProgress
+                || dicePanel == null || dicePanel.isRollAnimating()
+                || turnManager == null || gameState == null
+                || pieceMovement == null || !hasMovementSupport()) {
+            return List.of();
+        }
+        return pieceMovement.previewMovePath(piece, turnManager.getActivePlayer(),
+                board, gameState);
     }
 
     private void attemptPieceMove(
