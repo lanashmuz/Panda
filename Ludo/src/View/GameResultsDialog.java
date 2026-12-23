@@ -1,25 +1,18 @@
 package View;
 
 import Model.Player;
-import java.util.Random;
 import java.awt.*;
 import java.awt.event.KeyEvent;
-import java.awt.geom.RoundRectangle2D;
-import java.awt.geom.Ellipse2D;
-import java.util.Locale;
-import java.net.URL;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.geom.*;
 import java.util.List;
 import java.util.Objects;
+import java.util.Random;
 import javax.swing.*;
 
-/**
- * Presents the already calculated final game results.
- */
+/** Presents the already calculated final ranking without modifying game state. */
 public final class GameResultsDialog {
-
-    private static final Color GOLD_TEXT = new Color(0x815916);
-    private static final Color WINNER_FILL = new Color(0xFFF3D0);
-    private static final Color WINNER_BORDER = new Color(0xE5C15F);
 
     private GameResultsDialog() {}
 
@@ -27,662 +20,445 @@ public final class GameResultsDialog {
      * @return true if the player chooses Back to Game Setup,
      *         false if they choose to inspect the final board.
      */
-    public static boolean showResults(
-            Component parent,
-            List<Player> rankedPlayers,
-            String difficulty,
-            String formattedDuration,
-            boolean historySaved) {
-
-        Window owner = parent instanceof Window
-                ? (Window) parent
-                : SwingUtilities.getWindowAncestor(parent);
-
-        JDialog dialog = new JDialog(
-                owner,
-                "Game Finished!",
-                Dialog.ModalityType.APPLICATION_MODAL);
-
+    public static boolean showResults(Component parent, List<Player> rankedPlayers,
+            String difficulty, String formattedDuration, boolean historySaved) {
+        Window owner = parent instanceof Window w ? w
+                : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        JDialog dialog = new JDialog(owner, "Game Finished!", Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setUndecorated(true);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        dialog.setBackground(Color.WHITE);
 
         boolean[] backToSetup = {false};
-
-        JPanel content = createContent(
-                rankedPlayers,
-                difficulty,
-                formattedDuration,
-                historySaved,
-                dialog::dispose,
-                () -> {
+        ResultsPanel content = (ResultsPanel) createContent(rankedPlayers, difficulty,
+                formattedDuration, historySaved, dialog::dispose, () -> {
                     backToSetup[0] = true;
                     dialog.dispose();
                 });
-
         dialog.setContentPane(content);
         dialog.pack();
 
-        // Keep the dialog inside the available screen area.
-
-        Rectangle screen = GraphicsEnvironment
-                .getLocalGraphicsEnvironment()
-                .getMaximumWindowBounds();
-
-        if (owner != null
-                && owner.getGraphicsConfiguration() != null) {
-
-            GraphicsConfiguration config =
-                    owner.getGraphicsConfiguration();
-
+        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        if (owner != null && owner.getGraphicsConfiguration() != null) {
+            GraphicsConfiguration config = owner.getGraphicsConfiguration();
             Rectangle bounds = config.getBounds();
-
-            Insets insets = Toolkit.getDefaultToolkit()
-                    .getScreenInsets(config);
-
-            screen = new Rectangle(
-                    bounds.x + insets.left,
-                    bounds.y + insets.top,
-                    bounds.width - insets.left - insets.right,
-                    bounds.height - insets.top - insets.bottom);
+            Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(config);
+            screen = new Rectangle(bounds.x + insets.left, bounds.y + insets.top,
+                    bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom);
         }
-
-        dialog.setSize(
-                Math.min(640, Math.max(1, screen.width - 24)),
-                Math.min(
-                        dialog.getHeight(),
-                        Math.max(1, screen.height - 24)));
-
+        // Preserve the design aspect ratio, including on small screens.
+        double scale = Math.min(1, Math.min(
+                Math.max(1, screen.width - 24) / (double) ResultsPanel.W,
+                Math.max(1, screen.height - 24) / (double) ResultsPanel.H));
+        dialog.setSize(Math.max(1, (int) (ResultsPanel.W * scale)),
+                Math.max(1, (int) (ResultsPanel.H * scale)));
         try {
-
-            dialog.setShape(new RoundRectangle2D.Double(
-                    0,
-                    0,
-                    dialog.getWidth(),
-                    dialog.getHeight(),
-                    30,
-                    30));
-
+            dialog.setShape(new RoundRectangle2D.Double(0, 0, dialog.getWidth(),
+                    dialog.getHeight(), 28, 28));
         } catch (UnsupportedOperationException ignored) {
-
-            // Use the standard rectangular window if unsupported.
+            // Rectangular fallback.
         }
-
-        dialog.getRootPane().registerKeyboardAction(
-                e -> dialog.dispose(),
-                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
-                JComponent.WHEN_IN_FOCUSED_WINDOW);
-
         dialog.setLocationRelativeTo(parent);
-
-        ConfettiOverlay confetti = new ConfettiOverlay();
-        dialog.setGlassPane(confetti);
-
-        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-
-            @Override
-            public void windowOpened(java.awt.event.WindowEvent event) {
-                confetti.start();
-            }
-
-            @Override
-            public void windowClosed(java.awt.event.WindowEvent event) {
-                confetti.stop();
-            }
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.addWindowListener(new WindowAdapter() {
+            @Override public void windowOpened(WindowEvent event) { content.startAnimation(); }
+            @Override public void windowClosed(WindowEvent event) { content.stopAnimation(); }
         });
-
         try {
             dialog.setVisible(true);
         } finally {
-            confetti.stop();
+            content.stopAnimation();
         }
-
         return backToSetup[0];
     }
 
-    /**
-     * Builds the visual content of the results dialog.
-     */
-    static JPanel createContent(
-            List<Player> rankedPlayers,
-            String difficulty,
-            String formattedDuration,
-            boolean historySaved,
-            Runnable viewBoard,
-            Runnable backToSetup) {
-
+    /** Package-private for rendering and smoke tests without a real window. */
+    static JPanel createContent(List<Player> rankedPlayers, String difficulty,
+            String formattedDuration, boolean historySaved, Runnable viewBoard, Runnable backToSetup) {
         List<Player> ranking = List.copyOf(rankedPlayers);
-
         if (ranking.size() < 2 || ranking.size() > 4) {
-            throw new IllegalArgumentException(
-                    "Expected 2 to 4 ranked players.");
+            throw new IllegalArgumentException("Expected 2 to 4 ranked players.");
         }
+        return new ResultsPanel(ranking, difficulty, formattedDuration, historySaved,
+                Objects.requireNonNull(viewBoard), Objects.requireNonNull(backToSetup));
+    }
 
-        Objects.requireNonNull(viewBoard);
-        Objects.requireNonNull(backToSetup);
-
-        JPanel root = new JPanel(new BorderLayout(0, 12)) {
-            @Override protected void paintComponent(Graphics graphics) {
-                super.paintComponent(graphics);
-                Graphics2D g = (Graphics2D) graphics.create();
-                GameTheme.configure(g);
-                g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6), getWidth(), getHeight(), GameTheme.BACKGROUND));
-                g.fillRect(0, 0, getWidth(), getHeight());
-                g.dispose();
-            }
+    static final class ResultsPanel extends JPanel {
+        static final int W = 940, H = 650;
+        static final long FIRST_REVEAL_MS = 550, REVEAL_GAP_MS = 900, ENTER_MS = 480;
+        static final long CONFETTI_MS = 4500;
+        private static final int FLOOR = 493;
+        private static final Color INK = new Color(0x10263D);
+        private static final Color CREAM = new Color(0xFFF3D0);
+        private static final Color SOFT = new Color(0xDFEAF7);
+        private static final Color[] METAL_TOP = {
+                new Color(0xFFE5A0), new Color(0xE8F0F5), new Color(0xEABD91)
         };
-        root.setBackground(GameTheme.BACKGROUND);
-        root.setBorder(BorderFactory.createEmptyBorder(15, 19, 18, 19));
-
-        // Same navy header and four-color stripe as the main game.
-        JPanel header = new JPanel(new BorderLayout(10, 0)) {
-            @Override protected void paintComponent(Graphics graphics) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                GameTheme.configure(g);
-                int w = getWidth(), h = getHeight();
-                g.setColor(GameTheme.NAVY);
-                g.fillRoundRect(0, 0, w, h, 16, 16);
-                g.fillRect(0, h - 20, w, 20);
-                for (int i = 0; i < 4; i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
-                    int x = i * w / 4;
-                    g.fillRect(x, h - 5, (i + 1) * w / 4 - x, 5);
-                }
-                g.dispose();
-            }
-        };
-        header.setOpaque(false);
-        header.setPreferredSize(new Dimension(602, 61));
-        header.setBorder(BorderFactory.createEmptyBorder(7, 14, 12, 11));
-        Image panda = loadPanda();
-        if (panda != null) {
-            header.add(new JLabel(new ImageIcon(panda.getScaledInstance(34, 34, Image.SCALE_SMOOTH))), BorderLayout.WEST);
-        }
-        header.add(label("GAME COMPLETE!", 23, Font.BOLD, Color.WHITE), BorderLayout.CENTER);
-        JButton close = new JButton("×");
-        close.setForeground(Color.WHITE);
-        close.setFont(GameTheme.font(Font.PLAIN, 25));
-        close.setContentAreaFilled(false);
-        close.setFocusPainted(false);
-        close.setBorderPainted(false);
-        close.setOpaque(false);
-        close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        close.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-        close.setToolTipText("View final board");
-        close.getAccessibleContext().setAccessibleName("View final board");
-        close.addActionListener(e -> viewBoard.run());
-        header.add(close, BorderLayout.EAST);
-        root.add(header, BorderLayout.NORTH);
-
-        ResultsBody body = new ResultsBody();
-        Player winner = ranking.get(0);
-
-        // Celebratory hero card. Displays the actual first-ranked player only.
-        JPanel winnerCard = new WinnerCard();
-        winnerCard.setLayout(new BorderLayout(13, 0));
-        winnerCard.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 18));
-        winnerCard.add(new WinnerMedal(panda, playerColor(winner.getColor())), BorderLayout.WEST);
-        JPanel winnerText = transparentPanel(new GridBagLayout());
-        GridBagConstraints c = new GridBagConstraints();
-        c.gridx = 0;
-        c.gridy = 0;
-        c.weightx = 1;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.anchor = GridBagConstraints.WEST;
-        c.insets = new Insets(0, 0, 5, 0);
-        winnerText.add(label("CHAMPION", 15, Font.BOLD, GameTheme.GOLD), c);
-        c.gridy++;
-        JLabel winnerName = label(winner.getName(), 32, Font.BOLD, Color.WHITE);
-        winnerName.setToolTipText(winner.getName());
-        winnerName.setMinimumSize(new Dimension(0, 35));
-        winnerText.add(winnerName, c);
-        c.gridy++;
-        c.insets = new Insets(0, 0, 0, 0);
-        JPanel winnerColor = transparentPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
-        winnerColor.add(new ColorDot(playerColor(winner.getColor()), 15));
-        winnerColor.add(label(winner.getColor(), 14, Font.PLAIN, new Color(0xE3EBF5)));
-        winnerText.add(winnerColor, c);
-        winnerCard.add(winnerText, BorderLayout.CENTER);
-        addBlock(body, winnerCard, 154);
-        body.add(Box.createVerticalStrut(11));
-
-        JPanel stats = transparentPanel(new GridLayout(1, 2, 10, 0));
-        stats.add(statCard("Difficulty: " + difficulty, difficultyColor(difficulty)));
-        stats.add(statCard("Game Duration: " + formattedDuration, GameTheme.NAVY));
-        addBlock(body, stats, 52);
-        body.add(Box.createVerticalStrut(16));
-
-        // Preserve the exact ranking order supplied by GameController.
-        JLabel rankingTitle = label("Final Rankings:", 18, Font.BOLD, GameTheme.TEXT);
-        rankingTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        body.add(rankingTitle);
-        body.add(Box.createVerticalStrut(8));
-        for (int i = 0; i < ranking.size(); i++) {
-            Player player = ranking.get(i);
-            boolean first = i == 0;
-            JPanel row = card(first ? WINNER_FILL : Color.WHITE,
-                    first ? WINNER_BORDER : GameTheme.BORDER,
-                    new BorderLayout(12, 0), 7, 13);
-            row.add(new ColorDot(playerColor(player.getColor()), 21), BorderLayout.WEST);
-            JLabel name = label((i + 1) + ". " + player.getName(),
-                    16, first ? Font.BOLD : Font.PLAIN, GameTheme.TEXT);
-            name.setToolTipText(player.getName() + " (" + player.getColor() + ")");
-            row.add(name, BorderLayout.CENTER);
-            if (first) {
-                JLabel winnerBadge = label("WINNER", 12, Font.BOLD, GOLD_TEXT);
-                row.add(winnerBadge, BorderLayout.EAST);
-            }
-            addBlock(body, row, 45);
-            if (i + 1 < ranking.size()) body.add(Box.createVerticalStrut(6));
-        }
-
-        if (!historySaved) {
-            body.add(Box.createVerticalStrut(10));
-            JPanel warning = card(new Color(0xFFF2D7), new Color(0xE9BE70),
-                    new BorderLayout(), 9, 12);
-            JLabel message = label("Warning: Game results could not be saved to game history.",
-                    13, Font.PLAIN, new Color(0x80500C));
-            message.setToolTipText(message.getText());
-            warning.add(message, BorderLayout.CENTER);
-            addBlock(body, warning, 44);
-        }
-
-        JScrollPane scroll = new JScrollPane(body,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(null);
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        scroll.setPreferredSize(new Dimension(602, body.getPreferredSize().height));
-        root.add(scroll, BorderLayout.CENTER);
-
-        JPanel actions = transparentPanel(new GridLayout(1, 2, 10, 0));
-        JButton boardButton = actionButton("View Final Board", false);
-        boardButton.addActionListener(e -> viewBoard.run());
-        JButton setupButton = actionButton("Back to Game Setup", true);
-        setupButton.addActionListener(e -> backToSetup.run());
-        actions.add(boardButton);
-        actions.add(setupButton);
-        root.add(actions, BorderLayout.SOUTH);
-        return root;
-    }
-
-    private static Image loadPanda() {
-        URL url = GameResultsDialog.class.getResource("/View/Images/panda_app_icon.png");
-        return url == null ? null : new ImageIcon(url).getImage();
-    }
-
-    private static JPanel transparentPanel(LayoutManager layout) {
-        JPanel panel = new JPanel(layout);
-        panel.setOpaque(false);
-        return panel;
-    }
-
-    private static void addBlock(JPanel body, JPanel block, int height) {
-        block.setAlignmentX(Component.LEFT_ALIGNMENT);
-        block.setPreferredSize(new Dimension(0, height));
-        block.setMinimumSize(new Dimension(0, height));
-        block.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
-        body.add(block);
-    }
-
-    private static JPanel statCard(String text, Color accent) {
-        JPanel panel = card(Color.WHITE, GameTheme.BORDER, new BorderLayout(7, 0), 8, 11);
-        JLabel value = label(text, 14, Font.BOLD, GameTheme.TEXT);
-        value.setHorizontalAlignment(SwingConstants.CENTER);
-        value.setToolTipText(text);
-        panel.add(new ColorDot(accent, 12), BorderLayout.WEST);
-        panel.add(value, BorderLayout.CENTER);
-        return panel;
-    }
-
-    private static Color difficultyColor(String difficulty) {
-        return switch (difficulty.toLowerCase(Locale.ROOT)) {
-            case "easy" -> GameTheme.GREEN;
-            case "medium" -> GameTheme.YELLOW;
-            case "hard" -> GameTheme.RED;
-            default -> GameTheme.BLUE;
-        };
-    }
-
-    private static JPanel card(Color background, Color border, LayoutManager layout,
-                               int vertical, int horizontal) {
-        JPanel panel = new JPanel(layout) {
-            @Override protected void paintComponent(Graphics graphics) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                GameTheme.configure(g);
-                int w = getWidth(), h = getHeight();
-                g.setColor(new Color(20, 44, 76, 14));
-                g.fillRoundRect(1, 3, w - 2, h - 3, 13, 13);
-                g.setColor(background);
-                g.fillRoundRect(0, 0, w - 1, h - 3, 13, 13);
-                g.setColor(border);
-                g.drawRoundRect(0, 0, w - 1, h - 3, 13, 13);
-                g.dispose();
-            }
-        };
-        panel.setOpaque(false);
-        panel.setBorder(BorderFactory.createEmptyBorder(vertical, horizontal, vertical, horizontal));
-        return panel;
-    }
-
-    private static JLabel label(String text, int size, int style, Color color) {
-        JLabel label = new JLabel();
-        // Player names must be treated as plain text, not Swing HTML.
-        label.putClientProperty("html.disable", Boolean.TRUE);
-        label.setText(text);
-        label.setFont(GameTheme.font(style, size));
-        label.setForeground(color);
-        return label;
-    }
-
-    private static Color playerColor(String color) {
-        return switch (color) {
-            case "Red" -> GameTheme.RED;
-            case "Green" -> GameTheme.GREEN;
-            case "Yellow" -> GameTheme.YELLOW;
-            case "Blue" -> GameTheme.BLUE;
-            default -> GameTheme.NAVY;
-        };
-    }
-
-    private static final class ResultsBody extends JPanel implements Scrollable {
-        ResultsBody() {
-            setOpaque(false);
-            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        }
-        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
-        @Override public int getScrollableUnitIncrement(Rectangle r, int orientation, int direction) { return 16; }
-        @Override public int getScrollableBlockIncrement(Rectangle r, int orientation, int direction) {
-            return Math.max(16, r.height - 16);
-        }
-        @Override public boolean getScrollableTracksViewportWidth() { return true; }
-        @Override public boolean getScrollableTracksViewportHeight() { return false; }
-    }
-
-    private static final class ColorDot extends JComponent {
-        private final Color color;
-        private final int diameter;
-        ColorDot(Color color, int diameter) {
-            this.color = color;
-            this.diameter = diameter;
-            setOpaque(false);
-            setPreferredSize(new Dimension(diameter + 3, diameter + 3));
-        }
-        @Override protected void paintComponent(Graphics graphics) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            GameTheme.configure(g);
-            int d = Math.min(diameter, Math.min(getWidth(), getHeight()));
-            int x = (getWidth() - d) / 2, y = (getHeight() - d) / 2;
-            g.setColor(color);
-            g.fillOval(x, y, d, d);
-            g.setColor(GameTheme.shade(color, .78));
-            g.drawOval(x, y, Math.max(0, d - 1), Math.max(0, d - 1));
-            g.dispose();
-        }
-    }
-
-    private static final class WinnerCard extends JPanel {
-        WinnerCard() { setOpaque(false); }
-        @Override protected void paintComponent(Graphics graphics) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            GameTheme.configure(g);
-            int w = getWidth(), h = getHeight();
-            g.setColor(new Color(20, 44, 76, 35));
-            g.fillRoundRect(1, 4, w - 2, h - 4, 20, 20);
-            Shape shape = new RoundRectangle2D.Double(0, 0, w - 1, h - 4, 20, 20);
-            g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, GameTheme.NAVY_LIGHT));
-            g.fill(shape);
-            Shape clip = g.getClip();
-            g.clip(shape);
-            g.setColor(new Color(255, 255, 255, 20));
-            g.setStroke(new BasicStroke(1.4f));
-            for (int i = 0; i < 6; i++) {
-                int radius = 74 + i * 35;
-                g.drawOval(w - 35 - radius, h / 2 - radius, radius * 2, radius * 2);
-            }
-            g.setClip(clip);
-            g.dispose();
-        }
-    }
-
-    /** Original medal illustration using the project's existing panda icon. */
-    private static final class WinnerMedal extends JComponent {
-        private final Image panda;
-        private final Color playerColor;
-        WinnerMedal(Image panda, Color playerColor) {
-            this.panda = panda;
-            this.playerColor = playerColor;
-            setOpaque(false);
-            setPreferredSize(new Dimension(158, 130));
-        }
-        @Override protected void paintComponent(Graphics graphics) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            GameTheme.configure(g);
-            double scale = Math.min(getWidth() / 158.0, getHeight() / 130.0);
-            g.translate((getWidth() - 158 * scale) / 2, (getHeight() - 130 * scale) / 2);
-            g.scale(scale, scale);
-            // Laurel branches and gold medal.
-            g.setColor(new Color(0xEDC34C));
-            for (int side : new int[]{-1, 1}) {
-                for (int i = 0; i < 5; i++) {
-                    double x = 79 + side * (48 - i * 3);
-                    double y = 44 + i * 14;
-                    Graphics2D leaf = (Graphics2D) g.create();
-                    leaf.translate(x, y);
-                    leaf.rotate(side * Math.toRadians(40 + i * 6));
-                    leaf.fill(new Ellipse2D.Double(-5, -9, 10, 18));
-                    leaf.dispose();
-                }
-            }
-            g.setColor(new Color(0, 0, 0, 45));
-            g.fillOval(31, 17, 96, 99);
-            g.setPaint(new GradientPaint(31, 11, new Color(0xFFF0A5), 127, 112, new Color(0xD69A23)));
-            g.fillOval(31, 10, 96, 96);
-            g.setColor(new Color(0xB67A14));
-            g.setStroke(new BasicStroke(2.2f));
-            g.drawOval(35, 14, 88, 88);
-            g.setColor(Color.WHITE);
-            g.fillOval(43, 22, 72, 72);
-            if (panda != null) g.drawImage(panda, 48, 27, 62, 62, this);
-            else {
-                g.setColor(GameTheme.NAVY);
-                g.setFont(GameTheme.font(Font.BOLD, 38));
-                g.drawString("1", 69, 72);
-            }
-            g.setColor(playerColor);
-            g.fillRoundRect(62, 93, 34, 24, 9, 9);
-            g.setColor(GameTheme.YELLOW.equals(playerColor) ? GameTheme.NAVY : Color.WHITE);
-            g.setFont(GameTheme.font(Font.BOLD, 15));
-            FontMetrics fm = g.getFontMetrics();
-            String rank = "1";
-            g.drawString(rank, 79 - fm.stringWidth(rank) / 2, 93 + (24 + fm.getAscent() - fm.getDescent()) / 2);
-            g.dispose();
-        }
-
-    }
-
-    private static JButton actionButton(String text, boolean primary) {
-        JButton button = new JButton(text) {
-            @Override protected void paintComponent(Graphics graphics) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                GameTheme.configure(g);
-                int w = getWidth(), h = getHeight();
-                Color base = primary ? GameTheme.GREEN : Color.WHITE;
-                if (getModel().isPressed()) base = primary ? GameTheme.shade(base, .84) : new Color(0xE0E9F5);
-                else if (getModel().isRollover()) base = primary ? GameTheme.shade(base, 1.10) : new Color(0xEAF0F8);
-                g.setColor(primary ? GameTheme.shade(base, .74) : GameTheme.BORDER);
-                g.fillRoundRect(0, 3, w - 1, h - 3, 12, 12);
-                g.setColor(base);
-                g.fillRoundRect(0, 0, w - 1, h - 4, 12, 12);
-                g.setColor(primary ? Color.WHITE : GameTheme.PRIMARY);
-                Font font = getFont();
-                g.setFont(font);
-                FontMetrics fm = g.getFontMetrics();
-                g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
-                        (h - 4 + fm.getAscent() - fm.getDescent()) / 2);
-                if (hasFocus()) g.drawRoundRect(4, 4, w - 9, h - 12, 9, 9);
-                g.dispose();
-            }
-        };
-        button.setPreferredSize(new Dimension(260, 46));
-        button.setFont(GameTheme.font(Font.BOLD, 15));
-        button.setOpaque(false);
-        button.setContentAreaFilled(false);
-        button.setBorderPainted(false);
-        button.setFocusPainted(false);
-        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return button;
-    }
-
-    /**
-     * Short, non-interactive celebration over the finished-game dialog.
-     */
-    private static final class ConfettiOverlay extends JComponent {
-
-        private static final long DURATION_NS = 4_000_000_000L;
-
-        private static final double DURATION_SECONDS =
-                DURATION_NS / 1_000_000_000.0;
-
-        private static final Color[] COLORS = {
-                GameTheme.RED, GameTheme.GREEN, GameTheme.YELLOW, GameTheme.BLUE, GameTheme.GOLD
+        private static final Color[] METAL_BOTTOM = {
+                new Color(0xB97D23), new Color(0x8196A6), new Color(0x965633)
         };
 
-        private final Particle[] particles = new Particle[120];
+        private final List<Player> ranking;
+        private final JLabel title = label("GAME COMPLETE!", 30, Font.BOLD, Color.WHITE);
+        private final JLabel heading = label("Final Rankings:", 19, Font.BOLD, CREAM);
+        private final JLabel difficulty;
+        private final JLabel duration;
+        private final JLabel champion = label("CHAMPION", 16, Font.BOLD, CREAM);
+        private final JLabel warning;
+        private final JLabel[] names;
+        private final JButton boardButton, setupButton, closeButton;
         private final Timer timer;
+        private final ConfettiParticle[] particles = createParticles();
         private long startedAt;
+        private long elapsedMs;
 
-        private record Particle(
-                double horizontal,
-                double delay,
-                double speed,
-                double drift,
-                double size,
-                double angle,
-                double spin,
-                Color color) {}
-
-        ConfettiOverlay() {
-
-            setOpaque(false);
-            setVisible(false);
-
-            Random random = new Random();
-
-            for (int i = 0; i < particles.length; i++) {
-
-                particles[i] = new Particle(
-                        (i + random.nextDouble()) / particles.length,
-                        random.nextDouble() * 2.15,
-                        100 + random.nextDouble() * 85,
-                        -20 + random.nextDouble() * 40,
-                        5 + random.nextDouble() * 5,
-                        random.nextDouble() * Math.PI * 2,
-                        1.5 + random.nextDouble() * 3.5,
-                        COLORS[random.nextInt(COLORS.length)]);
+        ResultsPanel(List<Player> ranking, String difficultyText, String formattedDuration,
+                boolean historySaved, Runnable viewBoard, Runnable backToSetup) {
+            this.ranking = ranking;
+            setLayout(null);
+            setOpaque(true);
+            setBackground(INK);
+            setPreferredSize(new Dimension(W, H));
+            difficulty = label("Difficulty: " + difficultyText, 15, Font.BOLD, SOFT);
+            duration = label("Game Duration: " + formattedDuration, 15, Font.BOLD, SOFT);
+            warning = label("Warning: Game results could not be saved to game history.",
+                    13, Font.PLAIN, new Color(0xFFD9A2));
+            warning.setVisible(!historySaved);
+            warning.setToolTipText(warning.getText());
+            names = new JLabel[ranking.size()];
+            for (int i = 0; i < names.length; i++) {
+                Player player = ranking.get(i);
+                names[i] = label((i + 1) + ". " + player.getName(), 17, Font.BOLD,
+                        i == 3 ? Color.WHITE : INK);
+                names[i].setToolTipText(player.getName() + " (" + player.getColor() + ")");
+                add(names[i]);
             }
-
+            boardButton = button("View Final Board", false);
+            setupButton = button("Back to Game Setup", true);
+            closeButton = button("×", false);
+            closeButton.setToolTipText("View final board");
+            closeButton.getAccessibleContext().setAccessibleName("View final board");
+            boardButton.addActionListener(e -> viewBoard.run());
+            setupButton.addActionListener(e -> backToSetup.run());
+            closeButton.addActionListener(e -> viewBoard.run());
+            for (JComponent component : new JComponent[] {title, heading, difficulty,
+                    duration, champion, warning, boardButton, setupButton, closeButton}) {
+                add(component);
+            }
             timer = new Timer(16, e -> {
-
-                if (System.nanoTime() - startedAt >= DURATION_NS) {
-                    stop();
-                } else {
-                    repaint();
-                }
+                setElapsedMillis((System.nanoTime() - startedAt) / 1_000_000);
+                if (elapsedMs >= revealTime(0) + CONFETTI_MS) stopAnimation();
             });
-
             timer.setCoalesce(true);
+            setElapsedMillis(0);
         }
 
-        void start() {
+        long revealTime(int rankIndex) {
+            return FIRST_REVEAL_MS + (ranking.size() - 1L - rankIndex) * REVEAL_GAP_MS;
+        }
 
+        boolean isRevealed(int rankIndex) {
+            return elapsedMs >= revealTime(rankIndex);
+        }
+
+        boolean isCelebrating() {
+            return elapsedMs >= revealTime(0) && elapsedMs < revealTime(0) + CONFETTI_MS;
+        }
+
+        void startAnimation() {
             startedAt = System.nanoTime();
-
-            setVisible(true);
+            setElapsedMillis(0);
             timer.restart();
+        }
+
+        void stopAnimation() { timer.stop(); }
+
+        @Override public void removeNotify() {
+            stopAnimation();
+            super.removeNotify();
+        }
+
+        /** Shared by the timer and deterministic tests. No changes to the ranking list. */
+        void setElapsedMillis(long millis) {
+            elapsedMs = Math.max(0, millis);
+            for (int i = 0; i < names.length; i++) names[i].setVisible(isRevealed(i));
+            champion.setVisible(isRevealed(0));
+            boolean allRevealed = elapsedMs >= revealTime(0) + ENTER_MS;
+            boardButton.setVisible(allRevealed);
+            setupButton.setVisible(allRevealed);
             repaint();
         }
 
-        void stop() {
-
-            timer.stop();
-            setVisible(false);
+        private double scale() {
+            return Math.max(.01, Math.min(getWidth() / (double) W, getHeight() / (double) H));
         }
 
-        @Override
-        public boolean contains(int x, int y) {
-            return false;
+        private int center(int index) {
+            if (ranking.size() == 2) return index == 0 ? 550 : 360;
+            int[] centers = {365, 175, 555, 759};
+            return centers[index] + (ranking.size() == 3 ? 100 : 0);
+        }
+        private int top(int index) {
+            return switch (index) { case 0 -> 305; case 1 -> 356; case 2 -> 395; default -> FLOOR; };
         }
 
-        @Override
-        protected void paintComponent(Graphics graphics) {
+        @Override public void doLayout() {
+            place(title, 140, 24, 660, 44, 30);
+            place(heading, 260, 99, 420, 30, 19);
+            place(difficulty, 155, 71, 280, 25, 15);
+            place(duration, 455, 71, 330, 25, 15);
+            place(closeButton, 880, 23, 38, 37, 23);
+            place(champion, center(0) - 95, 145, 190, 25, 16);
+            for (int i = 0; i < names.length; i++) {
+                place(names[i], center(i) - 85, i == 3 ? FLOOR + 12 : top(i) + 19,
+                        170, 27, 17);
+            }
+            place(warning, 68, 555, 804, 23, 13);
+            place(boardButton, 68, 591, 388, 43, 15);
+            place(setupButton, 484, 591, 388, 43, 15);
+        }
 
+        private void place(JComponent component, int x, int y, int w, int h, int fontSize) {
+            double s = scale();
+            int ox = (int) ((getWidth() - W * s) / 2), oy = (int) ((getHeight() - H * s) / 2);
+            component.setBounds(ox + (int) Math.round(x * s), oy + (int) Math.round(y * s),
+                    Math.max(1, (int) Math.round(w * s)), Math.max(1, (int) Math.round(h * s)));
+            component.setFont(GameTheme.font(component.getFont().getStyle(), (float) (fontSize * s)));
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
-
-            double elapsed =
-                    (System.nanoTime() - startedAt) / 1_000_000_000.0;
-
-            if (elapsed >= DURATION_SECONDS) {
-                return;
-            }
-
-            float alpha = (float) (
-                    0.75 * Math.max(
-                            0,
-                            Math.min(
-                                    1,
-                                    (DURATION_SECONDS - elapsed) / 0.8)));
-
             Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                GameTheme.configure(g);
+                applyDesignTransform(g);
+                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, 600, H, GameTheme.shade(GameTheme.NAVY, .83)));
+                g.fillRect(0, 0, W, H);
+                g.setPaint(new RadialGradientPaint(new Point2D.Double(center(0), 260), 430,
+                        new float[] {0f, 1f}, new Color[] {new Color(0x38577B), new Color(0x0038577B, true)}));
+                g.fillRect(0, 0, W, H);
 
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            g.setComposite(
-                    AlphaComposite.SrcOver.derive(alpha));
-
-            for (Particle particle : particles) {
-
-                double t = elapsed - particle.delay();
-
-                if (t < 0) {
-                    continue;
+                // Subtle warm stage lighting, with a stronger glow when the winner arrives.
+                g.setPaint(new RadialGradientPaint(new Point2D.Double(center(0), 265), 180,
+                        new float[] {0f, 1f}, new Color[] {
+                                isRevealed(0) ? new Color(255, 220, 133, 80) : new Color(255, 220, 133, 18),
+                                new Color(255, 220, 133, 0)}));
+                g.fillRect(0, 120, W, 375);
+                g.setColor(new Color(255, 255, 255, 32));
+                g.drawLine(68, 103, 872, 103);
+                for (int i = 0; i < 4; i++) {
+                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.fillRoundRect(W / 2 - 46 + i * 24, 18, 20, 4, 4, 4);
                 }
 
-                double x = particle.horizontal() * getWidth()
-                        + Math.sin(t * 2.3 + particle.angle())
-                        * particle.drift();
-
-                double y = -particle.size()
-                        + particle.speed() * t
-                        + 30 * t * t;
-
-                if (y > getHeight()) {
-                    continue;
+                // Ground and shadow ground the metal podium and the fourth-place panda.
+                g.setColor(new Color(0, 0, 0, 45));
+                g.fill(new Ellipse2D.Double(65, FLOOR - 24, 810, 76));
+                g.setColor(new Color(255, 255, 255, 42));
+                g.drawLine(68, FLOOR, 872, FLOOR);
+                // Draw side platforms first so the winner's tall platform is visually in front.
+                for (int i = Math.min(2, ranking.size() - 1); i >= 0; i--) drawPodium(g, i);
+                if (ranking.size() == 4) drawFourthPlace(g);
+                for (int i = ranking.size() - 1; i >= 0; i--) {
+                    if (isRevealed(i)) drawPanda(g, i);
                 }
-
-                Graphics2D piece = (Graphics2D) g.create();
-
-                piece.translate(x, y);
-
-                piece.rotate(
-                        particle.angle() + t * particle.spin());
-
-                piece.setColor(particle.color());
-
-                piece.fill(new RoundRectangle2D.Double(
-                        -particle.size() / 2,
-                        -particle.size() / 3,
-                        particle.size(),
-                        particle.size() * 0.65,
-                        2, 2));
-
-                piece.dispose();
+                if (isRevealed(0)) drawTrophy(g, center(0) + 76, top(0) - 84);
+                g.setColor(new Color(255, 255, 255, 30));
+                g.drawLine(68, 580, 872, 580);
+            } finally {
+                g.dispose();
             }
+        }
 
-            g.dispose();
+        private void drawPodium(Graphics2D g, int index) {
+            int x = center(index) - 89, y = top(index), h = FLOOR - y;
+            g.setColor(new Color(0, 0, 0, 44));
+            g.fillRoundRect(x + 7, y + 5, 178, h + 5, 12, 12);
+            g.setPaint(new GradientPaint(x, y, METAL_TOP[index], x + 90, FLOOR, METAL_BOTTOM[index]));
+            g.fillRoundRect(x, y, 178, h + 5, 12, 12);
+            g.setColor(METAL_TOP[index]);
+            g.fillRoundRect(x, y - 6, 178, 18, 11, 11);
+            g.setColor(new Color(255, 255, 255, 115));
+            g.drawRoundRect(x + 2, y - 4, 174, h + 6, 11, 11);
+            // An inset rank medallion, readable before the player is revealed.
+            int cy = Math.min(FLOOR - 27, y + (index == 0 ? 89 : 75));
+            int radius = index == 0 ? 30 : 23;
+            g.setColor(new Color(0, 0, 0, 34));
+            g.fillOval(center(index) - radius, cy - radius, radius * 2, radius * 2);
+            centered(g, Integer.toString(index + 1), center(index), cy + 1,
+                    index == 0 ? 37 : 29, Font.BOLD, INK);
+        }
+
+        private void drawFourthPlace(Graphics2D g) {
+            int x = center(3) - 89;
+            // A name plaque on the floor, not a fourth podium step.
+            g.setColor(new Color(255, 255, 255, 19));
+            g.fillRoundRect(x, FLOOR + 7, 178, 36, 14, 14);
+            g.setColor(new Color(255, 255, 255, 45));
+            g.drawRoundRect(x, FLOOR + 7, 178, 36, 14, 14);
+        }
+
+        private void drawPanda(Graphics2D g, int index) {
+            double progress = Math.min(1.0, (elapsedMs - revealTime(index)) / (double) ENTER_MS);
+            double ease = 1 - Math.pow(1 - progress, 3);
+            double size = index == 0 ? 126 : 113;
+            double x = center(index) - size / 2 + (index == 3 ? 65 : 0) * (1 - ease);
+            double y = top(index) - size - 3;
+            // Same panda renderer as the board; a little hop on arrival only.
+            Graphics2D panda = (Graphics2D) g.create();
+            try {
+                panda.setComposite(AlphaComposite.SrcOver.derive((float) Math.min(1, progress * 3)));
+                PandaTokenRenderer.draw(panda, playerColor(ranking.get(index).getColor()),
+                        x, y, size, Math.sin(progress * Math.PI) * .65,
+                        Math.sin(progress * Math.PI * 2) * 1.2, false);
+            } finally {
+                panda.dispose();
+            }
+        }
+
+        private void drawTrophy(Graphics2D g, int x, int y) {
+            Graphics2D trophy = (Graphics2D) g.create();
+            try {
+                trophy.translate(x - 21, y);
+                trophy.setColor(new Color(0xBD7B1A));
+                trophy.setStroke(new BasicStroke(3.5f));
+                trophy.drawOval(1, 5, 16, 20);
+                trophy.drawOval(27, 5, 16, 20);
+                trophy.setPaint(new GradientPaint(9, 0, new Color(0xFFF2A7), 35, 40, new Color(0xC68A1E)));
+                Path2D cup = new Path2D.Double();
+                cup.moveTo(8, 3); cup.lineTo(36, 3); cup.quadTo(34, 27, 22, 30);
+                cup.quadTo(10, 27, 8, 3); cup.closePath();
+                trophy.fill(cup);
+                trophy.fillRoundRect(19, 28, 6, 10, 3, 3);
+                trophy.fillRoundRect(11, 38, 22, 6, 3, 3);
+                trophy.setColor(new Color(0xFFF6CE));
+                trophy.drawLine(12, 6, 32, 6);
+            } finally {
+                trophy.dispose();
+            }
+        }
+
+        @Override protected void paintChildren(Graphics graphics) {
+            super.paintChildren(graphics);
+            if (!isCelebrating()) return;
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                GameTheme.configure(g);
+                applyDesignTransform(g);
+                double elapsed = (elapsedMs - revealTime(0)) / 1000.0;
+                // Celebration stays above the action row and fades out on its own.
+                g.clipRect(0, 0, W, 580);
+                for (ConfettiParticle p : particles) {
+                    double t = elapsed - p.delay;
+                    if (t < 0) continue;
+                    double y = -20 + p.speed * t + 29 * t * t;
+                    if (y > 590) continue;
+                    double x = p.x + Math.sin(t * 2.5 + p.angle) * p.drift;
+                    Graphics2D piece = (Graphics2D) g.create();
+                    try {
+                        piece.setComposite(AlphaComposite.SrcOver.derive((float)
+                                (.9 * Math.min(1, (CONFETTI_MS / 1000.0 - elapsed) / .7))));
+                        piece.translate(x, y);
+                        piece.rotate(p.angle + t * p.spin);
+                        piece.setColor(p.color);
+                        piece.fill(new RoundRectangle2D.Double(-p.size / 2, -p.size / 3,
+                                p.size, p.size * .62, 2, 2));
+                    } finally { piece.dispose(); }
+                }
+            } finally { g.dispose(); }
+        }
+
+        private void applyDesignTransform(Graphics2D g) {
+            double s = scale();
+            g.translate((getWidth() - W * s) / 2, (getHeight() - H * s) / 2);
+            g.scale(s, s);
+        }
+
+        private record ConfettiParticle(double x, double delay, double speed, double drift,
+                double size, double angle, double spin, Color color) {}
+        private static ConfettiParticle[] createParticles() {
+            Random random = new Random();
+            Color[] colors = {GameTheme.RED, GameTheme.GREEN, GameTheme.YELLOW, GameTheme.BLUE,
+                    new Color(0xFFF2BB), new Color(0xE6F3FC), new Color(0xCB8BEF)};
+            ConfettiParticle[] result = new ConfettiParticle[300];
+            for (int i = 0; i < result.length; i++) {
+                double delay = i < 110 ? -.35 - random.nextDouble() * .95 : random.nextDouble() * 2.65;
+                result[i] = new ConfettiParticle(random.nextDouble() * W, delay,
+                        115 + random.nextDouble() * 120, 12 + random.nextDouble() * 45,
+                        5 + random.nextDouble() * 8, random.nextDouble() * Math.PI * 2,
+                        1.5 + random.nextDouble() * 4, colors[random.nextInt(colors.length)]);
+            }
+            return result;
+        }
+
+        private static void centered(Graphics2D g, String text, int x, int y,
+                int size, int style, Color color) {
+            g.setFont(GameTheme.font(style, size));
+            g.setColor(color);
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(text, x - fm.stringWidth(text) / 2, y + (fm.getAscent() - fm.getDescent()) / 2);
+        }
+
+        private static Color playerColor(String color) {
+            return switch (color) {
+                case "Red" -> GameTheme.RED;
+                case "Blue" -> GameTheme.BLUE;
+                case "Green" -> GameTheme.GREEN;
+                case "Yellow" -> GameTheme.YELLOW;
+                default -> Color.GRAY;
+            };
+        }
+
+        private static JLabel label(String text, int size, int style, Color color) {
+            JLabel label = new JLabel() {
+                @Override protected void paintComponent(Graphics graphics) {
+                    Graphics2D g = (Graphics2D) graphics.create();
+                    try {
+                        GameTheme.configure(g);
+                        super.paintComponent(g);
+                    } finally {
+                        g.dispose();
+                    }
+                }
+            };
+            label.putClientProperty("html.disable", Boolean.TRUE);
+            label.setText(text);
+            label.setHorizontalAlignment(SwingConstants.CENTER);
+            label.setFont(GameTheme.font(style, size));
+            label.setForeground(color);
+            return label;
+        }
+
+        private static JButton button(String text, boolean primary) {
+            JButton button = new JButton(text) {
+                @Override protected void paintComponent(Graphics graphics) {
+                    Graphics2D g = (Graphics2D) graphics.create();
+                    GameTheme.configure(g);
+                    int w = getWidth(), h = getHeight();
+                    Color base = primary ? new Color(0xF3CE78) : new Color(0x234365);
+                    if (getModel().isPressed()) base = GameTheme.shade(base, .84);
+                    else if (getModel().isRollover()) base = GameTheme.shade(base, 1.12);
+                    g.setColor(base);
+                    g.fillRoundRect(0, 0, w - 1, h - 1, 12, 12);
+                    g.setColor(primary ? GameTheme.NAVY : Color.WHITE);
+                    g.setFont(getFont());
+                    FontMetrics fm = g.getFontMetrics();
+                    g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
+                            (h + fm.getAscent() - fm.getDescent()) / 2);
+                    if (hasFocus()) {
+                        g.setColor(primary ? INK : Color.WHITE);
+                        g.drawRoundRect(3, 3, w - 7, h - 7, 9, 9);
+                    }
+                    g.dispose();
+                }
+            };
+            button.setFont(GameTheme.font(Font.BOLD, 15));
+            button.setContentAreaFilled(false);
+            button.setBorderPainted(false);
+            button.setFocusPainted(false);
+            button.setOpaque(false);
+            button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            return button;
         }
     }
 }
