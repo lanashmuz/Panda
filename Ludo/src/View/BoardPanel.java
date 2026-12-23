@@ -1,5 +1,4 @@
 package View;
-
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -7,11 +6,14 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -22,26 +24,24 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.swing.Timer;
-import java.util.Iterator;
-
 import Model.GameState.PieceZone;
 import Model.PieceMovement.MovementStep;
 import javax.swing.JPanel;
-
 import Model.Castle;
 import Model.GameBoard;
 import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.HomePath;
 import Model.Piece;
+import Model.Player;
 import Model.Square;
 import Model.SquareType;
 import Model.GameEvent;
 import Model.GameObserver;
-
 /**
- * Shared board display for Easy and Medium difficulty.
+ * Shared board display for Easy, Medium and Hard difficulty.
  *
  * <p>
  * Draws shared paths, castles, home lanes, and pieces.
@@ -49,48 +49,44 @@ import Model.GameObserver;
  * Piece movement is handled by the game logic.
  */
 public class BoardPanel extends JPanel implements GameObserver {
-
     private final GameBoard board;
     private GameState gameState;
     private Consumer<Piece> onPieceSelected;
+    private Function<Piece, List<MovementStep>> movePreviewProvider = piece -> List.of();
+    private Piece hoveredPiece;
+    private static final Color PREVIEW_TRAIL = new Color(0x48D9F5);
+    private static final Color PREVIEW_TARGET = new Color(0xFFD764);
     private List<Piece> selectableOpponentPieces = List.of();
     private Consumer<Piece> onOpponentPieceSelected;
-
-    private static final int MOVEMENT_DELAY_MS = 180;
-
+    private static final int FRAME_DELAY_MS = 16;
+    private static final int HOP_DURATION_MS = 155;
+    private static final int SPECIAL_HOP_DURATION_MS = 320;
+    private record AnimationLeg(Piece piece, MovementStep destination, int durationMs) { }
+    private AnimationLeg activeLeg;
+    private double hopProgress;
     private Map<Piece, MovementStep> animationPositions;
     private final int gridSize;
     private final int innerOffset;
-
     // Cached coordinates shared by drawing and mouse hit testing.
     private final Map<BoardPathId, int[][]> pathCells = new EnumMap<>(BoardPathId.class);
-
     private final Map<String, Integer> sideByColor = new LinkedHashMap<>();
-
     private final int[][] castleCells = new int[4][2];
-
     private final int[][][] homeCells = new int[4][HomePath.LENGTH - 1][2];
-
     private final int[][] finishCells = new int[4][2];
-
     // Sides are ordered: left, top, right, bottom.
     private static final int[] HOME_ARROW_INDICES = { 50, 11, 24, 37 };
-
     private static final String[] ARROW_SYMBOLS = { "→", "↓", "←", "↑" };
-
     private static final Map<String, Color> PLAYER_COLORS = Map.of(
-            "Green", new Color(0, 153, 90),
-            "Yellow", new Color(245, 196, 40),
-            "Blue", new Color(45, 91, 171),
-            "Red", new Color(220, 58, 62));
-
+            "Green", GameTheme.GREEN,
+            "Yellow", GameTheme.YELLOW,
+            "Blue", GameTheme.BLUE,
+            "Red", GameTheme.RED);
     private static final Map<SquareType, Color> SQUARE_BACKGROUNDS = Map.of(
-            SquareType.SAFE, new Color(255, 248, 220),
-            SquareType.QUESTION_EASY, new Color(205, 241, 215),
-            SquareType.QUESTION_MEDIUM, new Color(255, 235, 160),
-            SquareType.QUESTION_HARD, new Color(255, 205, 205),
-            SquareType.SURPRISE, new Color(232, 212, 255));
-
+            SquareType.SAFE, new Color(0xFFE9AA),
+            SquareType.QUESTION_EASY, new Color(0xBCE8CB),
+            SquareType.QUESTION_MEDIUM, new Color(0xFFD985),
+            SquareType.QUESTION_HARD, new Color(0xF4B5C0),
+            SquareType.SURPRISE, new Color(0xDCC6F6));
     // Coordinates of the original 52-square path: {row, column}.
     private static final int[][] PATH_CELLS = {
             { 6, 1 }, { 6, 2 }, { 6, 3 }, { 6, 4 }, { 6, 5 },
@@ -106,7 +102,6 @@ public class BoardPanel extends JPanel implements GameObserver {
             { 8, 5 }, { 8, 4 }, { 8, 3 }, { 8, 2 }, { 8, 1 },
             { 8, 0 }, { 7, 0 }, { 6, 0 }
     };
-
     /**
      * Creates the display and caches the geometry required by this board.
      *
@@ -116,9 +111,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         if (board == null) {
             throw new IllegalArgumentException("Board cannot be null");
         }
-
         this.board = board;
-
         if (board.getPaths().containsKey(BoardPathId.PATH_72)) {
             innerOffset = 2;
         } else if (board.getPaths().containsKey(BoardPathId.PATH_64)) {
@@ -126,129 +119,109 @@ public class BoardPanel extends JPanel implements GameObserver {
         } else {
             innerOffset = 0;
         }
-
         gridSize = 15 + 2 * innerOffset;
-
         initializeLayout();
-
         setPreferredSize(new Dimension(600, 600));
-        setBackground(new Color(245, 247, 250));
-
+        setBackground(GameTheme.NAVY);
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
                 if (event.getButton() != MouseEvent.BUTTON1) {
                     return;
                 }
-
                 Piece selectedPiece = findClickedPiece(
                         event.getX(), event.getY());
-
                 if (selectedPiece == null) {
                     return;
                 }
-
+                clearMovePreview();
                 // Handle opponent selection during a surprise.
                 if (onOpponentPieceSelected != null) {
-
                     if (selectableOpponentPieces.contains(selectedPiece)) {
                         onOpponentPieceSelected.accept(selectedPiece);
                     }
-
                     return;
                 }
-
                 // Handle normal piece selection.
                 if (onPieceSelected != null) {
                     onPieceSelected.accept(selectedPiece);
                 }
             }
-        });
 
+            @Override
+            public void mouseEntered(MouseEvent event) {
+                updateHover(event);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent event) {
+                clearMovePreview();
+                setCursor(Cursor.getDefaultCursor());
+            }
+        });
         addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseMoved(MouseEvent event) {
-                Piece hoveredPiece = findClickedPiece(
-                        event.getX(), event.getY());
+                updateHover(event);
+            }
 
-                int cursorType = hoveredPiece != null
-                        ? Cursor.HAND_CURSOR
-                        : Cursor.DEFAULT_CURSOR;
-
-                setCursor(Cursor.getPredefinedCursor(cursorType));
+            @Override
+            public void mouseDragged(MouseEvent event) {
+                clearMovePreview();
             }
         });
     }
-
     /**
      * Caches shared-path coordinates and color-specific player areas.
      * The inner board is shifted by one cell when an outer path exists.
      */
     private void initializeLayout() {
         int[][] inner = new int[PATH_CELLS.length][2];
-
         for (int i = 0; i < PATH_CELLS.length; i++) {
             inner[i][0] = PATH_CELLS[i][0] + innerOffset;
             inner[i][1] = PATH_CELLS[i][1] + innerOffset;
         }
-
         pathCells.put(BoardPathId.PATH_52, inner);
-
         for (BoardPathId path : board.getPaths().keySet()) {
             if (path != BoardPathId.PATH_52) {
                 pathCells.put(path, createPerimeterCells(path));
             }
         }
-
         int[][] castles = {
                 { 0, 0 }, { 0, 9 }, { 9, 9 }, { 9, 0 }
         };
-
         int[][] finishes = {
                 { 7, 6 }, { 6, 7 }, { 7, 8 }, { 8, 7 }
         };
-
         for (int side = 0; side < 4; side++) {
             Square arrow = board.getCommonPath()
                     .get(HOME_ARROW_INDICES[side]);
-
             if (arrow.getType() != SquareType.ARROW
                     || arrow.getPlayerColor() == null) {
-
                 throw new IllegalArgumentException(
                         "Missing inner home arrow");
             }
-
             sideByColor.put(arrow.getPlayerColor(), side);
-
             castleCells[side][0] = castles[side][0] + innerOffset;
-
             castleCells[side][1] = castles[side][1] + innerOffset;
-
             finishCells[side][0] = finishes[side][0] + innerOffset;
-
             finishCells[side][1] = finishes[side][1] + innerOffset;
         }
-
         for (int i = 0; i < HomePath.LENGTH - 1; i++) {
             homeCells[0][i] = new int[] {
                     7 + innerOffset, 1 + i + innerOffset
             };
-
             homeCells[1][i] = new int[] {
                     1 + i + innerOffset, 7 + innerOffset
             };
-
             homeCells[2][i] = new int[] {
                     7 + innerOffset, 13 - i + innerOffset
             };
-
             homeCells[3][i] = new int[] {
                     13 - i + innerOffset, 7 + innerOffset
             };
         }
     }
-
     /**
      * Builds the 64-cell perimeter clockwise.
      * Each corner appears exactly once.
@@ -259,37 +232,28 @@ public class BoardPanel extends JPanel implements GameObserver {
         int first = (gridSize - sideLength) / 2;
         int last = first + sideLength - 1;
         int next = 0;
-
         for (int column = first; column < last; column++) {
             cells[next++] = new int[] { first, column };
         }
-
         for (int row = first; row < last; row++) {
             cells[next++] = new int[] { row, last };
         }
-
         for (int column = last; column > first; column--) {
             cells[next++] = new int[] { last, column };
         }
-
         for (int row = last; row > first; row--) {
             cells[next++] = new int[] { row, first };
         }
-
         return cells;
     }
-
     private int sideFor(String playerColor) {
         Integer side = sideByColor.get(playerColor);
-    
         if (side == null) {
             throw new IllegalArgumentException(
                     "Unknown color: " + playerColor);
         }
-    
         return side;
     }
-
     /**
      * Connects the display to the positions stored in the game state.
      *
@@ -300,148 +264,167 @@ public class BoardPanel extends JPanel implements GameObserver {
             throw new IllegalArgumentException(
                     "Game state can't be null");
         }
-
         this.gameState = gameState;
+        clearMovePreview();
         repaint();
     }
-
     // Refreshes the board when the game state changes.
     @Override
     public void update(GameEvent event) {
-
         if (event.getType() == GameEvent.Type.PIECE_MOVED
                 || event.getType() == GameEvent.Type.PIECE_CAPTURED
+                || event.getType() == GameEvent.Type.TURN_CHANGED
+                || event.getType() == GameEvent.Type.PLAYER_FINISHED
                 || event.getType() == GameEvent.Type.GAME_ENDED) {
-
+            clearMovePreview();
             repaint();
         }
     }
-
     // Captures piece positions before a move.
     public Map<Piece, MovementStep> capturePiecePositions() {
         Map<Piece, MovementStep> positions = new LinkedHashMap<>();
-
         for (Piece piece : gameState.getPieces()) {
             GameState.PiecePosition position = gameState.getPiecePosition(piece);
-
             positions.put(piece, new MovementStep(
                     position.getZone(),
                     position.getPath(),
                     position.getIndex()));
         }
-
         return positions;
     }
-
     // Checks whether a movement animation is active.
     public boolean isAnimating() {
         return animationPositions != null;
     }
-
     // Returns the visual position during an animation.
     private MovementStep getDisplayedPosition(Piece piece) {
-
         if (isAnimating() && animationPositions.containsKey(piece)) {
             return animationPositions.get(piece);
         }
-
         GameState.PiecePosition position = gameState.getPiecePosition(piece);
-
         return new MovementStep(
                 position.getZone(),
                 position.getPath(),
                 position.getIndex());
     }
-
-    // Displays each movement step before continuing the game.
+    // Animates the already accepted model route without modifying GameState.
     public void animateMovement(
             Piece piece,
             List<MovementStep> movementPath,
             Map<Piece, MovementStep> previousPositions,
             Runnable onFinished) {
-
         if (isAnimating()) {
-            throw new IllegalStateException(
-                    "A movement animation is already active");
+            throw new IllegalStateException("A movement animation is already active");
         }
-
-        if (movementPath.isEmpty()) {
+        clearMovePreview();
+        List<AnimationLeg> legs = new ArrayList<>();
+        MovementStep from = previousPositions.get(piece);
+        if (from == null) {
+            from = getDisplayedPosition(piece);
+        }
+        int stepDuration = movementPath.size() > 12 ? 110 : HOP_DURATION_MS;
+        for (MovementStep destination : movementPath) {
+            if (!from.equals(destination)) {
+                legs.add(new AnimationLeg(piece, destination,
+                        legDuration(from, destination, stepDuration)));
+                from = destination;
+            }
+        }
+        // Direct surprise effects may not supply an intermediate movement path.
+        MovementStep actual = getDisplayedPosition(piece);
+        if (!from.equals(actual)) {
+            legs.add(new AnimationLeg(piece, actual, SPECIAL_HOP_DURATION_MS));
+        }
+        // Captured opponents remain on their previous square until the moving
+        // panda lands, then hop back to their original castle socket.
+        for (Map.Entry<Piece, MovementStep> entry : previousPositions.entrySet()) {
+            Piece other = entry.getKey();
+            if (other == piece || entry.getValue().zone() == PieceZone.CASTLE) {
+                continue;
+            }
+            MovementStep destination = getDisplayedPosition(other);
+            if (destination.zone() == PieceZone.CASTLE) {
+                legs.add(new AnimationLeg(other, destination, SPECIAL_HOP_DURATION_MS));
+            }
+        }
+        if (legs.isEmpty()) {
             repaint();
             onFinished.run();
             return;
         }
-
         animationPositions = new LinkedHashMap<>(previousPositions);
-
         setCursor(Cursor.getDefaultCursor());
-        repaint();
-
-        Iterator<MovementStep> steps = movementPath.iterator();
-
-        Timer timer = new Timer(MOVEMENT_DELAY_MS, null);
-
+        activeLeg = legs.get(0);
+        hopProgress = 0;
+        long[] started = { System.nanoTime() };
+        int[] index = { 0 };
+        Timer timer = new Timer(FRAME_DELAY_MS, null);
+        timer.setCoalesce(true);
         timer.addActionListener(event -> {
-
-            MovementStep step = steps.next();
-
-            if (steps.hasNext()) {
-                animationPositions.put(piece, step);
-                repaint();
-            } else {
-                timer.stop();
-
-                animationPositions = null;
-
-                repaint();
-
-                if (isShowing()) {
-                    paintImmediately(0, 0, getWidth(), getHeight());
+            double elapsed = (System.nanoTime() - started[0]) / 1_000_000.0;
+            hopProgress = Math.min(1.0, elapsed / activeLeg.durationMs());
+            if (hopProgress >= 1.0) {
+                animationPositions.put(activeLeg.piece(), activeLeg.destination());
+                index[0]++;
+                if (index[0] < legs.size()) {
+                    activeLeg = legs.get(index[0]);
+                    hopProgress = 0;
+                    started[0] = System.nanoTime();
+                } else {
+                    timer.stop();
+                    activeLeg = null;
+                    animationPositions = null;
+                    hopProgress = 0;
+                    repaint();
+                    if (isShowing()) {
+                        paintImmediately(0, 0, getWidth(), getHeight());
+                    }
+                    onFinished.run();
+                    return;
                 }
-
-                onFinished.run();
             }
+            repaint();
         });
-
+        repaint();
         timer.start();
     }
-
+    private int legDuration(MovementStep from, MovementStep to, int stepDuration) {
+        if (from.zone() == PieceZone.CASTLE || to.zone() == PieceZone.CASTLE
+                || to.zone() == PieceZone.FINISHED) {
+            return SPECIAL_HOP_DURATION_MS;
+        }
+        return stepDuration;
+    }
+    private boolean isMovingPanda(Piece piece) {
+        return activeLeg != null && activeLeg.piece() == piece;
+    }
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-
         int cellSize = Math.min(getWidth(), getHeight()) / gridSize;
-
         if (cellSize < 1) {
             return;
         }
-
         Graphics2D g2 = (Graphics2D) graphics.create();
-
         try {
-            g2.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
+            GameTheme.configure(g2);
             int left = (getWidth() - gridSize * cellSize) / 2;
-
             int top = (getHeight() - gridSize * cellSize) / 2;
-
             g2.translate(left, top);
-
+            int boardSize = gridSize * cellSize;
+            // The navy playing surface is visible between raised tiles.
+            // Its extent is exactly the same grid used for mouse hit testing.
+            g2.setColor(new Color(0x10263F));
+            g2.fillRoundRect(0, 0, boardSize, boardSize, Math.max(6, cellSize / 2), Math.max(6, cellSize / 2));
             g2.setFont(new Font(
                     Font.DIALOG,
                     Font.BOLD,
                     Math.max(12, cellSize / 2)));
-
             drawCastles(g2, cellSize);
-
             for (Map.Entry<BoardPathId, List<Square>> entry : board.getPaths().entrySet()) {
-
                 int[][] cells = pathCells.get(entry.getKey());
-
                 for (Square square : entry.getValue()) {
                     int[] position = cells[square.getIndex()];
-
                     drawSquare(
                             g2,
                             square,
@@ -450,12 +433,80 @@ public class BoardPanel extends JPanel implements GameObserver {
                             cellSize);
                 }
             }
-
             drawHomePaths(g2, cellSize);
+            List<MovementStep> preview = currentMovePreview();
+            drawMovePreviewTiles(g2, cellSize, preview, false);
             drawMovedPieces(g2, cellSize);
-
+            drawHoppingPanda(g2, cellSize);
+            // Draw outlines above occupied cells so the destination stays visible.
+            drawMovePreviewTiles(g2, cellSize, preview, true);
         } finally {
             g2.dispose();
+        }
+    }
+    /**
+     * Highlights only cells returned by the movement engine.
+     * Translucent fills leave square types and icons recognizable.
+     */
+    private void drawMovePreviewTiles(Graphics2D graphics, int cellSize,
+            List<MovementStep> path, boolean outlinePass) {
+        if (path.isEmpty() || hoveredPiece == null) {
+            return;
+        }
+        MovementStep target = path.get(path.size() - 1);
+        int[] destination = cellForMovedPiece(hoveredPiece, target);
+        Graphics2D g = (Graphics2D) graphics.create();
+        try {
+            // Draw intermediate squares first; always give the target priority.
+            for (int i = 0; i < path.size() - 1; i++) {
+                int[] cell = cellForMovedPiece(hoveredPiece, path.get(i));
+                if (cell == null || java.util.Arrays.equals(cell, destination)) {
+                    continue;
+                }
+                drawPreviewTile(g, cell, cellSize, false, outlinePass);
+            }
+            if (destination != null) {
+                drawPreviewTile(g, destination, cellSize, true, outlinePass);
+            }
+        } finally {
+            g.dispose();
+        }
+    }
+
+    private void drawPreviewTile(Graphics2D g, int[] cell, int size,
+            boolean target, boolean outlinePass) {
+        int pad = Math.max(2, size / 10);
+        int x = cell[1] * size + pad;
+        int y = cell[0] * size + pad;
+        int width = Math.max(1, size - 2 * pad);
+        int radius = Math.max(4, size / 4);
+        Color accent = target ? PREVIEW_TARGET : PREVIEW_TRAIL;
+        if (!outlinePass) {
+            g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(),
+                    target ? 120 : 82));
+            g.fillRoundRect(x, y, width, width, radius, radius);
+            return;
+        }
+        float stroke = Math.max(1.5f, size * (target ? .09f : .055f));
+        g.setStroke(new BasicStroke(stroke + Math.max(1f, size * .045f),
+                BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(GameTheme.NAVY);
+        g.drawRoundRect(x, y, width, width, radius, radius);
+        g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(accent);
+        g.drawRoundRect(x, y, width, width, radius, radius);
+        if (target) {
+            // A diamond distinguishes the target even without its color.
+            int r = Math.max(3, size / 8);
+            int cx = x + width - r, cy = y + r;
+            Polygon diamond = new Polygon(
+                    new int[]{cx, cx + r, cx, cx - r},
+                    new int[]{cy - r, cy, cy + r, cy}, 4);
+            g.setColor(GameTheme.NAVY);
+            g.fillPolygon(diamond);
+            g.setColor(PREVIEW_TARGET);
+            g.setStroke(new BasicStroke(Math.max(1f, size / 26f)));
+            g.drawPolygon(diamond);
         }
     }
 
@@ -463,18 +514,12 @@ public class BoardPanel extends JPanel implements GameObserver {
     private void drawSquare(
             Graphics2D g2, Square square,
             int x, int y, int size) {
-
-        Color background = square.getType() == SquareType.START
-                ? colorFor(square.getPlayerColor())
-                : SQUARE_BACKGROUNDS.getOrDefault(
-                        square.getType(), Color.WHITE);
-
-        g2.setColor(background);
-        g2.fillRect(x, y, size, size);
-
-        g2.setColor(Color.DARK_GRAY);
-        g2.drawRect(x, y, size - 1, size - 1);
-
+        Color background = switch (square.getType()) {
+            case START -> colorFor(square.getPlayerColor());
+            case ARROW -> mix(colorFor(square.getPlayerColor()), Color.WHITE, .83);
+            default -> SQUARE_BACKGROUNDS.getOrDefault(square.getType(), new Color(0xF5F8FC));
+        };
+        drawTile(g2, x, y, size, background);
         String symbol = switch (square.getType()) {
             case START -> "#";
             case SAFE -> "★";
@@ -486,257 +531,276 @@ public class BoardPanel extends JPanel implements GameObserver {
             case SURPRISE -> "!";
             default -> "";
         };
-
-        Color symbolColor = Color.BLACK;
-
+        Color symbolColor = GameTheme.TEXT;
         if (square.getType() == SquareType.ARROW) {
-            symbolColor = colorFor(square.getPlayerColor());
-
+            symbolColor = GameTheme.shade(colorFor(square.getPlayerColor()),
+                    "Yellow".equals(square.getPlayerColor()) ? .65 : .86);
         } else if (square.getType() == SquareType.START
                 && !"Yellow".equals(square.getPlayerColor())) {
-
             symbolColor = Color.WHITE;
         }
-
+        g2.setFont(GameTheme.font(Font.BOLD, Math.max(11, size * .46f)));
         g2.setColor(symbolColor);
-
         FontMetrics metrics = g2.getFontMetrics();
-
         int textX = x + (size - metrics.stringWidth(symbol)) / 2;
-
         int textY = y + (size - metrics.getHeight()) / 2
                 + metrics.getAscent();
-
         g2.drawString(symbol, textX, textY);
     }
-
+    /** Small gaps and soft edges add a tactile tile appearance without changing a cell's hit area. */
+    private void drawTile(Graphics2D g, int x, int y, int size, Color color) {
+        if (size < 9) {
+            g.setColor(color);
+            g.fillRect(x, y, size, size);
+            return;
+        }
+        int inset = size >= 34 ? 2 : 1;
+        int w = size - inset * 2;
+        int radius = Math.max(3, size / 6);
+        g.setColor(GameTheme.shade(color, .78));
+        g.fillRoundRect(x + inset, y + inset + 1, w, w - 1, radius, radius);
+        g.setPaint(new GradientPaint(x, y, mix(color, Color.WHITE, .10),
+                x, y + size, color));
+        g.fillRoundRect(x + inset, y + inset, w, Math.max(1, w - 2), radius, radius);
+    }
+    private static Color mix(Color first, Color second, double amount) {
+        return new Color(
+                (int) Math.round(first.getRed() * (1 - amount) + second.getRed() * amount),
+                (int) Math.round(first.getGreen() * (1 - amount) + second.getGreen() * amount),
+                (int) Math.round(first.getBlue() * (1 - amount) + second.getBlue() * amount));
+    }
+    private String castleName(String color) {
+        if (gameState != null) {
+            for (Player player : gameState.getConfiguration().getPlayers()) {
+                if (color.equals(player.getColor())) return player.getName();
+            }
+        }
+        return color;
+    }
+    private void fitCastleLabel(Graphics2D g, String name, int centerX, int baseline, int maxWidth, int fontSize) {
+        g.setFont(GameTheme.font(Font.BOLD, fontSize));
+        FontMetrics fm = g.getFontMetrics();
+        if (fm.stringWidth(name) > maxWidth) {
+            String suffix = "…";
+            while (!name.isEmpty() && fm.stringWidth(name + suffix) > maxWidth) {
+                name = name.substring(0, name.length() - 1);
+            }
+            name += suffix;
+        }
+        g.drawString(name, centerX - fm.stringWidth(name) / 2, baseline);
+    }
+    // View-only helpers for a legend that matches the actual board.
+    static Color squareBackground(SquareType type) {
+        return SQUARE_BACKGROUNDS.getOrDefault(type, Color.WHITE);
+    }
+    boolean hasSquareType(SquareType type) {
+        return board.getPaths().values().stream()
+                .flatMap(List::stream)
+                .anyMatch(square -> square.getType() == type);
+    }
     private Color colorFor(String playerColor) {
         return PLAYER_COLORS.getOrDefault(
                 playerColor, Color.GRAY);
     }
-
     private String arrowFor(String playerColor) {
         return ARROW_SYMBOLS[sideFor(playerColor)];
     }
-
     /** Draws all castle areas and the pieces currently inside them. */
     private void drawCastles(Graphics2D g2, int cellSize) {
         for (String color : sideByColor.keySet()) {
             int[] origin = castleCell(color);
-
             int x = origin[1] * cellSize;
             int y = origin[0] * cellSize;
             int size = 6 * cellSize;
-
-            g2.setColor(colorFor(color));
-            g2.fillRect(x, y, size, size);
-
-            g2.setColor(Color.DARK_GRAY);
-            g2.drawRect(x, y, size - 1, size - 1);
-
-            g2.setColor(Color.WHITE);
-            g2.fillRoundRect(
-                    x + cellSize,
-                    y + cellSize,
-                    4 * cellSize,
-                    4 * cellSize,
-                    cellSize,
-                    cellSize);
-
-            g2.setColor(Color.DARK_GRAY);
-            g2.drawRoundRect(
-                    x + cellSize,
-                    y + cellSize,
-                    4 * cellSize - 1,
-                    4 * cellSize - 1,
-                    cellSize,
-                    cellSize);
+            Color colorBase = colorFor(color);
+            int pad = Math.max(1, cellSize / 14);
+            int radius = Math.max(5, cellSize * 2 / 3);
+            g2.setColor(GameTheme.shade(colorBase, .64));
+            g2.fillRoundRect(x + pad, y + pad, size - 2 * pad, size - 2 * pad, radius, radius);
+            g2.setPaint(new GradientPaint(x, y, mix(colorBase, Color.WHITE, .11),
+                    x + size, y + size, GameTheme.shade(colorBase, .84)));
+            g2.fillRoundRect(x + pad, y + pad, size - 2 * pad, size - 3 * pad, radius, radius);
+            // Colored name strip, then four independent recessed sockets.
+            g2.setColor("Yellow".equals(color) ? GameTheme.NAVY : Color.WHITE);
+            fitCastleLabel(g2, castleName(color), x + size / 2, y + (int) (cellSize * .82),
+                    size - cellSize, Math.max(10, (int) (cellSize * .42)));
+            int innerX = x + (int) (cellSize * .65), innerY = y + (int) (cellSize * 1.10);
+            int innerW = size - 2 * (int) (cellSize * .65);
+            int innerH = size - (int) (cellSize * 1.65);
+            int innerRadius = Math.max(6, cellSize / 2);
+            g2.setColor(mix(colorBase, Color.WHITE, .88));
+            g2.fillRoundRect(innerX, innerY, innerW, innerH, innerRadius, innerRadius);
+            g2.setColor(mix(colorBase, Color.WHITE, .64));
+            g2.drawRoundRect(innerX, innerY, innerW - 1, innerH - 1, innerRadius, innerRadius);
+            int socket = Math.max(4, (int) (cellSize * 1.43));
+            for (int i = 0; i < 4; i++) {
+                int centerX = (origin[1] + 2 + 2 * (i % 2)) * cellSize;
+                int centerY = (origin[0] + 2 + 2 * (i / 2)) * cellSize;
+                int sx = centerX - socket / 2, sy = centerY - socket / 2;
+                g2.setColor(mix(colorBase, Color.WHITE, .64));
+                g2.fillOval(sx, sy, socket, socket);
+                g2.setColor(mix(colorBase, Color.WHITE, .93));
+                g2.fillOval(sx + pad, sy + pad, socket - 2 * pad, socket - 2 * pad);
+                g2.setColor(mix(colorBase, Color.WHITE, .42));
+                g2.drawOval(sx, sy, socket - 1, socket - 1);
+            }
         }
-
         for (Castle castle : board.getCastles()) {
-            int[] origin = castleCell(castle.getPlayerColor());
-
             for (Piece piece : castle.getPieces()) {
                 if (gameState != null
                         && getDisplayedPosition(piece).zone() != PieceZone.CASTLE) {
                     continue;
                 }
-
-                int id = piece.getId();
-
-                int centerX = (origin[1] + 2 + 2 * (id % 2))
-                        * cellSize;
-
-                int centerY = (origin[0] + 2 + 2 * (id / 2))
-                        * cellSize;
-
-                drawPandaPiece(
-                        g2,
-                        piece.getPlayerColor(),
-                        centerX - cellSize / 2,
-                        centerY - cellSize / 2,
-                        cellSize);
+                if (isMovingPanda(piece)) {
+                    continue;
+                }
+                Rectangle bounds = castlePieceBounds(piece, cellSize);
+                drawPandaPiece(g2, piece.getPlayerColor(), bounds.x, bounds.y, bounds.width);
             }
         }
     }
-
+    private Rectangle castlePieceBounds(Piece piece, int cellSize) {
+        int[] origin = castleCell(piece.getPlayerColor());
+        int id = piece.getId();
+        int cx = (origin[1] + 2 + 2 * (id % 2)) * cellSize;
+        int cy = (origin[0] + 2 + 2 * (id / 2)) * cellSize;
+        int size = Math.max(1, (int) Math.round(cellSize * 1.24));
+        return new Rectangle(cx - size / 2, cy - size / 2, size, size);
+    }
     private int[] castleCell(String playerColor) {
         return castleCells[sideFor(playerColor)];
     }
-
     /** Draws the home lanes and finish triangles for all four colors. */
     private void drawHomePaths(Graphics2D g2, int cellSize) {
         for (String color : sideByColor.keySet()) {
             for (int i = 0; i < HomePath.LENGTH - 1; i++) {
                 int[] position = homeCell(color, i);
-
                 int x = position[1] * cellSize;
                 int y = position[0] * cellSize;
-
-                g2.setColor(colorFor(color));
-                g2.fillRect(x, y, cellSize, cellSize);
-
-                g2.setColor(Color.DARK_GRAY);
-                g2.drawRect(
-                        x, y, cellSize - 1, cellSize - 1);
+                drawTile(g2, x, y, cellSize, colorFor(color));
             }
-
             drawFinishTriangle(g2, color, cellSize);
         }
     }
-
     private int[] homeCell(String playerColor, int index) {
         return homeCells[sideFor(playerColor)][index];
     }
-
     /** Draws the final home position as a colored center triangle. */
     private void drawFinishTriangle(
             Graphics2D g2, String playerColor,
             int cellSize) {
-
         int low = (6 + innerOffset) * cellSize;
         int high = (9 + innerOffset) * cellSize;
         int middle = gridSize * cellSize / 2;
-
         Polygon triangle = switch (sideFor(playerColor)) {
             case 0 -> new Polygon(
                     new int[] { low, middle, low },
                     new int[] { low, middle, high }, 3);
-
             case 1 -> new Polygon(
                     new int[] { low, high, middle },
                     new int[] { low, low, middle }, 3);
-
             case 2 -> new Polygon(
                     new int[] { high, high, middle },
                     new int[] { low, high, middle }, 3);
-
             case 3 -> new Polygon(
                     new int[] { low, middle, high },
                     new int[] { high, middle, high }, 3);
-
             default -> throw new IllegalArgumentException(
                     "Unknown color: " + playerColor);
         };
-
-        g2.setColor(colorFor(playerColor));
+        Color color = colorFor(playerColor);
+        g2.setPaint(new GradientPaint(low, low, mix(color, Color.WHITE, .10),
+                high, high, GameTheme.shade(color, .82)));
         g2.fillPolygon(triangle);
-
-        g2.setColor(Color.DARK_GRAY);
+        g2.setColor(new Color(0x10263F));
+        g2.setStroke(new BasicStroke(Math.max(1f, cellSize / 20f)));
         g2.drawPolygon(triangle);
+        g2.setStroke(new BasicStroke(1f));
     }
-
-    /** Draws a panda face in a lighter shade of the player's color. */
-    private void drawPandaPiece(
-            Graphics2D g2, String playerColor,
+    /** Draws a standing panda with a player-colored silhouette outline. */
+    private void drawPandaPiece(Graphics2D g2, String playerColor,
             int x, int y, int size) {
-
-        Graphics2D panda = (Graphics2D) g2.create();
-
-        try {
-            panda.translate(x, y);
-            panda.scale(size / 100.0, size / 100.0);
-
-            Color base = colorFor(playerColor);
-
-            Color face = new Color(
-                    (base.getRed() + 3 * 255) / 4,
-                    (base.getGreen() + 3 * 255) / 4,
-                    (base.getBlue() + 3 * 255) / 4);
-
-            Color dark = new Color(32, 35, 40);
-
-            panda.setStroke(new BasicStroke(
-                    3f,
-                    BasicStroke.CAP_ROUND,
-                    BasicStroke.JOIN_ROUND));
-
-            // Shadow.
-            panda.setColor(new Color(0, 0, 0, 25));
-            panda.fillOval(12, 20, 84, 78);
-
-            // Ears.
-            panda.setColor(dark);
-            panda.fillOval(7, 2, 30, 30);
-            panda.fillOval(63, 2, 30, 30);
-
-            // Face and player-color outline.
-            panda.setColor(face);
-            panda.fillOval(8, 14, 84, 82);
-
-            panda.setColor(base.darker());
-            panda.drawOval(8, 14, 84, 82);
-
-            // Eye patches.
-            panda.setColor(dark);
-            panda.fillOval(21, 34, 24, 31);
-            panda.fillOval(55, 34, 24, 31);
-
-            // Eyes.
-            panda.setColor(Color.WHITE);
-            panda.fillOval(29, 44, 9, 11);
-            panda.fillOval(62, 44, 9, 11);
-
-            panda.setColor(dark);
-            panda.fillOval(33, 48, 5, 6);
-            panda.fillOval(63, 48, 5, 6);
-
-            // Cheeks.
-            panda.setColor(new Color(245, 159, 170));
-            panda.fillOval(16, 64, 14, 7);
-            panda.fillOval(69, 64, 14, 7);
-
-            // Nose and smile.
-            panda.setColor(dark);
-            panda.fillOval(43, 61, 14, 10);
-            panda.drawLine(50, 70, 50, 74);
-            panda.drawArc(38, 68, 12, 12, 180, 180);
-            panda.drawArc(50, 68, 12, 12, 180, 180);
-
-        } finally {
-            panda.dispose();
+        drawPandaPiece(g2, playerColor, x, y, size, 0, 0, false);
+    }
+    private void drawPandaPiece(Graphics2D g2, String playerColor,
+            double x, double y, double size, double lift, double stride, boolean sad) {
+        PandaTokenRenderer.draw(g2, colorFor(playerColor), x, y, size, lift, stride, sad);
+    }
+    private void drawHoppingPanda(Graphics2D g2, int cellSize) {
+        if (activeLeg == null) return;
+        Piece piece = activeLeg.piece();
+        MovementStep from = getDisplayedPosition(piece);
+        MovementStep to = activeLeg.destination();
+        Rectangle first = visualBounds(piece, from, cellSize);
+        Rectangle last = visualBounds(piece, to, cellSize);
+        if (first == null || last == null) return;
+        double t = Math.max(0, Math.min(1, hopProgress));
+        double size = interpolate(first.width, last.width, t);
+        double x = interpolate(first.getCenterX(), last.getCenterX(), t) - size / 2;
+        double y = interpolate(first.getCenterY(), last.getCenterY(), t) - size / 2;
+        double lift = Math.sin(Math.PI * t);
+        double stride = Math.sin(2 * Math.PI * t);
+        // Keep the entire panda visible when hopping along the uppermost row.
+        double topMargin = (getHeight() - gridSize * cellSize) / 2.0;
+        y = Math.max(y, size * .37 * lift - topMargin);
+        drawPandaPiece(g2, piece.getPlayerColor(), x, y, size, lift, stride,
+                to.zone() == PieceZone.CASTLE);
+        if (to.zone() == PieceZone.FINISHED && t > .35) {
+            drawFinishSparkles(g2, x + size / 2, y + size / 2 - size * .25 * lift,
+                    size, t);
         }
     }
-
+    private Rectangle visualBounds(Piece piece, MovementStep position, int cellSize) {
+        if (position.zone() == PieceZone.CASTLE) {
+            return castlePieceBounds(piece, cellSize);
+        }
+        return calculateMovedPieceBounds(cellSize, piece, position).get(piece);
+    }
+    private static double interpolate(double from, double to, double progress) {
+        return from + (to - from) * progress;
+    }
+    private void drawFinishSparkles(Graphics2D graphics, double cx, double cy,
+            double size, double progress) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        try {
+            g.setColor(new Color(240, 189, 42, (int) (220 * Math.sin(Math.PI * (progress - .35) / .65))));
+            for (int i = 0; i < 5; i++) {
+                double angle = 2 * Math.PI * i / 5 + progress * .6;
+                double x = cx + Math.cos(angle) * size * .62;
+                double y = cy + Math.sin(angle) * size * .62;
+                double r = Math.max(1.5, size * .085);
+                Path2D star = new Path2D.Double();
+                star.moveTo(x, y - r);
+                star.lineTo(x + r * .3, y - r * .3);
+                star.lineTo(x + r, y);
+                star.lineTo(x + r * .3, y + r * .3);
+                star.lineTo(x, y + r);
+                star.lineTo(x - r * .3, y + r * .3);
+                star.lineTo(x - r, y);
+                star.lineTo(x - r * .3, y - r * .3);
+                star.closePath();
+                g.fill(star);
+            }
+        } finally {
+            g.dispose();
+        }
+    }
     private int[] finishCell(String playerColor) {
         return finishCells[sideFor(playerColor)];
     }
-
     /** Draws pieces according to their positions in GameState. */
     private void drawMovedPieces(
             Graphics2D g2, int cellSize) {
-
         if (gameState == null) {
             return;
         }
-
         Map<Piece, Rectangle> pieceBounds = calculateMovedPieceBounds(cellSize);
-
         for (Map.Entry<Piece, Rectangle> entry : pieceBounds.entrySet()) {
-
             Piece piece = entry.getKey();
+            if (isMovingPanda(piece)) {
+                continue;
+            }
             Rectangle bounds = entry.getValue();
-
             drawPandaPiece(
                     g2,
                     piece.getPlayerColor(),
@@ -746,24 +810,15 @@ public class BoardPanel extends JPanel implements GameObserver {
             // Highlights opponent pieces available for selection.
             if (onOpponentPieceSelected != null
                     && selectableOpponentPieces.contains(piece)) {
-
                 Graphics2D highlight = (Graphics2D) g2.create();
-
-                highlight.setColor(new Color(255, 193, 7));
+                highlight.setColor(GameTheme.GOLD);
                 highlight.setStroke(new BasicStroke(3f));
-
-                highlight.drawRoundRect(
-                        bounds.x + 1,
-                        bounds.y + 1,
-                        Math.max(1, bounds.width - 2),
-                        Math.max(1, bounds.height - 2),
-                        10, 10);
-
+                highlight.drawOval(bounds.x + 1, bounds.y + 1,
+                        Math.max(1, bounds.width - 2), Math.max(1, bounds.height - 2));
                 highlight.dispose();
             }
         }
     }
-
     /**
      * Registers the controller callback for piece selection.
      *
@@ -771,209 +826,181 @@ public class BoardPanel extends JPanel implements GameObserver {
      */
     public void setOnPieceSelected(
             Consumer<Piece> onPieceSelected) {
-
         this.onPieceSelected = onPieceSelected;
+    }
+    /** Registers a read-only route provider for normal movement. */
+    public void setMovePreviewProvider(Function<Piece, List<MovementStep>> provider) {
+        movePreviewProvider = java.util.Objects.requireNonNull(provider);
+        clearMovePreview();
+    }
+
+    private void updateHover(MouseEvent event) {
+        Piece piece = findClickedPiece(event.getX(), event.getY());
+        setCursor(Cursor.getPredefinedCursor(piece != null
+                ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        Piece next = onOpponentPieceSelected == null ? piece : null;
+        if (hoveredPiece != next || next != null) {
+            hoveredPiece = next;
+            repaint();
+        }
+    }
+
+    private void clearMovePreview() {
+        if (hoveredPiece != null) {
+            hoveredPiece = null;
+            repaint();
+        }
+    }
+
+    /** Revalidated on each repaint, so a preview cannot outlive a legal move. */
+    List<MovementStep> currentMovePreview() {
+        if (gameState == null || hoveredPiece == null || isAnimating()
+                || onOpponentPieceSelected != null) {
+            return List.of();
+        }
+        return movePreviewProvider.apply(hoveredPiece);
     }
 
     // Enables opponent piece selection.
     public void beginOpponentSelection(
             List<Piece> eligiblePieces,
             Consumer<Piece> onSelected) {
-
+        clearMovePreview();
         selectableOpponentPieces = List.copyOf(eligiblePieces);
         onOpponentPieceSelected = onSelected;
-
         repaint();
     }
-
     // Restores normal piece selection.
     public void endOpponentSelection() {
-
+        clearMovePreview();
         selectableOpponentPieces = List.of();
         onOpponentPieceSelected = null;
-
         setCursor(Cursor.getDefaultCursor());
         repaint();
     }
-
     /** Finds a piece using the same geometry used for drawing. */
     private Piece findClickedPiece(int mouseX, int mouseY) {
         if (gameState == null || isAnimating()) {
             return null;
         }
-
         int cellSize = Math.min(getWidth(), getHeight()) / gridSize;
-
         if (cellSize < 1) {
             return null;
         }
-
         int left = (getWidth() - gridSize * cellSize) / 2;
-
         int top = (getHeight() - gridSize * cellSize) / 2;
-
         int x = mouseX - left;
         int y = mouseY - top;
-
         // Check pieces currently in castles.
         for (Castle castle : board.getCastles()) {
-            int[] origin = castleCell(castle.getPlayerColor());
-
             for (Piece piece : castle.getPieces()) {
                 if (onOpponentPieceSelected != null
                         || !gameState.isInCastle(piece)) {
                     continue;
                 }
-
-                int id = piece.getId();
-
-                int centerX = (origin[1] + 2 + 2 * (id % 2))
-                        * cellSize;
-
-                int centerY = (origin[0] + 2 + 2 * (id / 2))
-                        * cellSize;
-
-                int pieceX = centerX - cellSize / 2;
-                int pieceY = centerY - cellSize / 2;
-
-                if (isInsidePiece(
-                        x, y, pieceX, pieceY, cellSize)) {
+                Rectangle bounds = castlePieceBounds(piece, cellSize);
+                if (isInsidePiece(x, y, bounds.x, bounds.y, bounds.width)) {
                     return piece;
                 }
             }
         }
-
         // Check pieces on shared paths, home paths, or the finish.
         Map<Piece, Rectangle> pieceBounds = calculateMovedPieceBounds(cellSize);
-
         for (Map.Entry<Piece, Rectangle> entry : pieceBounds.entrySet()) {
-
             if (onOpponentPieceSelected != null
                     && !selectableOpponentPieces.contains(entry.getKey())) {
                 continue;
             }
-
             Rectangle bounds = entry.getValue();
-
             if (isInsidePiece(
                     x, y,
                     bounds.x, bounds.y,
                     bounds.width)) {
-
                 return entry.getKey();
             }
         }
-
         return null;
     }
-
     private boolean isInsidePiece(
             int x, int y,
             int pieceX, int pieceY, int size) {
-
         return x >= pieceX
                 && x < pieceX + size
                 && y >= pieceY
                 && y < pieceY + size;
     }
-
     // Resolves the displayed piece position to a board cell.
-    private int[] cellForMovedPiece(Piece piece) {
-
-        MovementStep position = getDisplayedPosition(piece);
-
+    private int[] cellForMovedPiece(Piece piece, MovementStep position) {
         switch (position.zone()) {
-
             case BOARD_PATH:
                 int[][] cells = pathCells.get(position.path());
-
                 return cells == null
                         ? null
                         : cells[position.index()];
-
             case HOME_PATH:
                 return homeCell(
                         piece.getPlayerColor(),
                         position.index());
-
             case FINISHED:
                 return finishCell(piece.getPlayerColor());
-
             case CASTLE:
             default:
                 return null;
         }
     }
-
     /**
      * Gives each piece a separate drawing and selection area,
      * including when several pieces occupy the same cell.
      */
-    private Map<Piece, Rectangle> calculateMovedPieceBounds(
-            int cellSize) {
-
+    private Map<Piece, Rectangle> calculateMovedPieceBounds(int cellSize) {
+        return calculateMovedPieceBounds(cellSize, null, null);
+    }
+    private Map<Piece, Rectangle> calculateMovedPieceBounds(int cellSize,
+            Piece overridePiece, MovementStep overridePosition) {
         Map<Point, List<Piece>> groups = new LinkedHashMap<>();
-
         Map<Piece, Rectangle> bounds = new LinkedHashMap<>();
-
         if (gameState == null) {
             return bounds;
         }
-
         List<Piece> pieces = new ArrayList<>(gameState.getPieces());
-
         // Stable ordering keeps drawing and selection consistent.
         pieces.sort(
                 Comparator.comparing(Piece::getPlayerColor)
                         .thenComparingInt(Piece::getId));
-
         for (Piece piece : pieces) {
-            int[] cell = cellForMovedPiece(piece);
-
+            MovementStep position = piece == overridePiece
+                    ? overridePosition : getDisplayedPosition(piece);
+            int[] cell = cellForMovedPiece(piece, position);
             if (cell == null) {
                 continue;
             }
-
             Point cellPoint = new Point(cell[1], cell[0]);
-
             groups.computeIfAbsent(
                     cellPoint,
                     key -> new ArrayList<>()).add(piece);
         }
-
         for (Map.Entry<Point, List<Piece>> entry : groups.entrySet()) {
-
             List<Piece> group = entry.getValue();
-
             int count = group.size();
-
             int columns = (int) Math.ceil(Math.sqrt(count));
-
             int rows = (int) Math.ceil((double) count / columns);
-
             int pieceSize = Math.max(
                     1, cellSize / Math.max(columns, rows));
-
             int startX = entry.getKey().x * cellSize
                     + (cellSize - columns * pieceSize) / 2;
-
             int startY = entry.getKey().y * cellSize
                     + (cellSize - rows * pieceSize) / 2;
-
             for (int i = 0; i < count; i++) {
                 int column = i % columns;
                 int row = i / columns;
-
                 int x = startX + column * pieceSize;
                 int y = startY + row * pieceSize;
-
                 bounds.put(
                         group.get(i),
                         new Rectangle(
                                 x, y, pieceSize, pieceSize));
             }
         }
-
         return bounds;
     }
 }

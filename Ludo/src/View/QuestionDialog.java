@@ -1,6 +1,16 @@
 package View;
 
 import java.awt.*;
+import java.awt.font.FontRenderContext;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.font.LineBreakMeasurer;
+import java.awt.font.TextAttribute;
+import java.awt.font.TextLayout;
+import java.text.AttributedString;
+import java.util.ArrayList;
+import java.util.List;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.net.URL;
@@ -15,13 +25,22 @@ public class QuestionDialog extends JDialog {
 
     private static final long serialVersionUID = 1L;
 
-    private static final Color NAVY = new Color(26, 51, 93);
-    private static final Color BLUE = new Color(38, 113, 209);
-    private static final Color MUTED = new Color(100, 118, 143);
-    private static final Color GREEN = new Color(24, 119, 73);
-    private static final Color RED = new Color(183, 49, 67);
-
-    private static final int CONTENT_WIDTH = 680;
+    private static final int CONTENT_WIDTH = 850;
+    private static final Color QUIZ_BACKGROUND = GameTheme.NAVY;
+    private static final Color ANSWER_FILL = new Color(0x1C3859);
+    private static final Color ANSWER_BORDER = new Color(0x7599BC);
+    private static final Color QUIZ_GOLD = new Color(0xF5D27D);
+    private static final Color BUBBLE_FILL = new Color(0xFFF8E7);
+    private static final Color LIGHT_TEXT = new Color(0xF5F8FC);
+    private static final Color MUTED_TEXT = new Color(0xBCD0E4);
+    private static final Color CORRECT_FILL = new Color(0x1C4A3B);
+    private static final Color INCORRECT_FILL = new Color(0x593341);
+    private static final Color CORRECT_ACCENT = new Color(0x83DEAA);
+    private static final Color INCORRECT_ACCENT = new Color(0xFFAFB8);
+    private static final Font QUESTION_FONT = GameTheme.font(Font.BOLD, 22);
+    private static final Font ANSWER_FONT = GameTheme.font(Font.PLAIN, 16);
+    private static final Font ANSWER_BOLD = GameTheme.font(Font.BOLD, 16);
+    private static final FontRenderContext TEXT_CONTEXT = new FontRenderContext(null, true, true);
 
     private final QuestionPanel questionPanel;
     private IntConsumer onAnswerSelected;
@@ -100,26 +119,41 @@ public class QuestionDialog extends JDialog {
         }
 
         pack();
-
-        Rectangle screen = GraphicsEnvironment
-                .getLocalGraphicsEnvironment()
-                .getMaximumWindowBounds();
-
-        int width = Math.min(
-                Math.max(780, getWidth()),
-                screen.width - 32);
-
-        int height = Math.min(
-                getHeight(),
-                screen.height - 40);
-
-        setSize(width, height);
-
+        fitToScreen();
         setMinimumSize(new Dimension(
-                Math.min(760, width),
-                Math.min(520, height)));
+                Math.min(760, getWidth()),
+                Math.min(380, getHeight())));
+    }
 
-        setLocationRelativeTo(owner);
+    /**
+     * Size against the actual monitor's usable logical bounds (including HiDPI).
+     * First fit all the wrapped content, then use extra horizontal room if needed.
+     * Scrollbars are retained only when the text still cannot fit on screen.
+     */
+    private void fitToScreen() {
+        GraphicsConfiguration configuration = getGraphicsConfiguration();
+        Rectangle usable = new Rectangle(configuration.getBounds());
+        Insets screenInsets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
+        usable.x += screenInsets.left;
+        usable.y += screenInsets.top;
+        usable.width -= screenInsets.left + screenInsets.right;
+        usable.height -= screenInsets.top + screenInsets.bottom;
+        int maxWidth = Math.max(1, usable.width - 16);
+        int maxHeight = Math.max(1, usable.height - 16);
+        Insets frame = getInsets();
+        int frameWidth = frame.left + frame.right;
+        int frameHeight = frame.top + frame.bottom;
+        int width = Math.min(maxWidth, Math.max(900, getWidth()));
+        int height = questionPanel.requiredHeightForWidth(width - frameWidth) + frameHeight;
+        if (height > maxHeight && width < maxWidth) {
+            width = maxWidth;
+            height = questionPanel.requiredHeightForWidth(width - frameWidth) + frameHeight;
+        }
+        setSize(width, Math.min(maxHeight, height));
+        validate();
+        setLocationRelativeTo(getOwner());
+        setLocation(Math.max(usable.x, Math.min(getX(), usable.x + usable.width - getWidth())),
+                Math.max(usable.y, Math.min(getY(), usable.y + usable.height - getHeight())));
     }
 
     public void setOnAnswerSelected(IntConsumer onAnswerSelected) {
@@ -136,822 +170,568 @@ public class QuestionDialog extends JDialog {
 
         questionPanel.showResult(correct, correctAnswerIndex);
 
-        // Keep the new feedback visible without unnecessarily
-        // shrinking the question.
-        int maxHeight = GraphicsEnvironment
-                .getLocalGraphicsEnvironment()
-                .getMaximumWindowBounds().height - 40;
-
-        int desiredHeight = Math.min(
-                getPreferredSize().height, maxHeight);
-
-        if (desiredHeight > getHeight()) {
-            setSize(getWidth(), desiredHeight);
-            setLocationRelativeTo(getOwner());
-        }
+        fitToScreen();
     }
 
-    private static JLabel label(
-            String text,
-            int size,
-            int style,
-            Color color) {
-
+    private static JLabel label(String text, int size, int style, Color color) {
         JLabel label = new JLabel(text);
-
-        label.setFont(new Font(
-                Font.SANS_SERIF, style, size));
-
+        label.setFont(GameTheme.font(style, size));
         label.setForeground(color);
-
         return label;
     }
 
-    private static String html(String text, int width) {
-
-        String safe = text
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\n", "<br>");
-
-        return "<html><div style='width:"
-                + width
-                + "px;'>"
-                + safe
-                + "</div></html>";
-    }
-
     private static Color difficultyColor(String difficulty) {
-
         return switch (difficulty.trim().toLowerCase(Locale.ROOT)) {
-            case "easy" -> GREEN;
-            case "medium" -> new Color(163, 111, 23);
-            case "hard" -> RED;
-            default -> BLUE;
+            case "easy" -> GameTheme.GREEN;
+            case "medium" -> GameTheme.YELLOW;
+            case "hard" -> GameTheme.RED;
+            default -> GameTheme.BLUE;
         };
     }
 
-    private static final class QuestionPanel extends JPanel {
+    /** Wraps text based on the actual available width, including long words and line breaks. */
+    private static List<TextLayout> wrap(String text, Font font, int width) {
+        List<TextLayout> lines = new ArrayList<>();
+        String safe = text == null ? "" : text.replace(String.valueOf((char) 13), "");
+        for (String line : safe.split(String.valueOf((char) 10), -1)) {
+            if (line.isEmpty()) {
+                lines.add(new TextLayout(" ", font, TEXT_CONTEXT));
+                continue;
+            }
+            AttributedString attributed = new AttributedString(line);
+            attributed.addAttribute(TextAttribute.FONT, font);
+            LineBreakMeasurer measurer = new LineBreakMeasurer(attributed.getIterator(), TEXT_CONTEXT);
+            while (measurer.getPosition() < line.length()) {
+                TextLayout layout = measurer.nextLayout(Math.max(12, width));
+                lines.add(layout);
+            }
+        }
+        return lines;
+    }
 
+    private static int linesHeight(List<TextLayout> lines) {
+        float height = 0;
+        for (TextLayout line : lines) height += line.getAscent() + line.getDescent() + line.getLeading() + 3;
+        return (int) Math.ceil(height);
+    }
+
+    private static void drawLines(Graphics2D g, List<TextLayout> lines, int x, int y) {
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        float top = y;
+        for (TextLayout line : lines) {
+            top += line.getAscent();
+            line.draw(g, x, top);
+            top += line.getDescent() + line.getLeading() + 3;
+        }
+    }
+
+    private static void drawCentered(Graphics2D g, String text, Rectangle bounds, Font font) {
+        g.setFont(font);
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString(text, bounds.x + (bounds.width - fm.stringWidth(text)) / 2,
+                bounds.y + (bounds.height + fm.getAscent() - fm.getDescent()) / 2);
+    }
+
+    /** Package-private to allow independent, headless checks of the real Swing content. */
+    static final class QuestionPanel extends JPanel {
         private static final long serialVersionUID = 1L;
-
         private final AnswerButton[] answerButtons;
-
-        private final JLabel feedback = label(
-                "Choose your answer",
-                17,
-                Font.BOLD,
-                NAVY);
-
-        private final JLabel detail = label(
-                "Click once to submit your choice.",
-                13,
-                Font.PLAIN,
-                MUTED);
-
+        private final QuizHeader header;
+        private final QuestionBody body;
+        private final JScrollPane scroll;
+        private final JLabel feedback = label("Choose one answer", 17, Font.BOLD, LIGHT_TEXT);
+        private final JLabel detail = label("Your first selection is final.", 13, Font.PLAIN, MUTED_TEXT);
         private final JButton continueButton = new ContinueButton();
-
-        private final RoundedPanel explanationCard = new RoundedPanel(
-                new Color(239, 246, 254),
-                new Color(239, 246, 254),
-                14);
-
+        private final Card footer = new Card(ANSWER_FILL);
+        private final Card explanationCard = new Card(new Color(0x203F61));
         private final JTextArea explanationText = new JTextArea();
-
+        private final JScrollPane explanationScroll;
         private int selectedAnswerIndex = -1;
 
-        QuestionPanel(
-                Question question,
-                String playerName,
-                IntConsumer onAnswer) {
-
-            super(new BorderLayout(0, 14));
-
-            setBackground(new Color(239, 246, 254));
-
-            setBorder(BorderFactory.createEmptyBorder(
-                    16, 24, 16, 24));
-
+        QuestionPanel(Question question, String playerName, IntConsumer onAnswer) {
+            super(new BorderLayout(0, 6));
+            setBackground(QUIZ_BACKGROUND);
+            setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
             setFocusable(true);
 
-            // Header
-            RoundedPanel header = new RoundedPanel(
-                    NAVY,
-                    new Color(41, 103, 183),
-                    26);
-
-            header.setLayout(new BorderLayout(18, 0));
-
-            header.setBorder(BorderFactory.createEmptyBorder(
-                    14, 22, 16, 22));
-
-            JPanel titles = new JPanel();
-
-            titles.setLayout(
-                    new BoxLayout(titles, BoxLayout.Y_AXIS));
-
-            titles.setOpaque(false);
-
-            titles.add(label(
-                    "PANDA QUIZ",
-                    11,
-                    Font.BOLD,
-                    new Color(192, 220, 255)));
-
-            titles.add(Box.createVerticalStrut(6));
-
-            titles.add(label(
-                    "Question time",
-                    25,
-                    Font.BOLD,
-                    Color.WHITE));
-
-            titles.add(Box.createVerticalStrut(5));
-
-            titles.add(label(
-                    playerName == null || playerName.isBlank()
-                            ? "Take a moment, then choose your answer."
-                            : playerName + ", it's your turn!",
-                    14,
-                    Font.PLAIN,
-                    new Color(224, 237, 255)));
-
-            header.add(titles, BorderLayout.CENTER);
-
-            // Difficulty badge
-            RoundedPanel difficulty = new RoundedPanel(
-                    Color.WHITE,
-                    new Color(240, 247, 255),
-                    18);
-
-            difficulty.setLayout(new GridBagLayout());
-
-            difficulty.setBorder(
-                    BorderFactory.createEmptyBorder(
-                            10, 15, 10, 15));
-
-            difficulty.add(label(
-                    question.getDifficulty().toUpperCase(Locale.ROOT),
-                    12,
-                    Font.BOLD,
-                    difficultyColor(question.getDifficulty())));
-
-            JPanel badgeHolder = new JPanel(new GridBagLayout());
-
-            badgeHolder.setOpaque(false);
-            badgeHolder.add(difficulty);
-
-            header.add(badgeHolder, BorderLayout.EAST);
+            header = new QuizHeader(question.getDifficulty(), playerName);
             add(header, BorderLayout.NORTH);
-
-            // Question card
-            RoundedPanel questionCard = new RoundedPanel(
-                    Color.WHITE, Color.WHITE, 24);
-
-            questionCard.setLayout(new BorderLayout(0, 10));
-
-            questionCard.setBorder(
-                    BorderFactory.createEmptyBorder(
-                            18, 22, 22, 22));
-
-            questionCard.add(
-                    label(
-                            "YOUR CHALLENGE",
-                            11,
-                            Font.BOLD,
-                            MUTED),
-                    BorderLayout.NORTH);
-
-            questionCard.add(
-                    label(
-                            html(question.getQuestionText(), 470),
-                            21,
-                            Font.BOLD,
-                            NAVY),
-                    BorderLayout.CENTER);
-
-            // Answer cards
-            JPanel answers = new JPanel(
-                    new GridLayout(
-                            question.getOptions().size(),
-                            1,
-                            0,
-                            10));
-
-            answers.setOpaque(false);
-
-            answerButtons =
-                    new AnswerButton[question.getOptions().size()];
-
-            int rowHeight = 76;
-
+            answerButtons = new AnswerButton[question.getOptions().size()];
             for (int i = 0; i < answerButtons.length; i++) {
-
                 final int index = i;
-
-                AnswerButton button = new AnswerButton(
-                        i,
-                        question.getOptions().get(i));
-
-                button.setName("question.answer." + i);
-
+                AnswerButton button = new AnswerButton(index, question.getOptions().get(index));
+                button.setName("question.answer." + index);
                 button.addActionListener(e -> {
-
-                    if (selectedAnswerIndex != -1) {
-                        return;
-                    }
-
+                    if (selectedAnswerIndex != -1) return;
                     selectedAnswerIndex = index;
-
                     for (int j = 0; j < answerButtons.length; j++) {
-
-                        answerButtons[j].setSelected(j == index);
+                        answerButtons[j].setSelected(j == selectedAnswerIndex);
                         answerButtons[j].setEnabled(false);
-
-                        answerButtons[j].setCursor(
-                                Cursor.getDefaultCursor());
+                        answerButtons[j].setCursor(Cursor.getDefaultCursor());
                     }
-
                     onAnswer.accept(index);
                 });
-
                 answerButtons[i] = button;
-                answers.add(button);
-
-                rowHeight = Math.max(
-                        rowHeight,
-                        button.getPreferredSize().height);
             }
 
-            answers.setPreferredSize(new Dimension(
-                    CONTENT_WIDTH,
-                    rowHeight * answerButtons.length
-                            + 10 * (answerButtons.length - 1)));
-
-            JPanel body = new QuestionBody();
-
-            body.setOpaque(false);
-            body.add(questionCard, BorderLayout.NORTH);
-            body.add(answers, BorderLayout.CENTER);
-
-            JScrollPane scroll = new JScrollPane(body);
-
+            body = new QuestionBody(question.getQuestionText(), answerButtons);
+            scroll = new JScrollPane(body);
+            scroll.setName("question.body.scroll");
             scroll.setOpaque(false);
             scroll.getViewport().setOpaque(false);
-
-            scroll.setBorder(
-                    BorderFactory.createEmptyBorder(2, 2, 4, 2));
-
-            scroll.setHorizontalScrollBarPolicy(
-                    ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-
-            scroll.getVerticalScrollBar().setUnitIncrement(18);
-
-            scroll.setPreferredSize(new Dimension(
-                    CONTENT_WIDTH + 4,
-                    body.getPreferredSize().height + 6));
-
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll.getVerticalScrollBar().setUnitIncrement(20);
+            scroll.setPreferredSize(new Dimension(CONTENT_WIDTH + 5, body.getPreferredSize().height));
+            // Recalculate wrapped row heights whenever the viewport width changes.
+            scroll.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                    body.revalidate();
+                }
+            });
             add(scroll, BorderLayout.CENTER);
 
-            // Feedback remains visible while longer content can scroll.
-            RoundedPanel footer = new RoundedPanel(
-                    Color.WHITE, Color.WHITE, 22);
-
-            footer.setLayout(new BorderLayout(0, 10));
-
-            footer.setBorder(
-                    BorderFactory.createEmptyBorder(12, 18, 14, 18));
-
-            JPanel feedbackRow = new JPanel(new BorderLayout(14, 0));
+            footer.setLayout(new BorderLayout(0, 6));
+            footer.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+            JPanel feedbackRow = new JPanel(new BorderLayout(12, 0));
             feedbackRow.setOpaque(false);
-
-            JPanel status = new JPanel(new GridLayout(0, 1, 0, 5));
+            JPanel status = new JPanel();
+            status.setLayout(new BoxLayout(status, BoxLayout.X_AXIS));
             status.setOpaque(false);
-
             feedback.setName("question.feedback");
-
+            feedback.setAlignmentY(Component.CENTER_ALIGNMENT);
+            detail.setAlignmentY(Component.CENTER_ALIGNMENT);
             status.add(feedback);
+            status.add(Box.createHorizontalStrut(12));
             status.add(detail);
-
+            status.add(Box.createHorizontalGlue());
             feedbackRow.add(status, BorderLayout.CENTER);
 
-            // Continue button is available only after submission.
             continueButton.setName("question.continue");
             continueButton.setEnabled(false);
             continueButton.setVisible(false);
-
-            feedbackRow.add(continueButton, BorderLayout.EAST);
-
+            JPanel continueHolder = new JPanel(new GridBagLayout());
+            continueHolder.setOpaque(false);
+            continueHolder.add(continueButton);
+            feedbackRow.add(continueHolder, BorderLayout.EAST);
             footer.add(feedbackRow, BorderLayout.NORTH);
 
-            // Show the educational explanation only after submission.
-            explanationCard.setLayout(new BorderLayout(0, 6));
-
-            explanationCard.setBorder(
-                    BorderFactory.createEmptyBorder(10, 12, 10, 12));
-
-            JLabel explanationTitle = label(
-                    "Explanation", 13, Font.BOLD, NAVY);
-
-            explanationCard.add(
-                    explanationTitle, BorderLayout.NORTH);
-
+            explanationCard.setLayout(new BorderLayout(0, 3));
+            explanationCard.setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 10));
+            explanationCard.add(label("Explanation", 14, Font.BOLD, QUIZ_GOLD), BorderLayout.NORTH);
             String explanation = question.getExplanation();
-
-            explanationText.setText(
-                    explanation == null || explanation.isBlank()
-                            ? "No explanation is available for this question."
-                            : explanation);
-
+            explanationText.setText(explanation == null || explanation.isBlank()
+                    ? "No explanation is available for this question." : explanation);
             explanationText.setName("question.explanation");
-
-            explanationText.getAccessibleContext()
-                    .setAccessibleName("Answer explanation");
-
-            explanationText.setFont(
-                    new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-
-            explanationText.setForeground(NAVY);
+            explanationText.getAccessibleContext().setAccessibleName("Answer explanation");
+            explanationText.setFont(GameTheme.font(Font.PLAIN, 14));
+            explanationText.setForeground(LIGHT_TEXT);
             explanationText.setEditable(false);
             explanationText.setLineWrap(true);
             explanationText.setWrapStyleWord(true);
             explanationText.setOpaque(false);
+            explanationText.setBorder(BorderFactory.createEmptyBorder());
+            explanationText.setMargin(new Insets(0, 0, 0, 0));
             explanationText.setCaretPosition(0);
-
-            JScrollPane explanationScroll =
-                    new JScrollPane(explanationText);
-
+            explanationScroll = new JScrollPane(explanationText);
+            explanationScroll.setName("question.explanation.scroll");
             explanationScroll.setOpaque(false);
             explanationScroll.getViewport().setOpaque(false);
-
-            explanationScroll.setBorder(
-                    BorderFactory.createEmptyBorder());
-
-            explanationScroll.setHorizontalScrollBarPolicy(
-                    ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-
-            explanationScroll.setVerticalScrollBarPolicy(
-                    ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
-
-            explanationScroll.setPreferredSize(
-                    new Dimension(0, 54));
-
-            explanationCard.add(
-                    explanationScroll, BorderLayout.CENTER);
-
+            explanationScroll.setBorder(BorderFactory.createEmptyBorder());
+            explanationScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            explanationScroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+            explanationScroll.getVerticalScrollBar().setUnitIncrement(16);
+            explanationScroll.setPreferredSize(new Dimension(0, 22));
+            explanationCard.add(explanationScroll, BorderLayout.CENTER);
             explanationCard.setVisible(false);
-
             footer.add(explanationCard, BorderLayout.SOUTH);
-
             add(footer, BorderLayout.SOUTH);
         }
 
+        /** Measure the explanation using the actual Swing text area and available width. */
+        private void resizeExplanation(int panelWidth) {
+            if (!explanationCard.isVisible()) return;
+            Insets outer = getInsets(), foot = footer.getInsets(), card = explanationCard.getInsets();
+            int width = Math.max(60, panelWidth - outer.left - outer.right
+                    - foot.left - foot.right - card.left - card.right);
+            // BasicTextUI computes the wrapped height after the text area receives its width.
+            explanationText.setSize(width, Short.MAX_VALUE);
+            int textHeight = explanationText.getPreferredSize().height + 3;
+            int height = Math.min(110, Math.max(20, textHeight));
+            if (explanationScroll.getPreferredSize().height != height)
+                explanationScroll.setPreferredSize(new Dimension(0, height));
+        }
+
+        /** Exact layout height for the given width without a question/answer scrollbar. */
+        int requiredHeightForWidth(int panelWidth) {
+            resizeExplanation(panelWidth);
+            Insets insets = getInsets();
+            int width = Math.max(120, panelWidth - insets.left - insets.right);
+            return insets.top + insets.bottom + header.getPreferredSize().height
+                    + body.heightForWidth(width) + footer.getPreferredSize().height
+                    + 12 + 4; // two BorderLayout gaps and a small rounding allowance
+        }
+
+        @Override public Dimension getPreferredSize() {
+            int width = getWidth() > 0 ? getWidth() : CONTENT_WIDTH + 32;
+            return new Dimension(width, requiredHeightForWidth(width));
+        }
+
+        @Override public void doLayout() {
+            resizeExplanation(getWidth());
+            super.doLayout();
+        }
+
         void showResult(boolean correct, int correctIndex) {
-
-            if (selectedAnswerIndex < 0
-                    || correctIndex < 0
-                    || correctIndex >= answerButtons.length) {
-
-                throw new IllegalStateException(
-                        "An answer must be selected before displaying feedback.");
-            }
+            if (selectedAnswerIndex < 0 || correctIndex < 0 || correctIndex >= answerButtons.length)
+                throw new IllegalStateException("An answer must be selected before displaying feedback.");
 
             for (int i = 0; i < answerButtons.length; i++) {
-
-                answerButtons[i].showResult(
-                        i == correctIndex,
-                        i == selectedAnswerIndex);
+                answerButtons[i].showResult(i == correctIndex, i == selectedAnswerIndex);
             }
-
-            feedback.setText(
-                    correct ? "Correct answer!" : "Incorrect answer");
-
-            feedback.setForeground(correct ? GREEN : RED);
-
-            detail.setText(
-                    "Correct answer: " + (char) ('A' + correctIndex));
-
+            feedback.setText(correct ? "Correct answer!" : "Incorrect answer");
+            feedback.setForeground(correct ? CORRECT_ACCENT : INCORRECT_ACCENT);
+            detail.setText("Correct answer: " + (char) ('A' + correctIndex));
             explanationCard.setVisible(true);
-
             continueButton.setEnabled(true);
             continueButton.setVisible(true);
-
             revalidate();
             repaint();
 
             SwingUtilities.invokeLater(() -> {
-
-                AnswerButton correctButton =
-                        answerButtons[correctIndex];
-
-                correctButton.scrollRectToVisible(
-                        new Rectangle(
-                                0,
-                                0,
-                                correctButton.getWidth(),
-                                correctButton.getHeight()));
-
+                AnswerButton correctButton = answerButtons[correctIndex];
+                correctButton.scrollRectToVisible(new Rectangle(0, 0,
+                        correctButton.getWidth(), correctButton.getHeight()));
                 continueButton.requestFocusInWindow();
             });
         }
     }
 
-    private static final class ContinueButton extends JButton {
-
+    private static final class QuizHeader extends JPanel {
         private static final long serialVersionUID = 1L;
+        private final String difficulty, playerName;
+        private final Color difficultyColor;
 
-        ContinueButton() {
-
-            super("Continue to Game");
-
-            setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
-            setForeground(Color.WHITE);
-            setPreferredSize(new Dimension(184, 44));
-
+        QuizHeader(String difficulty, String playerName) {
+            this.difficulty = difficulty.toUpperCase(Locale.ROOT);
+            this.playerName = playerName;
+            this.difficultyColor = difficultyColor(difficulty);
             setOpaque(false);
-            setContentAreaFilled(false);
-            setBorderPainted(false);
-            setFocusPainted(false);
-            setRolloverEnabled(true);
-
-            setCursor(
-                    Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setPreferredSize(new Dimension(CONTENT_WIDTH, 54));
+            getAccessibleContext().setAccessibleName("Question time. " + difficulty + " difficulty");
         }
 
-        @Override
-        protected void paintComponent(Graphics graphics) {
-
+        @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            Color top = getModel().isPressed()
-                    ? BLUE
-                    : new Color(62, 153, 236);
-
-            Color bottom = getModel().isRollover()
-                    ? new Color(27, 103, 193)
-                    : new Color(20, 99, 188);
-
-            g.setPaint(new GradientPaint(
-                    0, 0, top,
-                    0, getHeight(), bottom));
-
-            g.fillRoundRect(
-                    0,
-                    0,
-                    getWidth() - 1,
-                    getHeight() - 1,
-                    16,
-                    16);
-
-            if (hasFocus()) {
-
-                g.setColor(Color.WHITE);
-
-                g.drawRoundRect(
-                        4,
-                        4,
-                        getWidth() - 9,
-                        getHeight() - 9,
-                        12,
-                        12);
+            GameTheme.configure(g);
+            int w = getWidth();
+            // The same four-color accent as the game results screen.
+            for (int i = 0; i < 4; i++) {
+                g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                g.fillRoundRect(w / 2 - 66 + i * 34, 2, 30, 5, 5, 5);
             }
 
+            Font titleFont = GameTheme.font(Font.BOLD, 26);
+            Font badgeFont = GameTheme.font(Font.BOLD, 14);
+            int titleW = g.getFontMetrics(titleFont).stringWidth("QUESTION TIME");
+            int badgeW = g.getFontMetrics(badgeFont).stringWidth(difficulty) + 26;
+            int startX = (w - titleW - badgeW - 16) / 2;
+            g.setColor(LIGHT_TEXT);
+            drawCentered(g, "QUESTION TIME", new Rectangle(startX, 8, titleW, 28), titleFont);
+            int badgeX = startX + titleW + 16;
+            g.setColor(difficultyColor);
+            g.fillRoundRect(badgeX, 9, badgeW, 26, 10, 10);
+            g.setColor("MEDIUM".equals(difficulty) ? GameTheme.NAVY : Color.WHITE);
+            drawCentered(g, difficulty, new Rectangle(badgeX, 9, badgeW, 26), badgeFont);
+            if (playerName != null && !playerName.isBlank()) {
+                Font nameFont = GameTheme.font(Font.PLAIN, 14);
+                String subtitle = playerName + "'s turn";
+                FontMetrics fm = g.getFontMetrics(nameFont);
+                while (subtitle.length() > 1 && fm.stringWidth(subtitle + "…") > w - 22) {
+                    subtitle = subtitle.substring(0, subtitle.length() - 1);
+                }
+                if (!subtitle.equals(playerName + "'s turn")) subtitle += "…";
+                g.setColor(MUTED_TEXT);
+                drawCentered(g, subtitle, new Rectangle(0, 36, w, 17), nameFont);
+            }
             g.dispose();
-
-            super.paintComponent(graphics);
         }
     }
 
-    private static final class QuestionBody
-            extends JPanel implements Scrollable {
-
+    /** Scrollable body: each answer is measured independently rather than forcing all rows to one height. */
+    private static final class QuestionBody extends JPanel implements Scrollable {
         private static final long serialVersionUID = 1L;
+        private final QuestionCard questionCard;
+        private final AnswerButton[] buttons;
 
-        QuestionBody() {
-            super(new BorderLayout(0, 16));
-        }
-
-        @Override
-        public Dimension getPreferredScrollableViewportSize() {
-            return getPreferredSize();
-        }
-
-        @Override
-        public int getScrollableUnitIncrement(
-                Rectangle visible,
-                int orientation,
-                int direction) {
-
-            return 18;
-        }
-
-        @Override
-        public int getScrollableBlockIncrement(
-                Rectangle visible,
-                int orientation,
-                int direction) {
-
-            return Math.max(18, visible.height - 18);
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportWidth() {
-            return true;
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportHeight() {
-            return false;
-        }
-    }
-
-    private static final class RoundedPanel extends JPanel {
-
-        private static final long serialVersionUID = 1L;
-
-        private final Color top;
-        private final Color bottom;
-        private final int radius;
-
-        RoundedPanel(Color top, Color bottom, int radius) {
-
-            this.top = top;
-            this.bottom = bottom;
-            this.radius = radius;
-
+        QuestionBody(String questionText, AnswerButton[] buttons) {
+            setLayout(null);
             setOpaque(false);
+            this.questionCard = new QuestionCard(questionText);
+            this.buttons = buttons;
+            add(questionCard);
+            for (AnswerButton button : buttons) add(button);
         }
 
-        @Override
-        protected void paintComponent(Graphics graphics) {
+        private int preferredWidth() {
+            if (getParent() instanceof JViewport viewport && viewport.getExtentSize().width > 0)
+                return viewport.getExtentSize().width;
+            return CONTENT_WIDTH;
+        }
 
+        int heightForWidth(int width) {
+            int contentW = Math.max(120, width - 4);
+            int height = questionCard.heightFor(contentW) + 8;
+            for (AnswerButton button : buttons) height += button.heightFor(contentW) + 5;
+            return height;
+        }
+
+        @Override public Dimension getPreferredSize() {
+            int width = preferredWidth();
+            return new Dimension(width, heightForWidth(width));
+        }
+
+        @Override public void doLayout() {
+            int w = Math.max(120, getWidth() - 4), y = 0;
+            int questionH = questionCard.heightFor(w);
+            questionCard.setBounds(1, y, w, questionH);
+            y += questionH + 8;
+            for (AnswerButton b : buttons) {
+                int h = b.heightFor(w);
+                b.setBounds(1, y, w, h);
+                y += h + 5;
+            }
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) { return 20; }
+        @Override public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return Math.max(20, visible.height - 20);
+        }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
+    /** The scholar panda sits beside a thought bubble whose height follows the question. */
+    private static final class QuestionCard extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private static final int BUBBLE_PADDING = 28;
+        private final String text;
+
+        QuestionCard(String text) {
+            this.text = text;
+            setOpaque(false);
+            setName("question.text");
+            getAccessibleContext().setAccessibleName(text);
+        }
+
+        private int mascotSize(int width) {
+            // On exceptionally narrow windows preserve the readable area for the text.
+            return width < 310 ? 0 : Math.max(90, Math.min(108, width / 6));
+        }
+
+        private int bubbleX(int width) {
+            int mascot = mascotSize(width);
+            return mascot == 0 ? 0 : mascot + 25;
+        }
+
+        private int textWidth(int width) {
+            return Math.max(12, width - bubbleX(width) - BUBBLE_PADDING * 2);
+        }
+
+        int heightFor(int width) {
+            int textHeight = linesHeight(wrap(text, QUESTION_FONT, textWidth(width)));
+            return Math.max(mascotSize(width) + 8, textHeight + 40);
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            g.setColor(new Color(30, 65, 110, 12));
-
-            g.fillRoundRect(
-                    1,
-                    4,
-                    getWidth() - 2,
-                    getHeight() - 4,
-                    radius,
-                    radius);
-
-            g.setPaint(new GradientPaint(
-                    0, 0, top,
-                    0, getHeight(), bottom));
-
-            g.fillRoundRect(
-                    0,
-                    0,
-                    getWidth() - 1,
-                    getHeight() - 4,
-                    radius,
-                    radius);
-
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            int mascot = mascotSize(w), bx = bubbleX(w), bw = w - bx;
+            int bh = h - 4;
+            if (mascot > 0) {
+                QuestionPandaRenderer.draw(g, 0, (bh - mascot) / 2.0, mascot);
+                // Small dots connect the panda's gaze to the thought bubble.
+                int dotY = Math.max(8, (bh - mascot) / 2 + mascot / 5);
+                g.setColor(BUBBLE_FILL);
+                g.fillOval(mascot - 9, dotY + 12, 9, 9);
+                g.fillOval(mascot + 5, dotY + 2, 13, 13);
+            }
+            // A rounded core guarantees a safe text region even with very long questions.
+            g.setColor(BUBBLE_FILL);
+            Area cloud = new Area(new RoundRectangle2D.Double(bx + 13, 15, bw - 26, bh - 30, 52, 52));
+            double sideHeight = Math.max(50, bh * .68);
+            double sideWidth = Math.min(64, bw * .38);
+            cloud.add(new Area(new Ellipse2D.Double(bx, (bh - sideHeight) / 2, sideWidth, sideHeight)));
+            cloud.add(new Area(new Ellipse2D.Double(bx + bw - sideWidth, (bh - sideHeight) / 2,
+                    sideWidth, sideHeight)));
+            int scallops = Math.max(2, bw / 100);
+            double step = (bw - 26.0) / scallops;
+            for (int i = 0; i < scallops; i++) {
+                double cx = bx + 13 + step * (i + .5);
+                double radius = Math.min(step * (i % 2 == 0 ? .64 : .59),
+                        Math.min(cx - bx - 11, bx + bw - cx - 11));
+                double lobeHeight = i % 2 == 0 ? 56 : 49;
+                cloud.add(new Area(new Ellipse2D.Double(cx - radius, 56 - lobeHeight, 2 * radius, lobeHeight)));
+                cloud.add(new Area(new Ellipse2D.Double(cx - radius, bh - 56, 2 * radius, lobeHeight)));
+            }
+            g.fill(cloud);
+            List<TextLayout> lines = wrap(text, QUESTION_FONT, textWidth(w));
+            g.setColor(GameTheme.NAVY);
+            drawLines(g, lines, bx + BUBBLE_PADDING, Math.max(17, (bh - linesHeight(lines)) / 2));
             g.dispose();
         }
     }
 
     private static final class AnswerButton extends JButton {
-
         private static final long serialVersionUID = 1L;
+        private static final int TEXT_LEFT = 66, TEXT_RIGHT = 42;
+        private final int index;
+        private final String answer;
+        private int result; // 1=correct, -1=chosen incorrect, 0=other
+        private boolean submitted;
+        private boolean chosen;
 
-        private final JLabel letter;
-        private final JLabel answer;
-        private final JLabel resultLabel;
-
-        private int result;
-
-        AnswerButton(int index, String text) {
-
-            setLayout(new BorderLayout(12, 0));
-
-            setBorder(
-                    BorderFactory.createEmptyBorder(
-                            12, 16, 15, 16));
-
+        AnswerButton(int index, String answer) {
+            this.index = index;
+            this.answer = answer;
+            setText(answer);
             setOpaque(false);
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
             setRolloverEnabled(true);
-            setSelected(false);
-
-            setCursor(
-                    Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-            letter = label(
-                    String.valueOf((char) ('A' + index)),
-                    16,
-                    Font.BOLD,
-                    BLUE);
-
-            letter.setHorizontalAlignment(SwingConstants.CENTER);
-
-            letter.setPreferredSize(new Dimension(38, 38));
-
-            answer = label(
-                    html(text, 340),
-                    16,
-                    Font.BOLD,
-                    NAVY);
-
-            int answerHeight = answer.getPreferredSize().height;
-
-            answer.setFont(
-                    new Font(Font.SANS_SERIF, Font.PLAIN, 16));
-
-            setPreferredSize(new Dimension(
-                    CONTENT_WIDTH,
-                    Math.max(76, answerHeight + 27)));
-
-            resultLabel = label(
-                    "",
-                    11,
-                    Font.BOLD,
-                    NAVY);
-
-            resultLabel.setPreferredSize(
-                    new Dimension(112, 30));
-
-            resultLabel.setBorder(
-                    BorderFactory.createEmptyBorder(0, 0, 0, 29));
-
-            resultLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-
-            add(letter, BorderLayout.WEST);
-            add(answer, BorderLayout.CENTER);
-            add(resultLabel, BorderLayout.EAST);
-
-            getAccessibleContext().setAccessibleName(
-                    (char) ('A' + index) + ". " + text);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            getAccessibleContext().setAccessibleName((char) ('A' + index) + ". " + answer);
         }
 
-        void showResult(
-                boolean correctAnswer,
-                boolean chosenAnswer) {
+        int heightFor(int width) {
+            // Measure bold even before selection; feedback cannot change the layout height.
+            int textHeight = linesHeight(wrap(answer, ANSWER_BOLD, width - TEXT_LEFT - TEXT_RIGHT));
+            return Math.max(48, textHeight + 16);
+        }
 
+        void showResult(boolean correctAnswer, boolean chosenAnswer) {
+            submitted = true;
+            chosen = chosenAnswer;
             result = correctAnswer ? 1 : chosenAnswer ? -1 : 0;
-
-            Color color = result > 0
-                    ? GREEN
-                    : result < 0 ? RED : MUTED;
-
-            resultLabel.setText(
-                    result > 0
-                            ? "CORRECT"
-                            : result < 0 ? "INCORRECT" : "");
-
-            resultLabel.setForeground(color);
-            letter.setForeground(color);
-
-            answer.setForeground(
-                    result == 0 ? MUTED : color);
-
-            answer.setFont(new Font(
-                    Font.SANS_SERIF,
-                    correctAnswer || chosenAnswer
-                            ? Font.BOLD
-                            : Font.PLAIN,
-                    16));
-
-            getAccessibleContext().setAccessibleDescription(
-                    (chosenAnswer ? "Your answer. " : "")
-                            + resultLabel.getText());
-
-            revalidate();
+            getAccessibleContext().setAccessibleDescription((chosenAnswer ? "Your answer. " : "")
+                    + (result > 0 ? "Correct" : result < 0 ? "Incorrect" : ""));
             repaint();
         }
 
-        @Override
-        protected void paintComponent(Graphics graphics) {
-
+        @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            boolean hover = isEnabled() && getModel().isRollover();
+            Color accent = result == 1 ? CORRECT_ACCENT : result == -1 ? INCORRECT_ACCENT
+                    : hover || hasFocus() ? QUIZ_GOLD : ANSWER_BORDER;
+            Color fill = result == 1 ? CORRECT_FILL : result == -1 ? INCORRECT_FILL
+                    : hover ? new Color(0x28496C) : ANSWER_FILL;
 
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            boolean hover =
-                    isEnabled() && getModel().isRollover();
-
-            Color border = result > 0 ? GREEN
-                    : result < 0 ? RED
-                    : hover ? BLUE
-                    : new Color(213, 226, 242);
-
-            Color fill = result > 0 ? new Color(235, 249, 240)
-                    : result < 0 ? new Color(255, 239, 242)
-                    : hover ? new Color(248, 251, 255)
-                    : Color.WHITE;
-
-            g.setColor(new Color(30, 65, 110, 10));
-
-            g.fillRoundRect(
-                    1, 4,
-                    getWidth() - 3,
-                    getHeight() - 4,
-                    22, 22);
-
+            g.setColor(new Color(20, 44, 76, 16));
+            g.fillRoundRect(1, 3, w - 2, h - 3, 14, 14);
             g.setColor(fill);
+            g.fillRoundRect(0, 0, w - 1, h - 4, 14, 14);
+            g.setStroke(new BasicStroke(result != 0 || hover ? 2f : 1f));
+            g.setColor(accent);
+            g.drawRoundRect(0, 0, w - 1, h - 4, 14, 14);
 
-            g.fillRoundRect(
-                    1, 1,
-                    getWidth() - 3,
-                    getHeight() - 6,
-                    22, 22);
+            int cy = (h - 4) / 2;
+            if (result != 0) {
+                g.fillRoundRect(1, 6, 5, h - 16, 5, 5);
+            }
+            Color letterColor = result == 1 ? CORRECT_ACCENT : result == -1 ? INCORRECT_ACCENT : QUIZ_GOLD;
+            g.setColor(letterColor);
+            g.fillOval(16, cy - 18, 36, 36);
+            g.setColor(GameTheme.NAVY);
+            drawCentered(g, String.valueOf((char) ('A' + index)), new Rectangle(16, cy - 18, 36, 36),
+                    GameTheme.font(Font.BOLD, 17));
 
-            g.setColor(border);
+            Font font = result != 0 ? ANSWER_BOLD : ANSWER_FONT;
+            List<TextLayout> lines = wrap(answer, font, w - TEXT_LEFT - TEXT_RIGHT);
+            g.setColor(LIGHT_TEXT);
+            drawLines(g, lines, TEXT_LEFT, Math.max(6, (h - 4 - linesHeight(lines)) / 2));
 
-            g.setStroke(new BasicStroke(
-                    result != 0 ? 2.4f : hover ? 1.8f : 1.2f));
-
-            g.drawRoundRect(
-                    1, 1,
-                    getWidth() - 3,
-                    getHeight() - 6,
-                    22, 22);
-
-            g.setColor(
-                    result > 0 ? new Color(211, 239, 220)
-                            : result < 0 ? new Color(250, 218, 225)
-                            : new Color(234, 242, 252));
-
-            g.fillRoundRect(
-                    16,
-                    (getHeight() - 38) / 2,
-                    38,
-                    38,
-                    14,
-                    14);
-
-            int x = getWidth() - 30;
-            int y = getHeight() / 2 - 2;
-
-            g.setColor(
-                    result == 0
-                            ? new Color(190, 205, 223)
-                            : border);
-
-            g.setStroke(new BasicStroke(1.6f));
-
-            if (result == 0) {
-
-                g.drawOval(x - 8, y - 8, 16, 16);
-
-            } else {
-
-                g.fillOval(x - 9, y - 9, 18, 18);
-
-                g.setColor(Color.WHITE);
-
-                g.setStroke(new BasicStroke(
-                        1.8f,
-                        BasicStroke.CAP_ROUND,
-                        BasicStroke.JOIN_ROUND));
-
-                if (result > 0) {
-
-                    g.drawLine(x - 4, y, x - 1, y + 3);
-                    g.drawLine(x - 1, y + 3, x + 5, y - 4);
-
+            int cx = w - 24;
+            if (result != 0) {
+                g.setColor(letterColor);
+                g.fillOval(cx - 9, cy - 9, 18, 18);
+                g.setColor(GameTheme.NAVY);
+                g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                if (result == 1) {
+                    g.drawLine(cx - 4, cy, cx - 1, cy + 3);
+                    g.drawLine(cx - 1, cy + 3, cx + 5, cy - 4);
                 } else {
-
-                    g.drawLine(x - 3, y - 3, x + 3, y + 3);
-                    g.drawLine(x - 3, y + 3, x + 3, y - 3);
+                    g.drawLine(cx - 3, cy - 3, cx + 3, cy + 3);
+                    g.drawLine(cx + 3, cy - 3, cx - 3, cy + 3);
                 }
+            } else if (!submitted) {
+                g.setColor(hover ? QUIZ_GOLD : ANSWER_BORDER);
+                g.setStroke(new BasicStroke(1.7f));
+                g.drawOval(cx - 8, cy - 8, 16, 16);
             }
 
-            // Keyboard focus is shown separately from answer selection.
-            if (isEnabled() && hasFocus()) {
-
-                g.setColor(BLUE);
-
-                g.setStroke(new BasicStroke(
-                        1,
-                        BasicStroke.CAP_BUTT,
-                        BasicStroke.JOIN_ROUND,
-                        1,
-                        new float[] { 3, 3 },
-                        0));
-
-                g.drawRoundRect(
-                        5, 5,
-                        getWidth() - 11,
-                        getHeight() - 14,
-                        18, 18);
+            if (hasFocus() && isEnabled()) {
+                g.setStroke(new BasicStroke(1.4f));
+                g.setColor(QUIZ_GOLD);
+                g.drawRoundRect(4, 4, w - 9, h - 12, 10, 10);
             }
+            g.dispose();
+        }
+    }
 
+    private static final class Card extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private final Color color;
+
+        Card(Color color) { this.color = color; setOpaque(false); }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            g.setColor(new Color(20, 44, 76, 14));
+            g.fillRoundRect(0, 3, w, h - 3, 14, 14);
+            g.setColor(color);
+            g.fillRoundRect(0, 0, w - 1, h - 3, 14, 14);
+            g.setColor(new Color(0x456584));
+            g.drawRoundRect(0, 0, w - 1, h - 3, 14, 14);
+            g.dispose();
+        }
+    }
+
+    private static final class ContinueButton extends JButton {
+        private static final long serialVersionUID = 1L;
+
+        ContinueButton() {
+            super("Continue to Game");
+            setFont(GameTheme.font(Font.BOLD, 15));
+            setForeground(GameTheme.NAVY);
+            setPreferredSize(new Dimension(182, 38));
+            setOpaque(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            Color color = !isEnabled() ? GameTheme.MUTED : getModel().isPressed()
+                    ? GameTheme.shade(QUIZ_GOLD, .83) : (getModel().isRollover() || hasFocus())
+                    ? GameTheme.shade(QUIZ_GOLD, 1.08) : QUIZ_GOLD;
+            g.setColor(GameTheme.shade(color, .78));
+            g.fillRoundRect(0, 3, w, h - 3, 12, 12);
+            g.setColor(color);
+            g.fillRoundRect(0, 0, w, h - 4, 12, 12);
+            g.setColor(GameTheme.NAVY);
+            drawCentered(g, getText(), new Rectangle(0, 0, w, h - 4), getFont());
             g.dispose();
         }
     }

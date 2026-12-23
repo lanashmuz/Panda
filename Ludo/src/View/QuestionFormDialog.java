@@ -2,860 +2,495 @@ package View;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.net.URL;
 import java.util.List;
 import java.util.function.Predicate;
-
 import javax.swing.*;
-
+import javax.swing.text.JTextComponent;
 import Model.Question;
 
-/**
- * Displays the administrator's add and edit question form.
- */
+/** Presents the administrator's add and edit question form. */
 public final class QuestionFormDialog {
 
-    private QuestionFormDialog() {
-    }
+    private static final Color FIELD = new Color(0xF4F7FB);
+    private static final Color SELECTED = new Color(0xE4EEFD);
+    private static final Color CORRECT = new Color(0x176B43);
+    private static final Color CORRECT_FILL = new Color(0xE3F4EB);
+    private static final Color ERROR_TEXT = new Color(0xA72D3B);
+    private static final Color ERROR_FILL = new Color(0xFDECEF);
 
-    public static boolean showAdd(
-            Component parent,
-            String questionId,
+    private QuestionFormDialog() { }
+
+    public static boolean showAdd(Component parent, String questionId,
             Predicate<Question> onSave) {
-
         return showForm(parent, questionId, null, onSave);
     }
 
-    public static boolean showEdit(
-            Component parent,
-            Question existingQuestion,
+    public static boolean showEdit(Component parent, Question existingQuestion,
             Predicate<Question> onSave) {
-
-        return showForm(
-                parent,
-                existingQuestion.getQuestionId(),
-                existingQuestion,
-                onSave);
+        return showForm(parent, existingQuestion.getQuestionId(), existingQuestion, onSave);
     }
 
-    private static boolean showForm(
-            Component parent,
-            String questionId,
-            Question existingQuestion,
-            Predicate<Question> onSave) {
+    private static boolean showForm(Component parent, String questionId,
+            Question existingQuestion, Predicate<Question> onSave) {
 
-        boolean editMode = existingQuestion != null;
-        boolean[] saved = {false};
-
-        Window owner = parent instanceof Window
-                ? (Window) parent
-                : parent == null
-                    ? null
-                    : SwingUtilities.getWindowAncestor(parent);
-
-        JDialog dialog = new JDialog(
-                owner,
-                editMode ? "Edit Question" : "Add Question",
+        Window owner = parent instanceof Window ? (Window) parent
+                : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        JDialog dialog = new JDialog(owner,
+                existingQuestion == null ? "Add Question" : "Edit Question",
                 Dialog.ModalityType.APPLICATION_MODAL);
 
         AdminTheme.applyWindowIcon(dialog);
-        dialog.setDefaultCloseOperation(
-                JDialog.DISPOSE_ON_CLOSE);
-
-        // ============================
-        // Input fields
-        // ============================
-
-        JTextArea questionField = createTextArea(3);
-
-        JTextField option1 = createTextField();
-        JTextField option2 = createTextField();
-        JTextField option3 = createTextField();
-        JTextField option4 = createTextField();
-
-        JTextField[] optionFields = {
-                option1, option2, option3, option4
-        };
-
-        JComboBox<String> correctAnswerBox =
-                new JComboBox<>(new String[] {
-                        "Option 1",
-                        "Option 2",
-                        "Option 3",
-                        "Option 4"
-                });
-
-        JComboBox<String> difficultyBox =
-                new JComboBox<>(new String[] {
-                        "Easy",
-                        "Medium",
-                        "Hard"
-                });
-
-        styleComboBox(correctAnswerBox);
-        styleComboBox(difficultyBox);
-
-        correctAnswerBox.setSelectedIndex(-1);
-        difficultyBox.setSelectedIndex(-1);
-
-        JTextArea explanationField = createTextArea(3);
-
-        JTextField topicField = createTextField();
-        JTextField sourceField = createTextField();
-
-        // ============================
-        // Populate existing question
-        // ============================
-
-        if (editMode) {
-
-            questionField.setText(
-                    existingQuestion.getQuestionText());
-
-            for (int i = 0; i < optionFields.length; i++) {
-
-                optionFields[i].setText(
-                        existingQuestion.getOptions().get(i));
-            }
-
-            correctAnswerBox.setSelectedIndex(
-                    existingQuestion.getCorrectAnswerIndex());
-
-            for (int i = 0;
-                    i < difficultyBox.getItemCount();
-                    i++) {
-
-                if (difficultyBox.getItemAt(i)
-                        .equalsIgnoreCase(
-                                existingQuestion
-                                        .getDifficulty()
-                                        .trim())) {
-
-                    difficultyBox.setSelectedIndex(i);
-                    break;
-                }
-            }
-
-            explanationField.setText(
-                    existingQuestion.getExplanation());
-
-            topicField.setText(
-                    existingQuestion.getTopic());
-
-            sourceField.setText(
-                    existingQuestion.getSource());
-        }
-
-        // ============================
-        // Root layout
-        // ============================
-
-        JPanel root = new AdminTheme.SkyPanel(
-                new BorderLayout(0, 14));
-
-        root.setBackground(AdminTheme.BACKGROUND);
-
-        root.setBorder(
-                BorderFactory.createEmptyBorder(
-                        20, 20, 16, 20));
-
-        // ============================
-        // Header
-        // ============================
-
-        JPanel header = new JPanel(
-                new BorderLayout(12, 0));
-
-        header.setOpaque(false);
-
-        JPanel titles = verticalPanel();
-
-        titles.add(createLabel(
-                editMode ? "Edit Question" : "Add Question",
-                AdminTheme.TITLE_FONT,
-                AdminTheme.TEXT));
-
-        titles.add(Box.createVerticalStrut(5));
-
-        titles.add(createLabel(
-                editMode
-                    ? "Update an existing course question."
-                    : "Create a new course question.",
-                AdminTheme.BODY_FONT,
-                AdminTheme.MUTED));
-
-        header.add(titles, BorderLayout.CENTER);
-
-        JPanel idCard = new RoundedCard();
-
-        idCard.setLayout(
-                new GridLayout(2, 1, 0, 5));
-
-        idCard.setBorder(
-                BorderFactory.createEmptyBorder(
-                        10, 18, 10, 18));
-
-        idCard.add(createLabel(
-                "QUESTION ID",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.MUTED));
-
-        idCard.add(createLabel(
-                questionId,
-                AdminTheme.HEADING_FONT,
-                AdminTheme.PRIMARY));
-
-        header.add(idCard, BorderLayout.EAST);
-
-        root.add(header, BorderLayout.NORTH);
-
-        // ============================
-        // Main scrollable form
-        // ============================
-
-        FormPanel form = new FormPanel();
-
-        form.setLayout(
-                new BoxLayout(form, BoxLayout.Y_AXIS));
-
-        form.setBackground(AdminTheme.BACKGROUND);
-        form.setOpaque(false);
-
-        // ============================
-        // Section 1: Question details
-        // ============================
-
-        JPanel questionContent = verticalPanel();
-
-        questionContent.add(createLabel(
-                "Question text",
-                AdminTheme.LABEL_FONT,
-                AdminTheme.TEXT));
-
-        questionContent.add(
-                Box.createVerticalStrut(7));
-
-        questionContent.add(
-                createAreaScroll(questionField, 90));
-
-        form.add(createSection(
-                "01",
-                "Question Details",
-                questionContent));
-
-        form.add(Box.createVerticalStrut(12));
-
-        // ============================
-        // Section 2: Answer options
-        // ============================
-
-        JPanel answersContent = verticalPanel();
-
-        answersContent.add(createLabel(
-                "Enter four answer options.",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.MUTED));
-
-        answersContent.add(
-                Box.createVerticalStrut(10));
-
-        JLabel[] optionLabels = new JLabel[4];
-
-        for (int i = 0; i < optionFields.length; i++) {
-
-            JPanel optionRow = new JPanel(
-                    new BorderLayout(10, 0));
-
-            optionRow.setOpaque(false);
-
-            JLabel optionLabel = new JLabel(
-                    String.valueOf(i + 1),
-                    SwingConstants.CENTER);
-
-            optionLabel.setFont(
-                    AdminTheme.LABEL_FONT);
-
-            optionLabel.setForeground(
-                    AdminTheme.TEXT);
-
-            optionLabel.setBackground(
-                    AdminTheme.BACKGROUND);
-
-            optionLabel.setOpaque(true);
-
-            optionLabel.setPreferredSize(
-                    new Dimension(40, 38));
-
-            optionLabels[i] = optionLabel;
-
-            optionRow.add(
-                    optionLabel,
-                    BorderLayout.WEST);
-
-            optionRow.add(
-                    optionFields[i],
-                    BorderLayout.CENTER);
-
-            optionRow.setMaximumSize(
-                    new Dimension(
-                            Integer.MAX_VALUE, 42));
-
-            optionRow.setAlignmentX(
-                    Component.LEFT_ALIGNMENT);
-
-            answersContent.add(optionRow);
-
-            answersContent.add(
-                    Box.createVerticalStrut(8));
-        }
-
-        answersContent.add(
-                Box.createVerticalStrut(5));
-
-        JPanel selectionRow = new JPanel(
-                new GridLayout(1, 2, 12, 0));
-
-        selectionRow.setOpaque(false);
-
-        selectionRow.add(labeledField(
-                "Correct answer",
-                correctAnswerBox));
-
-        selectionRow.add(labeledField(
-                "Difficulty",
-                difficultyBox));
-
-        selectionRow.setAlignmentX(
-                Component.LEFT_ALIGNMENT);
-
-        answersContent.add(selectionRow);
-
-        form.add(createSection(
-                "02",
-                "Answer Options",
-                answersContent));
-
-        form.add(Box.createVerticalStrut(12));
-
-        // ============================
-        // Highlight correct answer
-        // ============================
-
-        Runnable updateCorrectAnswer = () -> {
-
-            int selected =
-                    correctAnswerBox.getSelectedIndex();
-
-            for (int i = 0;
-                    i < optionFields.length;
-                    i++) {
-
-                boolean correct = i == selected;
-
-                optionFields[i].setBackground(
-                        correct
-                            ? AdminTheme.CORRECT_BACKGROUND
-                            : AdminTheme.FIELD);
-
-                optionFields[i].setBorder(
-                        BorderFactory.createCompoundBorder(
-                                BorderFactory.createLineBorder(
-                                        correct
-                                            ? AdminTheme.SUCCESS
-                                            : AdminTheme.BORDER),
-                                BorderFactory.createEmptyBorder(
-                                        9, 12, 9, 12)));
-
-                optionLabels[i].setBackground(
-                        correct
-                            ? AdminTheme.SUCCESS
-                            : AdminTheme.SELECTED);
-
-                optionLabels[i].setForeground(
-                        correct
-                            ? AdminTheme.WHITE
-                            : AdminTheme.TEXT);
-            }
-        };
-
-        correctAnswerBox.addActionListener(
-                e -> updateCorrectAnswer.run());
-
-        updateCorrectAnswer.run();
-
-        // ============================
-        // Section 3: Additional info
-        // ============================
-
-        JPanel additionalContent = verticalPanel();
-
-        additionalContent.add(createLabel(
-                "Explanation",
-                AdminTheme.LABEL_FONT,
-                AdminTheme.TEXT));
-
-        additionalContent.add(
-                Box.createVerticalStrut(7));
-
-        additionalContent.add(
-                createAreaScroll(explanationField, 90));
-
-        additionalContent.add(
-                Box.createVerticalStrut(12));
-
-        JPanel metadataRow = new JPanel(
-                new GridLayout(1, 2, 12, 0));
-
-        metadataRow.setOpaque(false);
-
-        metadataRow.add(
-                labeledField("Topic", topicField));
-
-        metadataRow.add(
-                labeledField("Source", sourceField));
-
-        metadataRow.setAlignmentX(
-                Component.LEFT_ALIGNMENT);
-
-        additionalContent.add(metadataRow);
-
-        form.add(createSection(
-                "03",
-                "Additional Information",
-                additionalContent));
-
-        form.add(Box.createVerticalGlue());
-
-        // ============================
-        // Form scrolling
-        // ============================
-
-        JScrollPane formScroll = new JScrollPane(form);
-
-        formScroll.setBorder(
-                BorderFactory.createEmptyBorder());
-
-        formScroll.setBackground(
-                AdminTheme.BACKGROUND);
-
-        formScroll.getViewport().setBackground(
-                AdminTheme.BACKGROUND);
-        formScroll.setOpaque(false);
-        formScroll.getViewport().setOpaque(false);
-
-        formScroll.setHorizontalScrollBarPolicy(
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-
-        formScroll.setVerticalScrollBarPolicy(
-                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
-
-        formScroll.getVerticalScrollBar()
-                .setUnitIncrement(18);
-
-        root.add(formScroll, BorderLayout.CENTER);
-
-        // ============================
-        // Footer and action buttons
-        // ============================
-
-        JButton cancelButton = new JButton("Cancel");
-
-        JButton saveButton = new JButton(
-                editMode ? "Save Changes" : "Add Question");
-
-        AdminTheme.styleSecondaryButton(cancelButton);
-        AdminTheme.stylePrimaryButton(saveButton);
-
-        JLabel errorLabel = createLabel(
-                " ",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.DANGER);
-
-        JPanel buttons = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 10, 0));
-
-        buttons.setOpaque(false);
-        buttons.add(cancelButton);
-        buttons.add(saveButton);
-
-        JPanel footer = new JPanel(
-                new BorderLayout(0, 8));
-
-        footer.setOpaque(false);
-
-        footer.add(errorLabel, BorderLayout.NORTH);
-
-        footer.add(createLabel(
-                "Question Bank Management",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.MUTED),
-                BorderLayout.WEST);
-
-        footer.add(buttons, BorderLayout.EAST);
-
-        root.add(footer, BorderLayout.SOUTH);
-
-        // ============================
-        // Save operation
-        // ============================
-
-        saveButton.addActionListener(e -> {
-
-            errorLabel.setText(" ");
-
-            if (correctAnswerBox.getSelectedIndex() == -1
-                    || difficultyBox.getSelectedIndex() == -1) {
-
-                errorLabel.setText(
-                        "Please select a correct answer "
-                        + "and difficulty.");
-
-                return;
-            }
-
-            // Preserve the original question creation logic.
-            Question question = new Question(
-                    questionId,
-                    questionField.getText().strip(),
-                    List.of(
-                            option1.getText().strip(),
-                            option2.getText().strip(),
-                            option3.getText().strip(),
-                            option4.getText().strip()
-                    ),
-                    correctAnswerBox.getSelectedIndex(),
-                    explanationField.getText().strip(),
-                    (String) difficultyBox.getSelectedItem(),
-                    topicField.getText().strip(),
-                    sourceField.getText().strip()
-            );
-
-            // Delegate validation and persistence
-            // to the existing controller callback.
-            if (onSave.test(question)) {
-
-                saved[0] = true;
-                dialog.dispose();
-            }
-
-            // If saving fails, the form remains open
-            // and all entered values are preserved.
-        });
-
-        // ============================
-        // Cancel operation
-        // ============================
-
-        cancelButton.addActionListener(
-                e -> dialog.dispose());
-
-        dialog.getRootPane().setDefaultButton(
-                saveButton);
-
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+        boolean[] saved = {false};
+        FormContent form = new FormContent(questionId, existingQuestion, onSave,
+                saved, dialog::dispose);
+        dialog.setContentPane(form);
+        dialog.getRootPane().setDefaultButton(form.saveButton);
         dialog.getRootPane().registerKeyboardAction(
-                e -> dialog.dispose(),
-                KeyStroke.getKeyStroke(
-                        KeyEvent.VK_ESCAPE, 0),
+                e -> dialog.dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
 
-        // ============================
-        // Display dialog
-        // ============================
-
-        dialog.setContentPane(root);
-
-        Rectangle usable = GraphicsEnvironment
-                .getLocalGraphicsEnvironment()
+        Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment()
                 .getMaximumWindowBounds();
-
-        dialog.setSize(
-                Math.min(800, usable.width - 30),
-                Math.min(850, usable.height - 30));
-
+        dialog.setSize(Math.min(1080, usable.width - 30),
+                Math.min(750, usable.height - 30));
         dialog.setLocationRelativeTo(parent);
-
-        SwingUtilities.invokeLater(
-                () -> questionField.requestFocusInWindow());
-
+        SwingUtilities.invokeLater(() -> form.questionField.requestFocusInWindow());
         dialog.setVisible(true);
-
         return saved[0];
     }
 
-    // ============================
-    // UI helper methods
-    // ============================
+    /** UI content separated from the modal window for layout and interaction checks. */
+    static final class FormContent extends JPanel {
+        private final JTextArea questionField = createTextArea(3, "Question text");
+        private final JTextField[] optionFields = {
+                createTextField("Option 1"), createTextField("Option 2"),
+                createTextField("Option 3"), createTextField("Option 4")
+        };
+        private final JComboBox<String> correctAnswerBox = combo(
+                "Correct answer", new String[]{"Option 1", "Option 2", "Option 3", "Option 4"});
+        private final JComboBox<String> difficultyBox = combo(
+                "Difficulty", new String[]{"Easy", "Medium", "Hard"});
+        private final JTextArea explanationField = createTextArea(4, "Explanation");
+        private final JTextField topicField = createTextField("Topic");
+        private final JTextField sourceField = createTextField("Source");
+        private final JLabel[] optionLabels = new JLabel[4];
+        private final JLabel errorLabel = label(" ", 13, Font.PLAIN, ERROR_TEXT);
+        private final JButton saveButton;
+        private final JButton cancelButton = new FormButton("Cancel", false);
 
-    private static JLabel createLabel(
-            String text,
-            Font font,
-            Color color) {
+        FormContent(String questionId, Question existingQuestion,
+                Predicate<Question> onSave, boolean[] saved, Runnable close) {
+            super(new BorderLayout(0, 14));
+            boolean editMode = existingQuestion != null;
+            saveButton = new FormButton(editMode ? "Save Changes" : "Add Question", true);
+            setBorder(BorderFactory.createEmptyBorder(17, 18, 16, 18));
+            setBackground(GameTheme.BACKGROUND);
 
+            if (editMode) {
+                questionField.setText(existingQuestion.getQuestionText());
+                for (int i = 0; i < optionFields.length; i++) {
+                    optionFields[i].setText(
+                            existingQuestion.getOptions().get(i));
+
+                    optionFields[i].setCaretPosition(0);
+                    optionFields[i].setScrollOffset(0);
+                }
+                correctAnswerBox.setSelectedIndex(existingQuestion.getCorrectAnswerIndex());
+                for (int i = 0; i < difficultyBox.getItemCount(); i++) {
+                    if (difficultyBox.getItemAt(i).equalsIgnoreCase(
+                            existingQuestion.getDifficulty().trim())) {
+                        difficultyBox.setSelectedIndex(i);
+                        break;
+                    }
+                }
+                explanationField.setText(existingQuestion.getExplanation());
+                topicField.setText(existingQuestion.getTopic());
+                sourceField.setText(existingQuestion.getSource());
+            }
+
+            add(createHeader(editMode, questionId), BorderLayout.NORTH);
+
+            JPanel left = verticalPanel();
+            left.add(section("Question text", areaScroll(questionField, 100)));
+            left.add(Box.createVerticalStrut(12));
+
+            JPanel answers = verticalPanel();
+            for (int i = 0; i < optionFields.length; i++) {
+                JPanel row = new JPanel(new BorderLayout(9, 0));
+                row.setOpaque(false);
+                row.setAlignmentX(Component.LEFT_ALIGNMENT);
+                JLabel number = new JLabel(String.valueOf(i + 1), SwingConstants.CENTER);
+                number.setFont(GameTheme.font(Font.BOLD, 14));
+                number.setOpaque(true);
+                number.setPreferredSize(new Dimension(37, 41));
+                number.setLabelFor(optionFields[i]);
+                optionLabels[i] = number;
+                row.add(number, BorderLayout.WEST);
+                row.add(optionFields[i], BorderLayout.CENTER);
+                row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 41));
+                row.setPreferredSize(new Dimension(280, 41));
+                answers.add(row);
+                if (i < optionFields.length - 1) answers.add(Box.createVerticalStrut(9));
+            }
+            left.add(section("Answer options", answers));
+
+            JPanel right = verticalPanel();
+            JPanel settings = new JPanel(new GridLayout(1, 2, 10, 0));
+            settings.setOpaque(false);
+            settings.add(labeledField("Correct answer", correctAnswerBox));
+            settings.add(labeledField("Difficulty", difficultyBox));
+            right.add(section("Answer settings", settings));
+            right.add(Box.createVerticalStrut(12));
+
+            JPanel extra = verticalPanel();
+            JLabel explanationLabel = label("Explanation", 14, Font.BOLD, GameTheme.TEXT);
+            explanationLabel.setLabelFor(explanationField);
+            extra.add(explanationLabel);
+            extra.add(Box.createVerticalStrut(6));
+            extra.add(areaScroll(explanationField, 113));
+            extra.add(Box.createVerticalStrut(10));
+            JPanel metadata = new JPanel(new GridLayout(1, 2, 10, 0));
+            metadata.setOpaque(false);
+            metadata.setAlignmentX(Component.LEFT_ALIGNMENT);
+            metadata.add(labeledField("Topic", topicField));
+            metadata.add(labeledField("Source", sourceField));
+            metadata.setMaximumSize(new Dimension(Integer.MAX_VALUE,
+                    metadata.getPreferredSize().height));
+            extra.add(metadata);
+            right.add(section("Additional information", extra));
+
+            FormColumns columns = new FormColumns(left, right);
+            JScrollPane scroll = new JScrollPane(columns,
+                    ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                    ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            scroll.setOpaque(false);
+            scroll.getViewport().setOpaque(false);
+            scroll.getVerticalScrollBar().setUnitIncrement(18);
+            add(scroll, BorderLayout.CENTER);
+
+            correctAnswerBox.addActionListener(e -> updateCorrectAnswer());
+            updateCorrectAnswer();
+
+            JPanel footer = new JPanel(new BorderLayout(0, 5));
+            footer.setOpaque(false);
+            errorLabel.setBorder(BorderFactory.createEmptyBorder(6, 9, 6, 9));
+            errorLabel.setVisible(false);
+            footer.add(errorLabel, BorderLayout.NORTH);
+            JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+            buttons.setOpaque(false);
+            buttons.add(cancelButton);
+            buttons.add(saveButton);
+            footer.add(buttons, BorderLayout.SOUTH);
+            add(footer, BorderLayout.SOUTH);
+
+            // Preserve validation, Question construction and persistence callback.
+            saveButton.addActionListener(e -> {
+                errorLabel.setText(" ");
+                errorLabel.setOpaque(false);
+                errorLabel.setVisible(false);
+                if (correctAnswerBox.getSelectedIndex() == -1
+                        || difficultyBox.getSelectedIndex() == -1) {
+                    errorLabel.setText("Please select a correct answer and difficulty.");
+                    errorLabel.setBackground(ERROR_FILL);
+                    errorLabel.setOpaque(true);
+                    errorLabel.setVisible(true);
+                    errorLabel.repaint();
+                    return;
+                }
+
+                Question question = new Question(questionId,
+                        questionField.getText().strip(),
+                        List.of(optionFields[0].getText().strip(),
+                                optionFields[1].getText().strip(),
+                                optionFields[2].getText().strip(),
+                                optionFields[3].getText().strip()),
+                        correctAnswerBox.getSelectedIndex(),
+                        explanationField.getText().strip(),
+                        (String) difficultyBox.getSelectedItem(),
+                        topicField.getText().strip(),
+                        sourceField.getText().strip());
+
+                // All existing controller/repository checks remain authoritative.
+                if (onSave.test(question)) {
+                    saved[0] = true;
+                    close.run();
+                }
+                // A failed save leaves the form and its entered values unchanged.
+            });
+            cancelButton.addActionListener(e -> close.run());
+        }
+
+        private void updateCorrectAnswer() {
+            int selected = correctAnswerBox.getSelectedIndex();
+            for (int i = 0; i < optionFields.length; i++) {
+                boolean correct = i == selected;
+                optionFields[i].setBackground(correct ? CORRECT_FILL : FIELD);
+                optionFields[i].setBorder(fieldBorder(correct ? CORRECT : GameTheme.BORDER));
+                optionLabels[i].setBackground(correct ? CORRECT : SELECTED);
+                optionLabels[i].setForeground(correct ? Color.WHITE : GameTheme.NAVY);
+            }
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6),
+                    getWidth(), getHeight(), GameTheme.BACKGROUND));
+            g.fillRect(0, 0, getWidth(), getHeight());
+            g.dispose();
+        }
+    }
+
+    private static JPanel createHeader(boolean editMode, String questionId) {
+        JPanel header = new JPanel(new BorderLayout(14, 0)) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                int w = getWidth(), h = getHeight();
+                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.fillRoundRect(0, 0, w, h, 20, 20);
+                g.clip(new RoundRectangle2D.Double(0, 0, w, h, 20, 20));
+                for (int i = 0; i < 4; i++) {
+                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    int start = i * w / 4;
+                    g.fillRect(start, h - 5, (i + 1) * w / 4 - start, 5);
+                }
+                g.dispose();
+            }
+        };
+        header.setOpaque(false);
+        header.setBorder(BorderFactory.createEmptyBorder(13, 17, 18, 17));
+
+        URL logo = QuestionFormDialog.class.getResource("/View/Images/panda_app_icon.png");
+        if (logo != null) {
+            Image image = new ImageIcon(logo).getImage().getScaledInstance(45, 45, Image.SCALE_SMOOTH);
+            header.add(new JLabel(new ImageIcon(image)), BorderLayout.WEST);
+        }
+        header.add(label(editMode ? "Edit Question" : "Add Question",
+                26, Font.BOLD, Color.WHITE), BorderLayout.CENTER);
+
+        JPanel id = new JPanel(new GridLayout(2, 1, 0, 3));
+        id.setOpaque(false);
+        JLabel idCaption = label("QUESTION ID", 11, Font.BOLD, new Color(0xDDE9FA));
+        JLabel idValue = label(questionId, 19, Font.BOLD, Color.WHITE);
+        idCaption.setHorizontalAlignment(SwingConstants.RIGHT);
+        idValue.setHorizontalAlignment(SwingConstants.RIGHT);
+        id.add(idCaption);
+        id.add(idValue);
+        header.add(id, BorderLayout.EAST);
+        return header;
+    }
+
+    private static JLabel label(String text, int size, int style, Color color) {
         JLabel label = new JLabel(text);
-
-        label.setFont(font);
+        label.setFont(GameTheme.font(style, size));
         label.setForeground(color);
-
-        label.setAlignmentX(
-                Component.LEFT_ALIGNMENT);
-
-        label.putClientProperty(
-                "html.disable", Boolean.TRUE);
-
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        label.putClientProperty("html.disable", Boolean.TRUE);
         return label;
     }
 
-    private static JTextField createTextField() {
-
-        JTextField field = new JTextField(30);
-
-        AdminTheme.styleField(field);
-
-        field.setMaximumSize(
-                new Dimension(
-                        Integer.MAX_VALUE, 42));
-
+    private static JTextField createTextField(String name) {
+        JTextField field = new JTextField(24);
+        styleField(field, name);
+        field.setPreferredSize(new Dimension(200, 41));
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 41));
         return field;
     }
 
-    private static JTextArea createTextArea(int rows) {
-
-        JTextArea area = new JTextArea(rows, 30);
-
+    private static JTextArea createTextArea(int rows, String name) {
+        JTextArea area = new JTextArea(rows, 24);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
-
-        AdminTheme.styleField(area);
-
+        styleField(area, name);
         return area;
     }
 
-    private static void styleComboBox(
-            JComboBox<String> combo) {
+    private static void styleField(JTextComponent field, String name) {
+        field.setBackground(FIELD);
+        field.setForeground(GameTheme.TEXT);
+        field.setCaretColor(GameTheme.NAVY);
+        field.setFont(GameTheme.font(Font.PLAIN, 14));
+        field.setBorder(fieldBorder(GameTheme.BORDER));
+        field.getAccessibleContext().setAccessibleName(name);
+    }
 
-        combo.setBackground(AdminTheme.FIELD);
-        combo.setForeground(AdminTheme.TEXT);
-        combo.setFont(AdminTheme.BODY_FONT);
+    private static javax.swing.border.Border fieldBorder(Color color) {
+        return BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(color, 1, true),
+                BorderFactory.createEmptyBorder(8, 10, 8, 10));
+    }
 
-        combo.setPreferredSize(
-                new Dimension(200, 40));
-
-        combo.setMaximumSize(
-                new Dimension(
-                        Integer.MAX_VALUE, 40));
-
-        combo.setCursor(
-                Cursor.getPredefinedCursor(
-                        Cursor.HAND_CURSOR));
+    private static JComboBox<String> combo(String name, String[] options) {
+        JComboBox<String> combo = new JComboBox<>(options);
+        combo.setBackground(FIELD);
+        combo.setForeground(GameTheme.TEXT);
+        combo.setFont(GameTheme.font(Font.PLAIN, 14));
+        combo.setPreferredSize(new Dimension(200, 40));
+        combo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        combo.setSelectedIndex(-1);
+        combo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        combo.getAccessibleContext().setAccessibleName(name);
+        return combo;
     }
 
     private static JPanel verticalPanel() {
-
         JPanel panel = new JPanel();
-
         panel.setOpaque(false);
-
-        panel.setLayout(
-                new BoxLayout(panel, BoxLayout.Y_AXIS));
-
-        panel.setAlignmentX(
-                Component.LEFT_ALIGNMENT);
-
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
         return panel;
     }
 
-    private static JPanel labeledField(
-            String title,
-            JComponent component) {
-
-        JPanel panel = new JPanel(
-                new BorderLayout(0, 6));
-
+    private static JPanel labeledField(String title, JComponent component) {
+        JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.setOpaque(false);
-
-        panel.add(createLabel(
-                title,
-                AdminTheme.LABEL_FONT,
-                AdminTheme.TEXT),
-                BorderLayout.NORTH);
-
+        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel label = label(title, 14, Font.BOLD, GameTheme.TEXT);
+        label.setLabelFor(component);
+        panel.add(label, BorderLayout.NORTH);
         panel.add(component, BorderLayout.CENTER);
-
+        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, panel.getPreferredSize().height));
         return panel;
     }
 
-    private static JScrollPane createAreaScroll(
-            JTextArea area,
-            int height) {
-
+    private static JScrollPane areaScroll(JTextArea area, int height) {
         JScrollPane scroll = new JScrollPane(area);
-
-        scroll.setBorder(
-                BorderFactory.createLineBorder(
-                        AdminTheme.BORDER));
-
-        scroll.setPreferredSize(
-                new Dimension(200, height));
-
-        scroll.setMaximumSize(
-                new Dimension(
-                        Integer.MAX_VALUE, height));
-
-        scroll.setHorizontalScrollBarPolicy(
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-
-        scroll.setAlignmentX(
-                Component.LEFT_ALIGNMENT);
-
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setPreferredSize(new Dimension(200, height));
+        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         return scroll;
     }
 
-    // ============================
-    // Section card
-    // ============================
-
-    private static JPanel createSection(
-            String number,
-            String title,
-            JPanel content) {
-
+    private static JPanel section(String title, JComponent content) {
         JPanel card = new RoundedCard();
-
-        card.setLayout(new BorderLayout(0, 14));
-
-        card.setBorder(
-                BorderFactory.createEmptyBorder(
-                        16, 18, 16, 18));
-
-        card.setAlignmentX(
-                Component.LEFT_ALIGNMENT);
-
-        JPanel heading = new JPanel(
-                new FlowLayout(
-                        FlowLayout.LEFT, 10, 0));
-
-        heading.setOpaque(false);
-
-        JLabel numberLabel = new JLabel(
-                number,
-                SwingConstants.CENTER);
-
-        numberLabel.setFont(
-                AdminTheme.LABEL_FONT);
-
-        numberLabel.setBackground(
-                AdminTheme.SELECTED);
-
-        numberLabel.setForeground(
-                AdminTheme.PRIMARY);
-
-        numberLabel.setOpaque(true);
-
-        numberLabel.setPreferredSize(
-                new Dimension(34, 30));
-
-        heading.add(numberLabel);
-
-        heading.add(createLabel(
-                title,
-                AdminTheme.HEADING_FONT,
-                AdminTheme.TEXT));
-
-        card.add(heading, BorderLayout.NORTH);
+        card.setLayout(new BorderLayout(0, 12));
+        card.setBorder(BorderFactory.createEmptyBorder(15, 17, 17, 17));
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(label(title, 18, Font.BOLD, GameTheme.NAVY), BorderLayout.NORTH);
         card.add(content, BorderLayout.CENTER);
-
         return card;
     }
 
-    // ============================
-    // Rounded card component
-    // ============================
-
-    private static final class RoundedCard
-            extends JPanel {
-
-        RoundedCard() {
-            setOpaque(false);
+    private static final class RoundedCard extends JPanel {
+        RoundedCard() { setOpaque(false); }
+        @Override public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
         }
-
-        @Override
-        public Dimension getMaximumSize() {
-
-            return new Dimension(
-                    Integer.MAX_VALUE,
-                    getPreferredSize().height);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-
-            super.paintComponent(g);
-
-            Graphics2D g2 =
-                    (Graphics2D) g.create();
-
-            g2.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            g2.setColor(AdminTheme.PANEL);
-
-            g2.fillRoundRect(
-                    0, 0,
-                    getWidth() - 1,
-                    getHeight() - 1,
-                    18, 18);
-
-            g2.setColor(AdminTheme.BORDER);
-
-            g2.drawRoundRect(
-                    0, 0,
-                    getWidth() - 1,
-                    getHeight() - 1,
-                    18, 18);
-
-            g2.dispose();
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            g.setColor(Color.WHITE);
+            g.fillRoundRect(0, 0, w - 1, h - 1, 18, 18);
+            g.setColor(GameTheme.BORDER);
+            g.drawRoundRect(0, 0, w - 1, h - 1, 18, 18);
+            g.dispose();
         }
     }
 
-    // ============================
-    // Responsive scrollable form
-    // ============================
+    /** Wide displays use two columns; narrow displays stack the same editable fields. */
+    private static final class FormColumns extends JPanel implements Scrollable {
+        private static final int GAP = 14;
+        private static final int WIDE = 780;
+        private final JPanel left;
+        private final JPanel right;
 
-    private static final class FormPanel
-            extends JPanel implements Scrollable {
+        FormColumns(JPanel left, JPanel right) {
+            super(null);
+            this.left = left;
+            this.right = right;
+            setOpaque(false);
+            add(left);
+            add(right);
+        }
 
-        @Override
-        public Dimension getPreferredScrollableViewportSize() {
+        private int availableWidth() {
+            if (getParent() instanceof JViewport vp && vp.getExtentSize().width > 0)
+                return vp.getExtentSize().width;
+            return getWidth() > 0 ? getWidth() : 1000;
+        }
+
+        @Override public Dimension getPreferredSize() {
+            int w = availableWidth();
+            int lh = left.getPreferredSize().height, rh = right.getPreferredSize().height;
+            return new Dimension(w, w >= WIDE ? Math.max(lh, rh) : lh + GAP + rh);
+        }
+
+        @Override public void doLayout() {
+            int w = getWidth();
+            int lh = left.getPreferredSize().height, rh = right.getPreferredSize().height;
+            if (w >= WIDE) {
+                int lw = (int) ((w - GAP) * .57);
+                left.setBounds(0, 0, lw, lh);
+                right.setBounds(lw + GAP, 0, w - lw - GAP, rh);
+            } else {
+                left.setBounds(0, 0, w, lh);
+                right.setBounds(0, lh + GAP, w, rh);
+            }
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() {
             return getPreferredSize();
         }
-
-        @Override
-        public int getScrollableUnitIncrement(
-                Rectangle visibleRect,
-                int orientation,
-                int direction) {
-
+        @Override public int getScrollableUnitIncrement(Rectangle r, int orientation, int direction) {
             return 18;
         }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int orientation, int direction) {
+            return Math.max(18, r.height - 18);
+        }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
 
-        @Override
-        public int getScrollableBlockIncrement(
-                Rectangle visibleRect,
-                int orientation,
-                int direction) {
-
-            return Math.max(
-                    18, visibleRect.height - 18);
+    private static final class FormButton extends JButton {
+        private final boolean primary;
+        FormButton(String text, boolean primary) {
+            super(text);
+            this.primary = primary;
+            setFont(GameTheme.font(Font.BOLD, 15));
+            setForeground(primary ? Color.WHITE : GameTheme.NAVY);
+            setBorder(BorderFactory.createEmptyBorder(12, 22, 12, 22));
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setOpaque(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         }
 
-        @Override
-        public boolean getScrollableTracksViewportWidth() {
-            return true;
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportHeight() {
-            return false;
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            Color fill = primary ? GameTheme.BLUE : Color.WHITE;
+            if (getModel().isPressed()) fill = GameTheme.shade(fill, .86);
+            else if (getModel().isRollover()) fill = GameTheme.shade(fill, .95);
+            g.setColor(primary ? GameTheme.PRIMARY : GameTheme.BORDER);
+            g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
+            g.setColor(fill);
+            g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
+            if (!primary) {
+                g.setColor(GameTheme.BORDER);
+                g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
+            }
+            if (isFocusOwner()) {
+                g.setColor(primary ? Color.WHITE : GameTheme.BLUE);
+                g.drawRoundRect(5, 5, w - 11, h - 13, 8, 8);
+            }
+            g.setFont(getFont());
+            g.setColor(getForeground());
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
+                    (h - 4 - fm.getHeight()) / 2 + fm.getAscent());
+            g.dispose();
         }
     }
 }

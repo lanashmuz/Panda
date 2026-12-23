@@ -1,14 +1,20 @@
 package View;
 
 import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.function.BiPredicate;
-
 import javax.swing.*;
 
+/** Presents the administrator sign-in form without owning authentication logic. */
 public final class AdminLoginDialog {
+
+    private static final Color ERROR_TEXT = new Color(0xA72D3B);
+    private static final Color ERROR_BG = new Color(0xFDECEF);
 
     private AdminLoginDialog() {
     }
@@ -17,226 +23,287 @@ public final class AdminLoginDialog {
             JFrame parent,
             BiPredicate<String, char[]> authenticate) {
 
-        JDialog dialog = new JDialog(
-                parent, "Administrator Login", true);
-
+        JDialog dialog = new JDialog(parent, "Administrator Login", true);
         AdminTheme.applyWindowIcon(dialog);
-        dialog.setDefaultCloseOperation(
-                JDialog.DISPOSE_ON_CLOSE);
-
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.setResizable(false);
 
         boolean[] authenticated = {false};
+        LoginForm form = new LoginForm(authenticate, authenticated, dialog::dispose);
+        dialog.setContentPane(form);
+        dialog.getRootPane().setDefaultButton(form.loginButton);
 
-        // Shared Panda Ludo sky background
-        JPanel background = new AdminTheme.SkyPanel(new GridBagLayout());
-        background.setBorder(
-                BorderFactory.createEmptyBorder(24, 55, 24, 55));
-
-        // Main login card
-        JPanel card = new RoundedPanel();
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBorder(
-                BorderFactory.createEmptyBorder(24, 28, 24, 28));
-        // Let pack() determine height from the actual fonts and controls.
-
-        // Existing Panda image
-        URL logoUrl = AdminLoginDialog.class.getResource(
-                "/View/Images/panda_app_icon.png");
-
-        if (logoUrl != null) {
-            Image image = new ImageIcon(logoUrl).getImage()
-                    .getScaledInstance(
-                            76, 76, Image.SCALE_SMOOTH);
-
-            JLabel logo = new JLabel(new ImageIcon(image));
-            logo.setAlignmentX(Component.CENTER_ALIGNMENT);
-            card.add(logo);
-        }
-
-        card.add(Box.createVerticalStrut(8));
-
-        JLabel title = new JLabel("Admin Login");
-        title.setFont(AdminTheme.TITLE_FONT);
-        title.setForeground(AdminTheme.TEXT);
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
-        card.add(title);
-
-        card.add(Box.createVerticalStrut(5));
-
-        JLabel subtitle = new JLabel(
-                "Sign in to manage the question bank.");
-
-        subtitle.setFont(AdminTheme.SMALL_FONT);
-        subtitle.setForeground(AdminTheme.MUTED);
-        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
-        card.add(subtitle);
-
-        card.add(Box.createVerticalStrut(20));
-
-        // Login fields
-        JTextField usernameField = new JTextField(20);
-        JPasswordField passwordField = new JPasswordField(20);
-
-        AdminTheme.styleField(usernameField);
-        AdminTheme.styleField(passwordField);
-
-        JPanel form = new JPanel();
-        form.setOpaque(false);
-        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
-        form.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        addField(form, "Username", usernameField);
-        form.add(Box.createVerticalStrut(12));
-
-        addField(form, "Password", passwordField);
-
-        card.add(form);
-        card.add(Box.createVerticalStrut(6));
-
-        // Inline authentication error
-        JLabel errorLabel = new JLabel(" ");
-        errorLabel.setForeground(AdminTheme.DANGER);
-        errorLabel.setFont(AdminTheme.SMALL_FONT);
-        errorLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        card.add(errorLabel);
-        card.add(Box.createVerticalStrut(10));
-
-        // Action buttons
-        JButton cancelButton = new JButton("Cancel");
-        JButton loginButton = new JButton("Sign in");
-
-        AdminTheme.styleSecondaryButton(cancelButton);
-        AdminTheme.stylePrimaryButton(loginButton);
-
-        JPanel buttons = new JPanel(new GridLayout(1, 2, 10, 0));
-        buttons.setOpaque(false);
-        buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
-        buttons.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        buttons.add(cancelButton);
-        buttons.add(loginButton);
-
-        card.add(buttons);
-        card.add(Box.createVerticalStrut(12));
-
-        JLabel footer = new JLabel("Administrator access only");
-        footer.setFont(AdminTheme.SMALL_FONT);
-        footer.setForeground(AdminTheme.MUTED);
-        footer.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        card.add(footer);
-
-        // Authentication logic
-        loginButton.addActionListener(e -> {
-
-            char[] password = passwordField.getPassword();
-
-            try {
-                authenticated[0] = authenticate.test(
-                        usernameField.getText(), password);
-
-            } finally {
-                Arrays.fill(password, '\0');
-                passwordField.setText("");
-            }
-
-            if (authenticated[0]) {
-                dialog.dispose();
-            } else {
-                errorLabel.setText(
-                        "Invalid username or password.");
-
-                passwordField.requestFocusInWindow();
-            }
-        });
-
-        cancelButton.addActionListener(e -> {
-            passwordField.setText("");
-            dialog.dispose();
-        });
-
-        // Enter submits the login form
-        dialog.getRootPane().setDefaultButton(loginButton);
-
-        // Escape closes the dialog
+        // Keep the original Escape/cancel semantics and clear the password.
         dialog.getRootPane().registerKeyboardAction(
-                e -> dialog.dispose(),
+                e -> {
+                    form.clearPassword();
+                    dialog.dispose();
+                },
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
 
-        background.add(card);
-        dialog.setContentPane(background);
-
         dialog.pack();
         dialog.setLocationRelativeTo(parent);
+        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowOpened(java.awt.event.WindowEvent event) {
+                form.usernameField.requestFocusInWindow();
+            }
+        });
 
         try {
             dialog.setVisible(true);
         } finally {
-            passwordField.setText("");
+            form.clearPassword();
         }
 
         return authenticated[0];
     }
 
-    // Shared field layout
-    private static void addField(
-            JPanel panel,
-            String text,
-            JTextField field) {
+    /** The same form can be rendered independently for UI previews and tests. */
+    static final class LoginForm extends JPanel {
+        private final JTextField usernameField = new JTextField(20);
+        private final JPasswordField passwordField = new JPasswordField(20);
+        private final JLabel errorLabel = new JLabel(" ");
+        private final JPanel feedback = new JPanel(new BorderLayout());
+        private final JButton cancelButton = new LoginButton("Cancel", false);
+        private final JButton loginButton = new LoginButton("Sign in", true);
 
-        JLabel label = new JLabel(text);
-        label.setFont(AdminTheme.LABEL_FONT);
-        label.setForeground(AdminTheme.TEXT);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        LoginForm(BiPredicate<String, char[]> authenticate,
+                boolean[] authenticated, Runnable close) {
+            super(new BorderLayout(0, 12));
+            setBackground(GameTheme.BACKGROUND);
+            setBorder(BorderFactory.createEmptyBorder(16, 16, 18, 16));
 
-        field.setAlignmentX(Component.LEFT_ALIGNMENT);
-        field.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 40));
+            add(createHeader(), BorderLayout.NORTH);
 
-        panel.add(label);
-        panel.add(Box.createVerticalStrut(5));
-        panel.add(field);
-    }
+            JPanel card = new RoundedCard();
+            card.setLayout(new BorderLayout(0, 17));
+            card.setBorder(BorderFactory.createEmptyBorder(24, 25, 20, 25));
 
-    // Rounded login card
-    private static class RoundedPanel extends JPanel {
+            JPanel fields = new JPanel(new GridBagLayout());
+            fields.setOpaque(false);
+            styleField(usernameField);
+            styleField(passwordField);
+            addField(fields, "Username", usernameField, 0);
+            addField(fields, "Password", passwordField, 2);
+            card.add(fields, BorderLayout.NORTH);
 
-        RoundedPanel() {
-            setOpaque(false);
+            errorLabel.setFont(GameTheme.font(Font.PLAIN, 13));
+            errorLabel.setForeground(ERROR_TEXT);
+            feedback.setOpaque(false);
+            feedback.setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 10));
+            feedback.add(errorLabel, BorderLayout.CENTER);
+            card.add(feedback, BorderLayout.CENTER);
+
+            JPanel actions = new JPanel(new BorderLayout(0, 13));
+            actions.setOpaque(false);
+            JPanel buttons = new JPanel(new GridLayout(1, 2, 10, 0));
+            buttons.setOpaque(false);
+            buttons.add(cancelButton);
+            buttons.add(loginButton);
+            actions.add(buttons, BorderLayout.NORTH);
+
+            JLabel footer = new JLabel("Administrator access only", SwingConstants.CENTER);
+            footer.setFont(GameTheme.font(Font.PLAIN, 12));
+            footer.setForeground(GameTheme.MUTED);
+            actions.add(footer, BorderLayout.SOUTH);
+            card.add(actions, BorderLayout.SOUTH);
+            add(card, BorderLayout.CENTER);
+
+            // Preserve the original authentication callback and password handling.
+            loginButton.addActionListener(e -> {
+                char[] password = passwordField.getPassword();
+                try {
+                    authenticated[0] = authenticate.test(usernameField.getText(), password);
+                } finally {
+                    Arrays.fill(password, '\0');
+                    clearPassword();
+                }
+
+                if (authenticated[0]) {
+                    close.run();
+                } else {
+                    errorLabel.setText("Invalid username or password.");
+                    feedback.setBackground(ERROR_BG);
+                    feedback.setOpaque(true);
+                    feedback.repaint();
+                    passwordField.requestFocusInWindow();
+                }
+            });
+            cancelButton.addActionListener(e -> {
+                clearPassword();
+                close.run();
+            });
+        }
+
+        void clearPassword() {
+            passwordField.setText("");
         }
 
         @Override
         public Dimension getPreferredSize() {
             Dimension preferred = super.getPreferredSize();
-            return new Dimension(Math.max(370, preferred.width), preferred.height);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-
-            super.paintComponent(g);
-
-            Graphics2D g2 = (Graphics2D) g.create();
-
-            g2.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            g2.setColor(AdminTheme.PANEL);
-            g2.fillRoundRect(
-                    0, 0, getWidth() - 1,
-                    getHeight() - 1, 28, 28);
-
-            g2.setColor(AdminTheme.BORDER);
-            g2.drawRoundRect(
-                    0, 0, getWidth() - 1,
-                    getHeight() - 1, 28, 28);
-
-            g2.dispose();
+            return new Dimension(Math.max(460, preferred.width), preferred.height);
         }
     }
 
+    private static JPanel createHeader() {
+        JPanel header = new JPanel(new BorderLayout(15, 0)) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                int w = getWidth(), h = getHeight();
+                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.fillRoundRect(0, 0, w, h, 20, 20);
+                g.clip(new RoundRectangle2D.Double(0, 0, w, h, 20, 20));
+                g.setColor(new Color(255, 255, 255, 18));
+                for (int i = 0; i < 4; i++) {
+                    g.drawOval(w - 125 - i * 33, -10 - i * 18, 140 + i * 65, 140 + i * 65);
+                }
+                for (int i = 0; i < 4; i++) {
+                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    int start = i * w / 4;
+                    g.fillRect(start, h - 5, (i + 1) * w / 4 - start, 5);
+                }
+                g.dispose();
+            }
+        };
+        header.setOpaque(false);
+        header.setBorder(BorderFactory.createEmptyBorder(22, 20, 26, 20));
+
+        URL icon = AdminLoginDialog.class.getResource("/View/Images/panda_app_icon.png");
+        if (icon != null) {
+            Image image = new ImageIcon(icon).getImage().getScaledInstance(64, 64, Image.SCALE_SMOOTH);
+            header.add(new JLabel(new ImageIcon(image)), BorderLayout.WEST);
+        }
+
+        JPanel copy = new JPanel();
+        copy.setOpaque(false);
+        copy.setLayout(new BoxLayout(copy, BoxLayout.Y_AXIS));
+        JLabel title = new JLabel("Admin Login");
+        title.setForeground(Color.WHITE);
+        title.setFont(GameTheme.font(Font.BOLD, 26));
+        JLabel subtitle = new JLabel("Sign in to manage the question bank.");
+        subtitle.setForeground(new Color(0xDDE9FA));
+        subtitle.setFont(GameTheme.font(Font.PLAIN, 13));
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        copy.add(Box.createVerticalGlue());
+        copy.add(title);
+        copy.add(Box.createVerticalStrut(5));
+        copy.add(subtitle);
+        copy.add(Box.createVerticalGlue());
+        header.add(copy, BorderLayout.CENTER);
+        return header;
+    }
+
+    private static void styleField(JTextField field) {
+        field.setFont(GameTheme.font(Font.PLAIN, 15));
+        field.setForeground(GameTheme.TEXT);
+        field.setCaretColor(GameTheme.NAVY);
+        field.setBackground(new Color(0xF7F9FC));
+        field.setSelectionColor(new Color(0xD6E6FC));
+        field.setSelectedTextColor(GameTheme.TEXT);
+        field.setBorder(fieldBorder(false));
+        field.setPreferredSize(new Dimension(300, 44));
+        field.addFocusListener(new FocusAdapter() {
+            @Override public void focusGained(FocusEvent event) {
+                field.setBorder(fieldBorder(true));
+            }
+            @Override public void focusLost(FocusEvent event) {
+                field.setBorder(fieldBorder(false));
+            }
+        });
+    }
+
+    private static javax.swing.border.Border fieldBorder(boolean focused) {
+        return BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(focused ? GameTheme.BLUE : GameTheme.BORDER, 1, true),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12));
+    }
+
+    private static void addField(JPanel panel, String text, JTextField field, int row) {
+        JLabel label = new JLabel(text);
+        label.setFont(GameTheme.font(Font.BOLD, 14));
+        label.setForeground(GameTheme.TEXT);
+        label.setLabelFor(field);
+        field.getAccessibleContext().setAccessibleName(text);
+
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.gridy = row;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1;
+        c.insets = new Insets(row == 0 ? 0 : 16, 0, 6, 0);
+        panel.add(label, c);
+        c.gridy = row + 1;
+        c.insets = new Insets(0, 0, 0, 0);
+        panel.add(field, c);
+    }
+
+    private static final class RoundedCard extends JPanel {
+        RoundedCard() {
+            setOpaque(false);
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            g.setColor(new Color(20, 44, 76, 28));
+            g.fillRoundRect(2, 4, w - 4, h - 4, 20, 20);
+            g.setColor(Color.WHITE);
+            g.fillRoundRect(0, 0, w - 3, h - 4, 20, 20);
+            g.setColor(GameTheme.BORDER);
+            g.drawRoundRect(0, 0, w - 4, h - 5, 20, 20);
+            g.dispose();
+        }
+    }
+
+    private static final class LoginButton extends JButton {
+        private final boolean primary;
+
+        LoginButton(String text, boolean primary) {
+            super(text);
+            this.primary = primary;
+            setFont(GameTheme.font(Font.BOLD, 15));
+            setForeground(primary ? Color.WHITE : GameTheme.NAVY);
+            setPreferredSize(new Dimension(180, 46));
+            setOpaque(false);
+            setBorderPainted(false);
+            setContentAreaFilled(false);
+            setFocusPainted(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            Color fill = primary ? GameTheme.BLUE : new Color(0xF4F7FB);
+            if (!isEnabled()) fill = GameTheme.BORDER;
+            else if (getModel().isPressed()) fill = GameTheme.shade(fill, 0.88);
+            else if (getModel().isRollover()) fill = GameTheme.shade(fill, 0.95);
+            g.setColor(primary ? GameTheme.PRIMARY : GameTheme.BORDER);
+            g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
+            g.setColor(fill);
+            g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
+            if (!primary) {
+                g.setColor(GameTheme.BORDER);
+                g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
+            }
+            if (isFocusOwner()) {
+                g.setColor(primary ? Color.WHITE : GameTheme.BLUE);
+                g.drawRoundRect(5, 5, w - 11, h - 13, 8, 8);
+            }
+            g.setColor(isEnabled() ? getForeground() : GameTheme.MUTED);
+            g.setFont(getFont());
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
+                    (h - 4 - fm.getHeight()) / 2 + fm.getAscent());
+            g.dispose();
+        }
+    }
 }

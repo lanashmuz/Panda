@@ -1,6 +1,8 @@
 package View;
 
 import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
+import java.util.function.Consumer;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +24,16 @@ import Model.Question;
  */
 public final class QuestionManagerDialog {
 
+    private static final Color NAVY = GameTheme.NAVY;
+    private static final Color MUTED = GameTheme.MUTED;
+    private static final Color BORDER = GameTheme.BORDER;
+    private static final Color FIELD = new Color(0xF4F7FB);
+    private static final Color SELECTED = new Color(0xE4EEFD);
+    private static final Color EASY = new Color(0x176B43);
+    private static final Color MEDIUM = new Color(0x815916);
+    private static final Color HARD = new Color(0xAD3342);
+    private static final Color CORRECT_BG = new Color(0xE3F4EB);
+
     private QuestionManagerDialog() { }
 
     public static void showQuestions(
@@ -38,47 +50,84 @@ public final class QuestionManagerDialog {
         dialog.setDefaultCloseOperation(
                 JDialog.DISPOSE_ON_CLOSE);
 
+        ManagerContent content = createContent(dialog, questionSupplier,
+                onAdd, onEdit, onDelete,
+                (owner, selected) -> AdminMessageDialog.confirmDelete(
+                        owner, selected.getQuestionId(), selected.getQuestionText()),
+                dialog::setTitle, dialog::dispose);
+        dialog.setContentPane(content.root());
+
+        Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds();
+        dialog.setSize(Math.min(1240, usable.width - 20),
+                Math.min(880, usable.height - 20));
+        dialog.setLocationRelativeTo(parent);
+        SwingUtilities.invokeLater(() -> content.split().setDividerLocation(0.32));
+        dialog.setVisible(true);
+    }
+
+    /** UI-only construction, separated from the modal window for layout testing. */
+    record ManagerContent(JPanel root, JSplitPane split) { }
+
+    static ManagerContent createContent(
+            Component owner,
+            Supplier<List<Question>> questionSupplier,
+            Predicate<Component> onAdd,
+            BiPredicate<Component, Question> onEdit,
+            BiPredicate<Component, Question> onDelete,
+            BiPredicate<Component, Question> confirmDelete,
+            Consumer<String> setTitle,
+            Runnable close) {
+
         List<Question> questions = new ArrayList<>();
 
         DefaultListModel<Question> listModel =
                 new DefaultListModel<>();
 
         JList<Question> questionList =
-                new JList<>(listModel);
+                new JList<Question>(listModel) {
+                    @Override public boolean getScrollableTracksViewportWidth() {
+                        return true;
+                    }
+                };
 
+        questionList.getAccessibleContext().setAccessibleName("Question bank");
         questionList.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION);
 
         questionList.setCellRenderer(
                 new QuestionRenderer());
 
-        questionList.setFixedCellHeight(65);
-        questionList.setBackground(AdminTheme.PANEL);
+        questionList.setFixedCellHeight(66);
+        questionList.setBackground(Color.WHITE);
 
         questionList.setBorder(
                 BorderFactory.createEmptyBorder(4, 4, 4, 4));
 
         // Root layout: header, statistics,
         // workspace and session footer.
-        JPanel root = new AdminTheme.SkyPanel(
-                new BorderLayout(0, 14));
+        JPanel root = new JPanel(new BorderLayout(0, 14)) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6),
+                        getWidth(), getHeight(), GameTheme.BACKGROUND));
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.dispose();
+            }
+        };
 
-        root.setBackground(AdminTheme.BACKGROUND);
+        root.setBackground(GameTheme.BACKGROUND);
 
         root.setBorder(
                 BorderFactory.createEmptyBorder(
                         18, 18, 14, 18));
 
         // Action buttons
-        JButton addButton = new JButton("+ Add Question");
-        JButton editButton = new JButton("Edit Question");
-        JButton deleteButton = new JButton("Delete Question");
-        JButton closeButton = new JButton("Close");
-
-        AdminTheme.stylePrimaryButton(addButton);
-        AdminTheme.stylePrimaryButton(editButton);
-        AdminTheme.styleDangerButton(deleteButton);
-        AdminTheme.styleSecondaryButton(closeButton);
+        JButton addButton = new ManagerButton("+ Add Question", GameTheme.BLUE);
+        JButton editButton = new ManagerButton("Edit Question", GameTheme.BLUE);
+        JButton deleteButton = new ManagerButton("Delete Question", GameTheme.RED);
+        JButton closeButton = new ManagerButton("Close", null);
 
         editButton.setEnabled(false);
         deleteButton.setEnabled(false);
@@ -87,10 +136,24 @@ public final class QuestionManagerDialog {
         // Header
         // ============================
 
-        JPanel heading = new JPanel(
-                new BorderLayout(12, 0));
-
+        JPanel heading = new JPanel(new BorderLayout(12, 0)) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                int w = getWidth(), h = getHeight();
+                g.setPaint(new GradientPaint(0, 0, NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.fillRoundRect(0, 0, w, h, 20, 20);
+                g.clip(new RoundRectangle2D.Double(0, 0, w, h, 20, 20));
+                for (int i = 0; i < 4; i++) {
+                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    int start = i * w / 4;
+                    g.fillRect(start, h - 5, (i + 1) * w / 4 - start, 5);
+                }
+                g.dispose();
+            }
+        };
         heading.setOpaque(false);
+        heading.setBorder(BorderFactory.createEmptyBorder(10, 16, 15, 16));
 
         JPanel identity = new JPanel(
                 new BorderLayout(12, 0));
@@ -122,13 +185,13 @@ public final class QuestionManagerDialog {
 
         titles.add(label(
                 "Question Manager",
-                AdminTheme.TITLE_FONT,
-                AdminTheme.TEXT));
+                GameTheme.font(Font.BOLD, 26),
+                Color.WHITE));
 
         titles.add(label(
                 "Manage your course question bank",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.TEXT));
+                GameTheme.font(Font.PLAIN, 13),
+                new Color(0xDDE9FA)));
 
         identity.add(titles, BorderLayout.CENTER);
 
@@ -146,10 +209,10 @@ public final class QuestionManagerDialog {
         // Statistics cards
         // ============================
 
-        JLabel totalCount = counter(AdminTheme.TEXT);
-        JLabel easyCount = counter(AdminTheme.EASY);
-        JLabel mediumCount = counter(AdminTheme.MEDIUM);
-        JLabel hardCount = counter(AdminTheme.HARD);
+        JLabel totalCount = counter(NAVY);
+        JLabel easyCount = counter(EASY);
+        JLabel mediumCount = counter(MEDIUM);
+        JLabel hardCount = counter(HARD);
 
         JPanel stats = new JPanel(
                 new GridLayout(1, 4, 10, 0));
@@ -157,11 +220,11 @@ public final class QuestionManagerDialog {
         stats.setOpaque(false);
 
         stats.add(statCard(
-                "Total Questions", totalCount));
+                "Total Questions", totalCount, GameTheme.BLUE));
 
-        stats.add(statCard("Easy", easyCount));
-        stats.add(statCard("Medium", mediumCount));
-        stats.add(statCard("Hard", hardCount));
+        stats.add(statCard("Easy", easyCount, GameTheme.GREEN));
+        stats.add(statCard("Medium", mediumCount, new Color(0xB77A13)));
+        stats.add(statCard("Hard", hardCount, GameTheme.RED));
 
         JPanel top = new JPanel(
                 new BorderLayout(0, 12));
@@ -179,7 +242,14 @@ public final class QuestionManagerDialog {
 
         JTextField searchField = new JTextField();
 
-        AdminTheme.styleField(searchField);
+        searchField.setFont(GameTheme.font(Font.PLAIN, 14));
+        searchField.setBackground(FIELD);
+        searchField.setForeground(NAVY);
+        searchField.setCaretColor(NAVY);
+        searchField.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER, 1, true),
+                BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+        searchField.getAccessibleContext().setAccessibleName("Search by ID or text");
 
         searchField.setToolTipText(
                 "Search by question ID or question text");
@@ -193,32 +263,36 @@ public final class QuestionManagerDialog {
                                 "Hard"
                         });
 
-        difficultyFilter.setBackground(AdminTheme.FIELD);
-        difficultyFilter.setForeground(AdminTheme.TEXT);
-        difficultyFilter.setFont(AdminTheme.BODY_FONT);
+        difficultyFilter.setBackground(FIELD);
+        difficultyFilter.setForeground(NAVY);
+        difficultyFilter.setFont(GameTheme.font(Font.PLAIN, 14));
 
         JLabel shownCount = label(
                 "0 questions shown",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.TEXT);
+                GameTheme.font(Font.PLAIN, 12),
+                NAVY);
 
-        JPanel filters = new JPanel(
-                new GridLayout(0, 1, 0, 5));
-
+        JPanel filters = new JPanel();
         filters.setOpaque(false);
-
-        filters.add(label(
-                "QUESTION BANK",
-                AdminTheme.LABEL_FONT,
-                AdminTheme.TEXT));
-
-        filters.add(label(
-                "Search by ID or text",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.TEXT));
-
+        filters.setLayout(new BoxLayout(filters, BoxLayout.Y_AXIS));
+        filters.add(label("Question Bank", GameTheme.font(Font.BOLD, 18), NAVY));
+        filters.add(Box.createVerticalStrut(12));
+        JLabel searchLabel = label("Search by ID or text", GameTheme.font(Font.PLAIN, 12), MUTED);
+        searchLabel.setLabelFor(searchField);
+        filters.add(searchLabel);
+        filters.add(Box.createVerticalStrut(4));
+        searchField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        searchField.setAlignmentX(Component.LEFT_ALIGNMENT);
         filters.add(searchField);
+        filters.add(Box.createVerticalStrut(8));
+        difficultyFilter.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        difficultyFilter.setPreferredSize(new Dimension(200, 36));
+        difficultyFilter.setAlignmentX(Component.LEFT_ALIGNMENT);
+        difficultyFilter.getAccessibleContext().setAccessibleName("Difficulty filter");
         filters.add(difficultyFilter);
+        filters.add(Box.createVerticalStrut(9));
+        shownCount.setFont(GameTheme.font(Font.BOLD, 12));
+        shownCount.setForeground(MUTED);
         filters.add(shownCount);
 
         // ============================
@@ -253,7 +327,7 @@ public final class QuestionManagerDialog {
                 "text/html", "");
 
         details.setEditable(false);
-        details.setBackground(AdminTheme.PANEL);
+        details.setBackground(Color.WHITE);
 
         details.setBorder(
                 BorderFactory.createEmptyBorder(
@@ -276,10 +350,10 @@ public final class QuestionManagerDialog {
         detailCard.add(
                 detailsScroll, BorderLayout.CENTER);
 
-        JPanel actions = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
 
         actions.setOpaque(false);
+        actions.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER));
 
         actions.add(editButton);
         actions.add(deleteButton);
@@ -301,9 +375,9 @@ public final class QuestionManagerDialog {
         split.setBorder(
                 BorderFactory.createEmptyBorder());
 
-        split.setBackground(AdminTheme.BACKGROUND);
+        split.setBackground(GameTheme.BACKGROUND);
         split.setDividerSize(12);
-        split.setResizeWeight(0.30);
+        split.setResizeWeight(0.32);
         split.setContinuousLayout(true);
 
         root.add(split, BorderLayout.CENTER);
@@ -319,8 +393,8 @@ public final class QuestionManagerDialog {
 
         footer.add(label(
                 "\u25CF  Administrator session active",
-                AdminTheme.SMALL_FONT,
-                AdminTheme.SUCCESS),
+                GameTheme.font(Font.PLAIN, 12),
+                EASY),
                 BorderLayout.WEST);
 
         footer.add(closeButton, BorderLayout.EAST);
@@ -457,7 +531,7 @@ public final class QuestionManagerDialog {
                     String.valueOf(
                             countLevel(questions, "Hard")));
 
-            dialog.setTitle(
+            setTitle.accept(
                     "Question Manager - "
                     + questions.size()
                     + " Questions");
@@ -500,7 +574,7 @@ public final class QuestionManagerDialog {
 
         addButton.addActionListener(e -> {
 
-            if (onAdd.test(dialog)) {
+            if (onAdd.test(owner)) {
 
                 refreshQuestions.run();
 
@@ -519,7 +593,7 @@ public final class QuestionManagerDialog {
                     questionList.getSelectedValue();
 
             if (selected != null
-                    && onEdit.test(dialog, selected)) {
+                    && onEdit.test(owner, selected)) {
 
                 refreshQuestions.run();
             }
@@ -539,14 +613,10 @@ public final class QuestionManagerDialog {
 		        return;
 		    }
 		
-		    boolean confirmed =
-		            AdminMessageDialog.confirmDelete(
-		                    dialog,
-		                    selected.getQuestionId(),
-		                    selected.getQuestionText());
+		    boolean confirmed = confirmDelete.test(owner, selected);
 		
 		    if (confirmed
-		            && onDelete.test(dialog, selected)) {
+		            && onDelete.test(owner, selected)) {
 		
 		        refreshQuestions.run();
 		    }
@@ -555,30 +625,10 @@ public final class QuestionManagerDialog {
 
         // Close administrator workspace.
         closeButton.addActionListener(
-                e -> dialog.dispose());
-
-        // ============================
-        // Display dialog
-        // ============================
-
-        dialog.setContentPane(root);
+                e -> close.run());
 
         refreshQuestions.run();
-
-        Rectangle usable = GraphicsEnvironment
-                .getLocalGraphicsEnvironment()
-                .getMaximumWindowBounds();
-
-        dialog.setSize(
-                Math.min(1100, usable.width - 20),
-                Math.min(760, usable.height - 20));
-
-        dialog.setLocationRelativeTo(parent);
-
-        SwingUtilities.invokeLater(
-                () -> split.setDividerLocation(0.32));
-
-        dialog.setVisible(true);
+        return new ManagerContent(root, split);
     }
 
     // ============================
@@ -608,6 +658,7 @@ public final class QuestionManagerDialog {
 
         label.setFont(font);
         label.setForeground(color);
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         label.putClientProperty(
                 "html.disable", Boolean.TRUE);
@@ -619,26 +670,36 @@ public final class QuestionManagerDialog {
 
         return label(
                 "0",
-                AdminTheme.TITLE_FONT,
+                GameTheme.font(Font.BOLD, 28),
                 color);
     }
 
     private static JPanel statCard(
             String title,
-            JLabel count) {
+            JLabel count,
+            Color accent) {
 
-        JPanel card = new RoundedCard();
+        JPanel card = new RoundedCard() {
+            @Override protected void paintComponent(Graphics graphics) {
+                super.paintComponent(graphics);
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                g.setColor(accent);
+                g.fillRoundRect(12, 13, 5, Math.max(1, getHeight() - 26), 5, 5);
+                g.dispose();
+            }
+        };
 
         card.setLayout(new BorderLayout(0, 3));
 
         card.setBorder(
                 BorderFactory.createEmptyBorder(
-                        10, 14, 10, 14));
+                        10, 28, 10, 14));
 
         card.add(label(
                 title,
-                AdminTheme.SMALL_FONT,
-                AdminTheme.TEXT),
+                GameTheme.font(Font.BOLD, 13),
+                MUTED),
                 BorderLayout.NORTH);
 
         card.add(count, BorderLayout.CENTER);
@@ -654,10 +715,10 @@ public final class QuestionManagerDialog {
         pane.setBorder(
                 BorderFactory.createEmptyBorder());
 
-        pane.setBackground(AdminTheme.PANEL);
+        pane.setBackground(Color.WHITE);
 
         pane.getViewport().setBackground(
-                AdminTheme.PANEL);
+                Color.WHITE);
 
         pane.getVerticalScrollBar()
                 .setUnitIncrement(16);
@@ -668,97 +729,148 @@ public final class QuestionManagerDialog {
     private static Color levelColor(String level) {
 
         if ("Easy".equalsIgnoreCase(level)) {
-            return AdminTheme.EASY;
+            return EASY;
         }
 
         if ("Medium".equalsIgnoreCase(level)) {
-            return AdminTheme.MEDIUM;
+            return MEDIUM;
         }
 
         if ("Hard".equalsIgnoreCase(level)) {
-            return AdminTheme.HARD;
+            return HARD;
         }
 
-        return AdminTheme.TEXT;
+        return NAVY;
+    }
+
+    private static Color levelFill(String level) {
+        if ("Easy".equalsIgnoreCase(level)) return new Color(0xE3F4EB);
+        if ("Medium".equalsIgnoreCase(level)) return new Color(0xFFF0CE);
+        if ("Hard".equalsIgnoreCase(level)) return new Color(0xFBE6E8);
+        return FIELD;
+    }
+
+    /** Keeps the regular Swing button actions and keyboard behavior. */
+    private static final class ManagerButton extends JButton {
+        private final Color base;
+        ManagerButton(String text, Color base) {
+            super(text);
+            this.base = base;
+            setFont(GameTheme.font(Font.BOLD, 14));
+            setForeground(base == null ? NAVY : Color.WHITE);
+            setBorder(BorderFactory.createEmptyBorder(10, 18, 10, 18));
+            setOpaque(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            Color fill = base == null ? Color.WHITE : base;
+            if (!isEnabled()) fill = new Color(0xE1E7EF);
+            else if (getModel().isPressed()) fill = GameTheme.shade(fill, .85);
+            else if (getModel().isRollover()) fill = GameTheme.shade(fill, .95);
+            g.setColor(isEnabled() && base != null ? GameTheme.shade(base, .78) : BORDER);
+            g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
+            g.setColor(fill);
+            g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
+            if (base == null) {
+                g.setColor(BORDER);
+                g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
+            }
+            if (isFocusOwner()) {
+                g.setColor(base == null ? GameTheme.BLUE : Color.WHITE);
+                g.drawRoundRect(5, 5, w - 11, h - 13, 8, 8);
+            }
+            g.setColor(isEnabled() ? getForeground() : MUTED);
+            g.setFont(getFont());
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
+                    (h - 4 - fm.getHeight()) / 2 + fm.getAscent());
+            g.dispose();
+        }
     }
 
     // ============================
     // Question card renderer
     // ============================
 
-    private static final class QuestionRenderer
+    private static final class QuestionRenderer extends JLabel
             implements ListCellRenderer<Question> {
+        private Question question;
+        private boolean selected;
+        private boolean focused;
 
-        @Override
-        public Component getListCellRendererComponent(
-                JList<? extends Question> list,
-                Question q,
-                int index,
-                boolean selected,
-                boolean focused) {
+        @Override public Component getListCellRendererComponent(
+                JList<? extends Question> list, Question q, int index,
+                boolean selected, boolean focused) {
+            this.question = q;
+            this.selected = selected;
+            this.focused = focused;
+            putClientProperty("html.disable", Boolean.TRUE);
+            setText(safe(q.getQuestionId()) + " " + safe(q.getDifficulty())
+                    + " " + safe(q.getQuestionText()));
+            setBackground(Color.WHITE);
+            setOpaque(true);
+            return this;
+        }
 
-            JPanel outer = new JPanel(
-                    new BorderLayout());
-
-            outer.setBackground(AdminTheme.PANEL);
-
-            outer.setBorder(
-                    BorderFactory.createEmptyBorder(
-                            3, 2, 3, 2));
-
-            JPanel card = new RoundedCard(
-                    selected
-                            ? AdminTheme.SELECTED
-                            : AdminTheme.FIELD,
-                    focused
-                            ? AdminTheme.PRIMARY
-                            : AdminTheme.BORDER);
-
-            card.setLayout(
-                    new BorderLayout(5, 3));
-
-            card.setBorder(
-                    BorderFactory.createEmptyBorder(
-                            7, 10, 7, 10));
-
-            JPanel line = new JPanel(
-                    new BorderLayout(5, 0));
-
-            line.setOpaque(false);
-
-            line.add(label(
-                    safe(q.getQuestionId()),
-                    AdminTheme.LABEL_FONT,
-                    AdminTheme.TEXT),
-                    BorderLayout.WEST);
-
-            line.add(label(
-                    safe(q.getDifficulty()),
-                    AdminTheme.LABEL_FONT,
-                    levelColor(q.getDifficulty())),
-                    BorderLayout.EAST);
-
-            card.add(line, BorderLayout.NORTH);
-
-            String snippet = safe(
-                    q.getQuestionText())
-                    .replaceAll("\\s+", " ");
-
-            if (snippet.length() > 52) {
-
-                snippet = snippet.substring(0, 49)
-                        + "...";
+        @Override protected void paintComponent(Graphics graphics) {
+            if (question == null) return;
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            g.setColor(Color.WHITE);
+            g.fillRect(0, 0, w, h);
+            g.setColor(selected ? SELECTED : FIELD);
+            g.fillRoundRect(2, 3, w - 5, h - 7, 12, 12);
+            g.setColor(selected || focused ? GameTheme.BLUE : BORDER);
+            g.drawRoundRect(2, 3, w - 6, h - 8, 12, 12);
+            if (selected) {
+                g.setColor(GameTheme.BLUE);
+                g.fillRoundRect(3, 9, 4, h - 19, 4, 4);
             }
 
-            card.add(label(
-                    snippet,
-                    AdminTheme.SMALL_FONT,
-                    AdminTheme.TEXT),
-                    BorderLayout.CENTER);
+            String level = safe(question.getDifficulty());
+            g.setFont(GameTheme.font(Font.BOLD, 12));
+            FontMetrics badgeMetrics = g.getFontMetrics();
+            int badgeWidth = Math.min(Math.max(1, w - 65),
+                    badgeMetrics.stringWidth(level) + 18);
+            int badgeX = w - badgeWidth - 13;
+            g.setColor(levelFill(level));
+            g.fillRoundRect(badgeX, 11, badgeWidth, 21, 8, 8);
+            g.setColor(levelColor(level));
+            drawClipped(g, level, badgeX + 8, 25, badgeWidth - 14);
 
-            outer.add(card, BorderLayout.CENTER);
+            g.setFont(GameTheme.font(Font.BOLD, 14));
+            g.setColor(NAVY);
+            drawClipped(g, safe(question.getQuestionId()), 13, 26, badgeX - 22);
 
-            return outer;
+            g.setFont(GameTheme.font(Font.PLAIN, 13));
+            g.setColor(NAVY);
+            String snippet = safe(question.getQuestionText()).replaceAll("\\s+", " ");
+            drawClipped(g, snippet, 13, 48, w - 27);
+            g.dispose();
+        }
+
+        private static void drawClipped(Graphics2D g, String text, int x, int y, int maxWidth) {
+            if (maxWidth <= 0) return;
+            FontMetrics fm = g.getFontMetrics();
+            if (fm.stringWidth(text) <= maxWidth) {
+                g.drawString(text, x, y);
+                return;
+            }
+            String ellipsis = "…";
+            int end = text.length();
+            while (end > 0 && fm.stringWidth(text.substring(0, end) + ellipsis) > maxWidth) {
+                end = text.offsetByCodePoints(end, -1);
+            }
+            if (fm.stringWidth(ellipsis) <= maxWidth)
+                g.drawString(text.substring(0, end) + ellipsis, x, y);
         }
     }
 
@@ -766,7 +878,7 @@ public final class QuestionManagerDialog {
     // Rounded panel component
     // ============================
 
-    private static final class RoundedCard
+    private static class RoundedCard
             extends JPanel {
 
         private final Color fill;
@@ -775,8 +887,8 @@ public final class QuestionManagerDialog {
         RoundedCard() {
 
             this(
-                    AdminTheme.PANEL,
-                    AdminTheme.BORDER);
+                    Color.WHITE,
+                    BORDER);
         }
 
         RoundedCard(Color fill, Color outline) {
@@ -852,10 +964,10 @@ public final class QuestionManagerDialog {
 
         return "<html><body style='"
                 + "font-family:sans-serif;"
-                + "font-size:12pt;"
-                + "color:" + hex(AdminTheme.TEXT) + ";"
+                + "font-size:14pt;"
+                + "color:" + hex(NAVY) + ";"
                 + "background-color:"
-                + hex(AdminTheme.PANEL)
+                + hex(Color.WHITE)
                 + ";'>";
     }
 
@@ -877,8 +989,8 @@ public final class QuestionManagerDialog {
                 new StringBuilder(htmlStart());
 
         // Question ID and difficulty
-        out.append("<p style='font-size:10pt; color:")
-                .append(hex(AdminTheme.PRIMARY))
+        out.append("<p style='font-size:12pt; color:")
+                .append(hex(GameTheme.BLUE))
                 .append(";'><b>QUESTION ")
                 .append(html(q.getQuestionId()))
                 .append("</b> &nbsp; | &nbsp; ")
@@ -889,12 +1001,12 @@ public final class QuestionManagerDialog {
                 .append("</b></p>");
 
         // Question title
-        out.append("<h2 style='font-size:16pt;'>")
+        out.append("<h2 style='font-size:19pt; margin-top:5px; margin-bottom:8px;'>")
                 .append(html(q.getQuestionText()))
                 .append("</h2>");
 
         out.append(
-                "<p style='font-size:10pt;'>"
+                "<p style='font-size:12pt; margin-top:4px; margin-bottom:4px;'>"
                 + "<b>ANSWER OPTIONS</b></p>");
 
         // Individual answer cards
@@ -907,26 +1019,26 @@ public final class QuestionManagerDialog {
 
             out.append(
                     "<table width='100%' "
-                    + "cellpadding='10' "
+                    + "cellpadding='8' "
                     + "cellspacing='0' border='0'>"
                     + "<tr><td bgcolor='")
 
                     .append(hex(correct
-                            ? AdminTheme.CORRECT_BACKGROUND
-                            : AdminTheme.FIELD))
+                            ? CORRECT_BG
+                            : FIELD))
 
                     .append("' style='border:1px solid ")
 
                     .append(hex(correct
-                            ? AdminTheme.SUCCESS
-                            : AdminTheme.BORDER))
+                            ? EASY
+                            : BORDER))
 
                     .append(";'>");
 
             if (correct) {
 
                 out.append("<b style='color:")
-                        .append(hex(AdminTheme.SUCCESS))
+                        .append(hex(EASY))
                         .append(";'>");
             }
 
@@ -943,19 +1055,20 @@ public final class QuestionManagerDialog {
             out.append("</td></tr></table>")
                     .append(
                             "<p style='margin-top:0;"
-                            + "margin-bottom:4px;"
+                            + "margin-bottom:2px;"
                             + "font-size:3pt;'>"
                             + "&nbsp;</p>");
         }
 
         // Explanation
-        out.append("<p><b>EXPLANATION</b><br>")
+        out.append("<p style='font-size:12pt; margin-top:8px; margin-bottom:4px;'><b>EXPLANATION</b></p>")
+                .append("<table width='100%' cellpadding='10' cellspacing='0' border='0'><tr><td bgcolor='#F1F5FA'>")
                 .append(html(q.getExplanation()))
-                .append("</p>");
+                .append("</td></tr></table>");
 
         // Topic and source
         out.append("<hr>")
-                .append("<p style='font-size:10pt;'>")
+                .append("<p style='font-size:12pt;'>")
                 .append("<b>Topic:</b> ")
                 .append(html(q.getTopic()))
                 .append("<br><b>Source:</b> ")

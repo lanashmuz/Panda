@@ -17,7 +17,7 @@ import java.util.Optional;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-
+import View.SurpriseDialog;
 import Model.BoardCreator;
 import Model.BoostDie;
 import Model.DiceRollOutcome;
@@ -158,6 +158,7 @@ public class GameController {
 
         boardPanel.setOnPieceSelected(
                 piece -> attemptPieceMove(piece, boardPanel));
+        boardPanel.setMovePreviewProvider(this::previewNormalMove);
 
         gameFrame.setOnBackToMainMenu(() -> {
 
@@ -487,6 +488,18 @@ public class GameController {
         dicePanel.setRollEnabled(true);
     }
 
+    /** Allows a preview only in the same normal-move phase as piece selection. */
+    private List<MovementStep> previewNormalMove(Piece piece) {
+        if (gameEnded || movementInProgress
+                || dicePanel == null || dicePanel.isRollAnimating()
+                || turnManager == null || gameState == null
+                || pieceMovement == null || !hasMovementSupport()) {
+            return List.of();
+        }
+        return pieceMovement.previewMovePath(piece, turnManager.getActivePlayer(),
+                board, gameState);
+    }
+
     private void attemptPieceMove(
             Piece piece,
             BoardPanel boardPanel) {
@@ -787,11 +800,10 @@ public class GameController {
                     previousPositions,
                     () -> {
 
-                        ExitConfirmation.showMessage(
-                                gameFrame,
-                                "Surprise! "
-                                        + surpriseOutcome.getSurpriseName(),
-                                surpriseOutcome.getMessage());
+                    	SurpriseDialog.showMessage(
+                    		    gameFrame,
+                    		    "Surprise! " + surpriseOutcome.getSurpriseName(),
+                    		    surpriseOutcome.getMessage());
 
                         processLandingChain(
                                 boardPanel,

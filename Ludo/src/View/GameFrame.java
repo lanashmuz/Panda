@@ -1,9 +1,8 @@
 package View;
-
-import java.util.Locale;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -11,546 +10,290 @@ import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
-import java.awt.RenderingHints;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.RoundRectangle2D;
+import java.awt.GridLayout;
 import java.net.URL;
-
+import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
-
-/** Design 2: game board remains a real, interactive panel. */
+import Model.SquareType;
+/** Panda Ludo Club – Game Play V2. The original Controller API is unchanged. */
 public class GameFrame extends JFrame {
-
     private static final long serialVersionUID = 1L;
-
-    private static final Color NAVY = new Color(25, 57, 112);
-
     private Runnable onBackToMainMenu;
-
-    private final BrandTitle brandTitle = new BrandTitle();
-
+    private final GamePlayPanel content;
     public GameFrame(JPanel boardPanel, JPanel sidebarPanel) {
-
         setTitle("Panda Ludo - Game Play");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-
-        URL icon = getClass().getResource(
-                "/View/Images/panda_app_icon.png");
-
-        if (icon != null) {
-            setIconImage(new ImageIcon(icon).getImage());
-        }
-
-        SkyBackground root = new SkyBackground();
-
-        root.setLayout(new BorderLayout(0, 4));
-
-        root.setBorder(
-                BorderFactory.createEmptyBorder(5, 17, 10, 17));
-
-        root.add(createHeader(icon), BorderLayout.NORTH);
-
-        JPanel columns = new JPanel(new BorderLayout(18, 0));
-
-        columns.setOpaque(false);
-
-        RoundedBoardCard boardCard = new RoundedBoardCard();
-
-        boardCard.setLayout(new BorderLayout());
-
-        boardCard.setBorder(
-                BorderFactory.createEmptyBorder(8, 10, 11, 10));
-
-        boardPanel.setOpaque(false);
-
-        boardCard.add(boardPanel, BorderLayout.CENTER);
-
-        columns.add(boardCard, BorderLayout.CENTER);
-
-        JScrollPane sidebarScroll = new JScrollPane(
-                sidebarPanel,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-
-        sidebarScroll.setBorder(null);
-        sidebarScroll.setOpaque(false);
-        sidebarScroll.getViewport().setOpaque(false);
-
-        sidebarScroll.getVerticalScrollBar()
-                .setUnitIncrement(16);
-
-        sidebarScroll.setPreferredSize(
-                new Dimension(375, 640));
-
-        columns.add(sidebarScroll, BorderLayout.EAST);
-
-        root.add(columns, BorderLayout.CENTER);
-
-        setContentPane(root);
-
-        root.addComponentListener(new ComponentAdapter() {
-
-            @Override
-            public void componentResized(ComponentEvent e) {
-
-                int desired = Math.max(
-                        302,
-                        Math.min(410, root.getWidth() * 29 / 100));
-
-                if (sidebarScroll.getPreferredSize().width
-                        != desired) {
-
-                    sidebarScroll.setPreferredSize(
-                            new Dimension(desired, 640));
-
-                    columns.revalidate();
-                }
-            }
+        URL iconUrl = getClass().getResource("/View/Images/panda_app_icon.png");
+        Image icon = iconUrl == null ? null : new ImageIcon(iconUrl).getImage();
+        if (icon != null) setIconImage(icon);
+        content = new GamePlayPanel(boardPanel, sidebarPanel, icon, () -> {
+            if (onBackToMainMenu != null) onBackToMainMenu.run();
         });
-
+        setContentPane(content);
         setMinimumSize(new Dimension(980, 650));
-
         WindowManager.prepare(this);
     }
-
-    private JPanel createHeader(URL icon) {
-
-        JPanel bar = new JPanel(new BorderLayout(12, 0));
-
-        bar.setOpaque(false);
-
-        bar.setPreferredSize(new Dimension(100, 72));
-
-        JPanel left = new JPanel(new BorderLayout());
-
-        left.setOpaque(false);
-
-        left.setPreferredSize(new Dimension(240, 72));
-
-        JButton back = new PillButton(
-                "\u2190  Back to Game Setup");
-
-        back.addActionListener(e -> {
-
-            if (onBackToMainMenu != null) {
-                onBackToMainMenu.run();
-            }
-        });
-
-        JPanel centeredBack = new JPanel(new BorderLayout());
-
-        centeredBack.setOpaque(false);
-
-        centeredBack.setBorder(
-                BorderFactory.createEmptyBorder(14, 4, 14, 0));
-
-        centeredBack.add(back);
-
-        left.add(centeredBack, BorderLayout.CENTER);
-
-        bar.add(left, BorderLayout.WEST);
-
-        bar.add(brandTitle, BorderLayout.CENTER);
-
-        JPanel right = new JPanel(new BorderLayout());
-
-        right.setOpaque(false);
-
-        right.setPreferredSize(new Dimension(240, 72));
-
-        if (icon != null) {
-
-            Image image = new ImageIcon(icon)
-                    .getImage()
-                    .getScaledInstance(
-                            62,
-                            62,
-                            Image.SCALE_SMOOTH);
-
-            JLabel panda = new JLabel(new ImageIcon(image));
-
-            panda.setHorizontalAlignment(
-                    SwingConstants.RIGHT);
-
-            panda.setBorder(
-                    BorderFactory.createEmptyBorder(
-                            0, 0, 0, 18));
-
-            right.add(panda, BorderLayout.CENTER);
-        }
-
-        bar.add(right, BorderLayout.EAST);
-
-        return bar;
-    }
-
-    /** Important: retained callback expected by GameController. */
     public void setOnBackToMainMenu(Runnable callback) {
-        this.onBackToMainMenu = callback;
+        onBackToMainMenu = callback;
     }
-
-    /** Updates the displayed game duration without changing the timer itself. */
     public void updateElapsedTime(long elapsedSeconds) {
-        brandTitle.setElapsedSeconds(Math.max(0, elapsedSeconds));
+        content.header.setElapsedSeconds(Math.max(0, elapsedSeconds));
     }
-
-    /** Updates the mode badge while preserving the shared game layout. */
     public void setDifficulty(String difficulty) {
-        brandTitle.setDifficulty(difficulty);
+        content.header.setDifficulty(difficulty);
     }
-
-    private static final class SkyBackground extends JPanel {
-
+    /** A real Swing board and sidebar, not an image of the game. */
+    static final class GamePlayPanel extends JPanel {
         private static final long serialVersionUID = 1L;
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-
-            super.paintComponent(graphics);
-
-            Graphics2D g = (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            int w = getWidth();
-            int h = getHeight();
-
-            g.setPaint(new GradientPaint(
-                    0, 0,
-                    new Color(152, 216, 252),
-                    0, h,
-                    new Color(193, 235, 255)));
-
-            g.fillRect(0, 0, w, h);
-
-            g.setColor(new Color(255, 255, 255, 52));
-
-            g.fill(new Ellipse2D.Double(
-                    -120, h * .18, 360, 275));
-
-            g.fill(new Ellipse2D.Double(
-                    w - 230, h * .60, 460, 290));
-
-            g.setColor(new Color(255, 255, 255, 38));
-
-            g.fill(new Ellipse2D.Double(
-                    w * .20, -95, 460, 190));
-
-            g.dispose();
+        final Header header;
+        private final JPanel columns = new JPanel(new BorderLayout(14, 0));
+        private final JPanel playArea = new JPanel(null);
+        private final JScrollPane sidebarScroll;
+        GamePlayPanel(JPanel boardPanel, JPanel sidebarPanel, Image icon, Runnable back) {
+            super(new BorderLayout(0, 8));
+            setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+            setPreferredSize(new Dimension(1200, 760));
+            setBackground(GameTheme.BACKGROUND);
+            header = new Header(icon, back);
+            add(header, BorderLayout.NORTH);
+            columns.setOpaque(false);
+            JPanel boardCard = new BoardCard();
+            boardCard.setLayout(new BorderLayout(0, 6));
+            boardCard.setBorder(BorderFactory.createEmptyBorder(4, 4, 6, 4));
+            boardPanel.setOpaque(false);
+            boardCard.add(boardPanel, BorderLayout.CENTER);
+            columns.add(boardCard, BorderLayout.CENTER);
+           JPanel sidebarContent = new JPanel(new BorderLayout(0, 8));
+           sidebarContent.setOpaque(false);
+           if (boardPanel instanceof BoardPanel board) {
+               JPanel legend = createLegend(board);
+               if (legend.getComponentCount() > 0) {
+                   JPanel legendCard = new JPanel(new BorderLayout(0, 5));
+                   legendCard.setBackground(Color.WHITE);
+                   legendCard.setBorder(BorderFactory.createCompoundBorder(
+                           BorderFactory.createLineBorder(GameTheme.BORDER),
+                           BorderFactory.createEmptyBorder(7, 10, 7, 10)));
+                   JLabel title = new JLabel("BOARD LEGEND");
+                   title.setFont(GameTheme.font(Font.BOLD, 14));
+                   title.setForeground(GameTheme.TEXT);
+                   legendCard.add(title, BorderLayout.NORTH);
+                   legendCard.add(legend, BorderLayout.CENTER);
+                   sidebarContent.add(legendCard, BorderLayout.NORTH);
+               }
+           }
+           sidebarContent.add(sidebarPanel, BorderLayout.CENTER);
+           sidebarScroll = new JScrollPane(sidebarContent,
+                   JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                   JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+           sidebarScroll.setBorder(null);
+            sidebarScroll.setOpaque(false);
+            sidebarScroll.getViewport().setOpaque(false);
+            sidebarScroll.getVerticalScrollBar().setUnitIncrement(16);
+            sidebarScroll.setPreferredSize(new Dimension(330, 620));
+            columns.add(sidebarScroll, BorderLayout.EAST);
+             playArea.setOpaque(false);
+            playArea.add(columns);
+            add(playArea, BorderLayout.CENTER);
         }
-    }
-
-    private static final class RoundedBoardCard extends JPanel {
-
-        private static final long serialVersionUID = 1L;
-
-        RoundedBoardCard() {
-            setOpaque(false);
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-
-            Graphics2D g = (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            int w = getWidth();
-            int h = getHeight();
-
-            g.setColor(new Color(26, 76, 131, 47));
-
-            g.fill(new RoundRectangle2D.Double(
-                    3, 6,
-                    w - 7,
-                    h - 9,
-                    35, 35));
-
-            g.setColor(new Color(252, 254, 255));
-
-            g.fill(new RoundRectangle2D.Double(
-                    2, 2,
-                    w - 6,
-                    h - 10,
-                    34, 34));
-
-            g.setColor(Color.WHITE);
-
-            g.setStroke(new BasicStroke(3));
-
-            g.draw(new RoundRectangle2D.Double(
-                    4, 4,
-                    w - 10,
-                    h - 14,
-                    32, 32));
-
-            g.dispose();
-
-            super.paintComponent(graphics);
-        }
-    }
-
-    private static final class BrandTitle extends JComponent {
-
-        private static final long serialVersionUID = 1L;
-
-        private long elapsedSeconds;
-
-        private String modeText = "EASY MODE";
-
-        void setDifficulty(String difficulty) {
-
-            modeText =
-                    difficulty.toUpperCase(Locale.ROOT)
-                            + " MODE";
-
-            repaint();
-        }
-
-        void setElapsedSeconds(long seconds) {
-
-            elapsedSeconds = seconds;
-
-            repaint();
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-
-            Graphics2D g = (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            int size = Math.max(
-                    24,
-                    Math.min(36, getWidth() / 12));
-
-            Font font = new Font(
-                    Font.SANS_SERIF,
-                    Font.BOLD,
-                    size);
-
-            g.setFont(font);
-
-            FontMetrics fm = g.getFontMetrics();
-
-            String title = "PANDA LUDO";
-
-            int x = (getWidth() - fm.stringWidth(title)) / 2;
-
-            int baseline = 34;
-
-            g.setColor(new Color(255, 255, 255, 210));
-
-            g.drawString(title, x - 2, baseline + 2);
-
-            String first = "PANDA ";
-
-            g.setColor(NAVY);
-
-            g.drawString(first, x, baseline);
-
-            x += fm.stringWidth(first);
-
-            Color[] colors = {
-                    new Color(230, 54, 65),
-                    new Color(20, 175, 91),
-                    new Color(245, 188, 22),
-                    new Color(31, 112, 227)
-            };
-
-            for (int i = 0; i < 4; i++) {
-
-                String letter = "LUDO".substring(i, i + 1);
-
-                g.setColor(colors[i]);
-
-                g.drawString(letter, x, baseline);
-
-                x += fm.stringWidth(letter);
+        @Override public void doLayout() {
+            super.doLayout();
+           int availableWidth = playArea.getWidth();
+           int availableHeight = playArea.getHeight();
+            int desired = Math.max(320, Math.min(420, availableWidth * 32 / 100));
+            if (sidebarScroll.getPreferredSize().width != desired) {
+                sidebarScroll.setPreferredSize(new Dimension(desired, 620));
             }
-
-            Font label = new Font(
-                    Font.SANS_SERIF,
-                    Font.BOLD,
-                    13);
-
-            g.setFont(label);
-
-            FontMetrics sfm = g.getFontMetrics();
-
-            // Format elapsed time as MM:SS or HH:MM:SS.
-            long hours = elapsedSeconds / 3600;
-            long minutes = (elapsedSeconds % 3600) / 60;
-            long seconds = elapsedSeconds % 60;
-
-            String duration = hours > 0
-
-                    ? String.format(
-                            "%02d:%02d:%02d",
-                            hours,
-                            minutes,
-                            seconds)
-
-                    : String.format(
-                            "%02d:%02d",
-                            minutes,
-                            seconds);
-
-            String timerText = "TIME " + duration;
-
-            // Center both badges as a single group.
-            int modeWidth = sfm.stringWidth(modeText) + 28;
-
-            int timerWidth = sfm.stringWidth(timerText) + 28;
-
-            int gap = 8;
-
-            int left = (
-                    getWidth()
-                            - modeWidth
-                            - timerWidth
-                            - gap) / 2;
-
-            // Draw the selected difficulty badge.
-            g.setColor(new Color(17, 107, 204));
-
-            g.fillRoundRect(
-                    left,
-                    42,
-                    modeWidth,
-                    24,
-                    24,
-                    24);
-
-            g.setColor(Color.WHITE);
-
-            g.drawString(
-                    modeText,
-                    left + 14,
-                    42 + (24 - sfm.getHeight()) / 2
-                            + sfm.getAscent());
-
-            // Draw the elapsed-time badge.
-            int timeX = left + modeWidth + gap;
-
-            g.setColor(new Color(245, 250, 255));
-
-            g.fillRoundRect(
-                    timeX,
-                    42,
-                    timerWidth,
-                    24,
-                    24,
-                    24);
-
-            g.setColor(new Color(90, 153, 208));
-
-            g.setStroke(new BasicStroke(1.5f));
-
-            g.drawRoundRect(
-                    timeX,
-                    42,
-                    timerWidth,
-                    24,
-                    24,
-                    24);
-
-            g.setColor(NAVY);
-
-            g.drawString(
-                    timerText,
-                    timeX + 14,
-                    42 + (24 - sfm.getHeight()) / 2
-                            + sfm.getAscent());
-
+            int groupWidth = Math.min(availableWidth, availableHeight + desired + 14);
+            columns.setBounds((availableWidth - groupWidth) / 2, 0, groupWidth, availableHeight);
+            columns.doLayout();
+       }
+       @Override protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6), getWidth(), getHeight(), GameTheme.BACKGROUND));
+            g.fillRect(0, 0, getWidth(), getHeight());
             g.dispose();
         }
     }
-
-    private static final class PillButton extends JButton {
-
-        private static final long serialVersionUID = 1L;
-
-        PillButton(String text) {
-
-            super(text);
-
-            setFont(
-                    new Font(Font.SANS_SERIF, Font.BOLD, 15));
-
-            setForeground(NAVY);
-
-            setBorderPainted(false);
-            setContentAreaFilled(false);
-            setFocusPainted(false);
-
-            setCursor(new java.awt.Cursor(
-                    java.awt.Cursor.HAND_CURSOR));
+    private static JPanel createLegend(BoardPanel board) {
+        JPanel panel = new JPanel(new GridLayout(0, 3, 5, 4));
+        panel.setOpaque(false);
+        panel.setBorder(BorderFactory.createEmptyBorder(3, 0, 1, 0));
+        SquareType[] types = {SquareType.SAFE, SquareType.QUESTION_EASY,
+                SquareType.QUESTION_MEDIUM, SquareType.QUESTION_HARD, SquareType.SURPRISE};
+        String[] symbols = {"★", "?", "?", "?", "!"};
+        String[] labels = {"Safe", "Easy Q", "Medium Q", "Hard Q", "Surprise"};
+        for (int i = 0; i < types.length; i++) {
+            if (!board.hasSquareType(types[i])) continue;
+            final Color tint = BoardPanel.squareBackground(types[i]);
+            final String symbol = symbols[i];
+            JLabel label = new JLabel(labels[i], SwingConstants.LEFT);
+            label.setFont(GameTheme.font(Font.BOLD, 12));
+            label.setForeground(GameTheme.TEXT);
+            label.setIcon(new javax.swing.Icon() {
+                @Override public int getIconWidth() { return 21; }
+                @Override public int getIconHeight() { return 21; }
+                @Override public void paintIcon(java.awt.Component c, Graphics graphics, int x, int y) {
+                    Graphics2D g = (Graphics2D) graphics.create();
+                    GameTheme.configure(g);
+                    g.setColor(tint);
+                    g.fillRoundRect(x, y, 21, 21, 5, 5);
+                    g.setColor(GameTheme.BORDER);
+                    g.drawRoundRect(x, y, 20, 20, 5, 5);
+                    g.setFont(GameTheme.font(Font.BOLD, 13));
+                    g.setColor(GameTheme.TEXT);
+                    FontMetrics fm = g.getFontMetrics();
+                    g.drawString(symbol, x + (21 - fm.stringWidth(symbol)) / 2,
+                            y + (21 + fm.getAscent() - fm.getDescent()) / 2);
+                    g.dispose();
+                }
+            });
+            label.setIconTextGap(4);
+            label.setToolTipText(switch (types[i]) {
+                case QUESTION_EASY -> "Easy question";
+                case QUESTION_MEDIUM -> "Medium question";
+                case QUESTION_HARD -> "Hard question";
+                case SAFE -> "Safe square";
+                default -> "Surprise square";
+            });
+            panel.add(label);
         }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-
-            Graphics2D g = (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            int w = getWidth();
-            int h = getHeight();
-
-            g.setColor(new Color(29, 84, 130, 42));
-
-            g.fillRoundRect(
-                    4, 6,
-                    w - 8,
-                    h - 8,
-                    h, h);
-
-            g.setPaint(new GradientPaint(
-                    0, 0, Color.WHITE,
-                    0, h,
-                    getModel().isRollover()
-                            ? new Color(210, 232, 250)
-                            : new Color(232, 245, 255)));
-
-            g.fillRoundRect(
-                    2, 1,
-                    w - 6,
-                    h - 9,
-                    h, h);
-
-            g.setColor(new Color(177, 211, 239));
-
-            g.setStroke(new BasicStroke(2));
-
-            g.drawRoundRect(
-                    2, 1,
-                    w - 6,
-                    h - 9,
-                    h, h);
-
-            g.dispose();
-
+        return panel;
+    }
+    private static final class BoardCard extends JPanel {
+        private static final long serialVersionUID = 1L;
+        BoardCard() { setOpaque(false); }
+        @Override protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            g.setColor(new Color(20, 44, 76, 21));
+            g.fillRoundRect(1, 3, w - 2, h - 3, 20, 20);
+            g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, new Color(0x10263F)));
+            g.fillRoundRect(0, 0, w - 1, h - 4, 20, 20);
+            g.setColor(new Color(0x2B4767));
+            g.drawRoundRect(0, 0, w - 1, h - 4, 20, 20);
+            g.dispose();
+        }
+    }
+    static final class Header extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private final Image icon;
+        private final JButton backButton = new BackButton();
+        private String modeText = "EASY MODE";
+        private Color modeColor = GameTheme.GREEN;
+        private long elapsedSeconds;
+        Header(Image icon, Runnable back) {
+            this.icon = icon;
+            setOpaque(false);
+            setLayout(null);
+            setPreferredSize(new Dimension(200, 56));
+            backButton.addActionListener(e -> back.run());
+            add(backButton);
+        }
+        void setDifficulty(String difficulty) {
+            modeText = difficulty.toUpperCase(Locale.ROOT) + " MODE";
+            modeColor = switch (difficulty.toUpperCase(Locale.ROOT)) {
+                case "HARD" -> GameTheme.RED;
+                case "MEDIUM" -> GameTheme.BLUE;
+                default -> GameTheme.GREEN;
+            };
+            repaint();
+        }
+        void setElapsedSeconds(long seconds) {
+            elapsedSeconds = seconds;
+            repaint();
+        }
+        @Override public void doLayout() {
+            backButton.setBounds(13, 8, 204, 36);
+        }
+        @Override protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth();
+            g.setColor(GameTheme.NAVY);
+            g.fillRoundRect(0, 0, w, 56, 16, 16);
+            g.fillRect(0, 30, w, 26);
+            g.setColor(Color.WHITE);
+            g.setFont(GameTheme.font(Font.BOLD, 23));
+            String brand = "PANDA LUDO";
+            int iconSpace = icon == null ? 0 : 43;
+            int brandX = (w - g.getFontMetrics().stringWidth(brand) - iconSpace) / 2;
+            if (icon != null) g.drawImage(icon, brandX, 10, 34, 34, this);
+            g.drawString(brand, brandX + iconSpace, 35);
+            for (int i = 0; i < 4; i++) {
+                g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                int start = w * i / 4, end = w * (i + 1) / 4;
+                g.fillRect(start, 51, end - start, 5);
+            }
+            long hours = elapsedSeconds / 3600;
+            long minutes = elapsedSeconds % 3600 / 60;
+            long seconds = elapsedSeconds % 60;
+            String duration = hours > 0
+                    ? String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds)
+                    : String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
+            String timerText = "TIME  " + duration;
+            g.setFont(GameTheme.font(Font.BOLD, 13));
+            FontMetrics fm = g.getFontMetrics();
+            int modeW = fm.stringWidth(modeText) + 26;
+            int timerW = fm.stringWidth(timerText) + 24;
+            int groupW = modeW + 8 + timerW;
+            int left = w - groupW - 15;
+            g.setColor(modeColor);
+            g.fillRoundRect(left, 12, modeW, 28, 9, 9);
+            g.setColor(Color.WHITE);
+            g.drawString(modeText, left + 13, 12 + (28 + fm.getAscent() - fm.getDescent()) / 2);
+            int tx = left + modeW + 8;
+            g.setColor(new Color(0x294867));
+            g.fillRoundRect(tx, 12, timerW, 28, 9, 9);
+            g.setColor(new Color(0x52718F));
+            g.drawRoundRect(tx, 12, timerW, 28, 9, 9);
+            g.setColor(Color.WHITE);
+            g.drawString(timerText, tx + 12, 12 + (28 + fm.getAscent() - fm.getDescent()) / 2);
+            g.dispose();
+        }
+    }
+    private static final class BackButton extends JButton {
+        private static final long serialVersionUID = 1L;
+        BackButton() {
+            super("Back to Game Setup");
+            setOpaque(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setFont(GameTheme.font(Font.BOLD, 14));
+        }
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            if (getModel().isRollover() || getModel().isPressed()) {
+               g.setColor(new Color(0x294867));
+               g.fillRoundRect(0, 0, w - 1, h - 1, 9, 9);
+           }
+           g.setFont(getFont());
+            g.setColor(Color.WHITE);
+            FontMetrics fm = g.getFontMetrics();
+            int x = (w - fm.stringWidth(getText())) / 2 + 8;
+            int y = h / 2;
+            g.drawString(getText(), x, (h + fm.getAscent() - fm.getDescent()) / 2);
+            g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawLine(x - 19, y, x - 9, y);
+            g.drawLine(x - 19, y, x - 14, y - 5);
+            g.drawLine(x - 19, y, x - 14, y + 5);
+            if (hasFocus()) g.drawLine(x, y + fm.getDescent() + 4, x + fm.stringWidth(getText()), y + fm.getDescent() + 4);
+            g.dispose();
         }
     }
 }
