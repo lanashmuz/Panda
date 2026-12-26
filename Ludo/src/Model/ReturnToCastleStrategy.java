@@ -10,6 +10,11 @@ public class ReturnToCastleStrategy implements SurpriseStrategy {
     public String getName() {
         return "Return to Castle";
     }
+    
+    @Override
+    public String getPreview(SurpriseContext context) {
+        return "Your panda will return to its castle.";
+    }
 
     @Override
     public SurpriseOutcome execute(SurpriseContext context) {

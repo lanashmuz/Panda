@@ -26,6 +26,13 @@ public interface SurpriseStrategy {
      * Returns the display name of this surprise effect.
      */
     String getName();
+    
+    // Describe the surprise before applying its effect.
+    default String getPreview(SurpriseContext context) {
+        return "Continue to apply this surprise.";
+    }
+    
+    
 
     /**
      * Executes the surprise effect using the provided game context.

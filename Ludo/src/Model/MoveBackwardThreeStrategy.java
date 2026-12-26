@@ -12,6 +12,12 @@ public class MoveBackwardThreeStrategy implements SurpriseStrategy {
     public String getName() {
         return "Move Back 3 Steps";
     }
+    
+    @Override
+    public String getPreview(SurpriseContext context) {
+        return "Your panda will move back up to "
+                + BACKWARD_STEPS + " steps.";
+    }
 
     @Override
     public SurpriseOutcome execute(SurpriseContext context) {

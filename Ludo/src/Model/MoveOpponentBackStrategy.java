@@ -12,6 +12,12 @@ public class MoveOpponentBackStrategy implements SurpriseStrategy {
     public String getName() {
         return "Push Opponent Back";
     }
+    
+    @Override
+    public String getPreview(SurpriseContext context) {
+        return "Roll a die, then choose an eligible "
+                + "opponent's panda to move back 1-3 steps.";
+    }
 
     @Override
     public SurpriseOutcome execute(SurpriseContext context) {
