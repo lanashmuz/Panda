@@ -11,6 +11,13 @@ public class LoseNextTurnStrategy implements SurpriseStrategy {
     public String getName() {
         return "Lose Next Turn";
     }
+    
+    @Override
+    public String getPreview(SurpriseContext context) {
+        return context.isImmediateExtraTurnEntitled()
+                ? "You lose the bonus roll from rolling a 6."
+                : "You will skip your next turn.";
+    }
 
     @Override
     public SurpriseOutcome execute(SurpriseContext context) {

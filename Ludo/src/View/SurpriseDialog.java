@@ -6,8 +6,7 @@ import java.net.URL;
 import javax.swing.*;
 import javax.swing.text.*;
 import java.util.Locale;
-/** A visual reveal for a surprise that the game has already resolved. */
-public final class SurpriseDialog extends JDialog {
+/** Displays a surprise before its effect is applied. */public final class SurpriseDialog extends JDialog {
     private static final long serialVersionUID = 1L;
     private static final Color PURPLE = new Color(0x7245AE);
     private static final Color LAVENDER = new Color(0xF5EFFE);

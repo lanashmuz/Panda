@@ -10,6 +10,11 @@ public class MoveToFinishStrategy implements SurpriseStrategy {
     public String getName() {
         return "Instant Finish";
     }
+    
+    @Override
+    public String getPreview(SurpriseContext context) {
+        return "Your panda will go straight to the finish!";
+    }
 
     @Override
     public SurpriseOutcome execute(SurpriseContext context) {

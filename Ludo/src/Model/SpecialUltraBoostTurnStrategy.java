@@ -11,6 +11,12 @@ public class SpecialUltraBoostTurnStrategy implements SurpriseStrategy {
     public String getName() {
         return "Special UltraBoost Turn";
     }
+    
+    @Override
+    public String getPreview(SurpriseContext context) {
+        return "You get an extra turn with the Steps "
+                + "and UltraBoost dice!";
+    }
 
     @Override
     public SurpriseOutcome execute(SurpriseContext context) {

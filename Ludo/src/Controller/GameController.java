@@ -43,6 +43,7 @@ import Model.SurpriseContext;
 import Model.SurpriseManager;
 import Model.SurpriseOutcome;
 import Model.UltraBoostDie;
+import Model.SurpriseStrategy;
 
 import View.BoardPanel;
 import View.DicePanel;
@@ -729,12 +730,23 @@ public class GameController {
                             pieces,
                             boardPanel));
 
+            // Select a surprise without executing it.
+            SurpriseStrategy surprise =
+                    surpriseManager.selectStrategy();
+
+            // Reveal the surprise before applying its effect.
+            SurpriseDialog.showMessage(
+                    gameFrame,
+                    "Surprise! " + surprise.getName(),
+                    surprise.getPreview(context));
+
             // Save positions before executing the surprise.
             Map<Piece, MovementStep> previousPositions =
                     boardPanel.capturePiecePositions();
 
+            // Execute the selected surprise after the dialog closes.
             SurpriseOutcome surpriseOutcome =
-                    surpriseManager.triggerRandomSurprise(context);
+                    surprise.execute(context);
 
             String updatedStatusNote = surpriseStatusNote
                     + " [" + surpriseOutcome.getSurpriseName()
@@ -798,23 +810,15 @@ public class GameController {
                     animatedPiece,
                     movementPath,
                     previousPositions,
-                    () -> {
-
-                    	SurpriseDialog.showMessage(
-                    		    gameFrame,
-                    		    "Surprise! " + surpriseOutcome.getSurpriseName(),
-                    		    surpriseOutcome.getMessage());
-
-                        processLandingChain(
-                                boardPanel,
-                                activePlayer,
-                                usedStepsResult,
-                                wasSpecialUltraBoost,
-                                animatedPiece,
-                                animatedPlayer,
-                                nextLanding,
-                                updatedStatusNote);
-                    });
+                    () -> processLandingChain(
+                            boardPanel,
+                            activePlayer,
+                            usedStepsResult,
+                            wasSpecialUltraBoost,
+                            animatedPiece,
+                            animatedPlayer,
+                            nextLanding,
+                            updatedStatusNote));
 
             return;
         }
