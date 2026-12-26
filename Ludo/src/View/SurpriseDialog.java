@@ -6,15 +6,20 @@ import java.net.URL;
 import javax.swing.*;
 import javax.swing.text.*;
 import java.util.Locale;
-/** Displays a surprise before its effect is applied. */public final class SurpriseDialog extends JDialog {
+/** Displays a surprise before its effect is applied. */
+public final class SurpriseDialog extends JDialog {
     private static final long serialVersionUID = 1L;
-    private static final Color PURPLE = new Color(0x7245AE);
-    private static final Color LAVENDER = new Color(0xF5EFFE);
-    private static final Color PAPER = new Color(0xFFFCF7);
-    private static final Color PAPER_BORDER = new Color(0xD5BDEC);
-    private static final Color GIFT = new Color(0x9865D5);
-    private static final Color GIFT_LIGHT = new Color(0xC1A0EB);
+    private static final Color MIDNIGHT = new Color(0x0B1832);
+    private static final Color NAVY = new Color(0x142C4C);
+    private static final Color TEAL = new Color(0x2ABCB6);
+    private static final Color PAPER = new Color(0xFFFCF2);
+    private static final Color PAPER_BORDER = new Color(0xD9B773);
     private static final Color GOLD = new Color(0xF2C75D);
+    private static final Color INK = new Color(0x233E65);
+    private static final Color[] GIFT_COLORS = {
+            new Color(0x275B9C), new Color(0xBE8222), new Color(0x118B93)
+    };
+    private static final String[] GIFT_NAMES = {"Blue", "Gold", "Teal"};
     private final RevealPanel revealPanel;
     private SurpriseDialog(Window owner, String title, String message) {
         super(owner, "Panda Ludo - Surprise", Dialog.ModalityType.APPLICATION_MODAL);
@@ -24,9 +29,9 @@ import java.util.Locale;
             @Override protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
-                g.setColor(GameTheme.BACKGROUND);
+                g.setColor(MIDNIGHT);
                 g.fillRoundRect(0, 0, getWidth(), getHeight(), 28, 28);
-                g.setColor(GameTheme.BORDER);
+                g.setColor(PAPER_BORDER);
                 g.drawRoundRect(0, 0, getWidth()-1, getHeight()-1, 28, 28);
                 g.dispose();
             }
@@ -97,7 +102,7 @@ import java.util.Locale;
             }
         };
         header.setOpaque(false);
-        header.setPreferredSize(new Dimension(590, 56));
+        header.setPreferredSize(new Dimension(620, 56));
         JLabel brand = new JLabel("PANDA LUDO", SwingConstants.CENTER);
         brand.setFont(GameTheme.font(Font.BOLD, 21));
         brand.setForeground(Color.WHITE);
@@ -125,75 +130,128 @@ import java.util.Locale;
     }
     private static final class RevealPanel extends JPanel {
         private static final long serialVersionUID = 1L;
-        private static final int W = 590, H = 280;
-        private static final double NOTE_X = 218, NOTE_Y = 62, NOTE_W = 354, NOTE_H = 151;
-        private final JLabel heading = new JLabel("Surprise!", SwingConstants.CENTER);
-        private final JLabel hint = new JLabel("Click the gift to reveal your surprise", SwingConstants.CENTER);
-        private final JButton giftButton = new JButton();
-        private final JButton continueButton = new PurpleButton("Continue Game");
+        private static final int W = 620, H = 350;
+        private static final double NOTE_X = 220, NOTE_Y = 62, NOTE_W = 380, NOTE_H = 216;
+        private static final int[] GIFT_X = {64, 246, 428};
+        private static final int GIFT_Y = 181;
+        private final JLabel heading = new JLabel("Choose a gift", SwingConstants.CENTER);
+        private final JLabel hint = new JLabel("Pick one mystery gift to reveal your surprise", SwingConstants.CENTER);
+        private final JButton[] giftButtons = new JButton[GIFT_X.length];
+        private final JButton continueButton = new ContinueButton("Continue Game");
         private final NotePanel note;
         private final Runnable onRevealed;
+        private final int reaction;
         private Timer timer;
+        private Timer hoverTimer;
         private double progress;
+        private int selectedGift = -1;
+        private long hoverStart;
         private boolean revealed;
+
         RevealPanel(String title, String message, Runnable onContinue, Runnable onRevealed) {
             this.onRevealed = onRevealed;
+            this.reaction = surpriseReaction(title);
             setOpaque(false);
             setLayout(null);
             setPreferredSize(new Dimension(W, H));
-            heading.setForeground(PURPLE);
+            heading.setForeground(GOLD);
             heading.setFont(GameTheme.font(Font.BOLD, 30));
             add(heading);
-            hint.setForeground(GameTheme.MUTED);
-            hint.setFont(GameTheme.font(Font.BOLD, 15));
+            hint.setForeground(new Color(0xC5D4E8));
+            hint.setFont(GameTheme.font(Font.PLAIN, 15));
             add(hint);
-            giftButton.setOpaque(false);
-            giftButton.setContentAreaFilled(false);
-            giftButton.setBorderPainted(false);
-            giftButton.setFocusPainted(false);
-            giftButton.setRolloverEnabled(true);
-            giftButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            giftButton.setToolTipText("Open surprise gift");
-            giftButton.getAccessibleContext().setAccessibleName("Open surprise gift");
-            giftButton.addActionListener(e -> beginReveal());
-            giftButton.getModel().addChangeListener(e -> repaint());
-            giftButton.addFocusListener(new FocusAdapter() {
-                @Override public void focusGained(FocusEvent e) { repaint(); }
-                @Override public void focusLost(FocusEvent e) { repaint(); }
-            });
-            add(giftButton);
-            continueButton.addActionListener(e -> onContinue.run());
+
+            for (int i = 0; i < giftButtons.length; i++) {
+                final int index = i;
+                JButton button = new JButton();
+                giftButtons[i] = button;
+                button.setOpaque(false);
+                button.setContentAreaFilled(false);
+                button.setBorderPainted(false);
+                button.setFocusPainted(false);
+                button.setRolloverEnabled(true);
+                button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                String name = "Open " + GIFT_NAMES[i].toLowerCase(Locale.ROOT) + " surprise gift";
+                button.setToolTipText(name);
+                button.getAccessibleContext().setAccessibleName(name);
+                button.addActionListener(e -> beginReveal(index));
+                button.addMouseListener(new MouseAdapter() {
+                    @Override public void mouseEntered(MouseEvent e) { startHoverAnimation(); }
+                    @Override public void mouseExited(MouseEvent e) { repaint(); }
+                });
+                button.getModel().addChangeListener(e -> repaint());
+                button.addFocusListener(new FocusAdapter() {
+                    @Override public void focusGained(FocusEvent e) { repaint(); }
+                    @Override public void focusLost(FocusEvent e) { repaint(); }
+                });
+                add(button);
+            }
+
             note = new NotePanel(title, message);
             note.setVisible(false);
             add(note);
+            continueButton.addActionListener(e -> onContinue.run());
             continueButton.setVisible(false);
             add(continueButton);
         }
+
         boolean isRevealed() { return revealed; }
-        void focusGift() { giftButton.requestFocusInWindow(); }
-        void stopAnimation() { if (timer != null) timer.stop(); }
-        private void beginReveal() {
-            if (timer != null || revealed) return;
-            giftButton.setVisible(false);
+        void focusGift() { giftButtons[0].requestFocusInWindow(); }
+
+        void stopAnimation() {
+            if (timer != null) timer.stop();
+            if (hoverTimer != null) hoverTimer.stop();
+        }
+
+        private void startHoverAnimation() {
+            if (selectedGift >= 0) return;
+            hoverStart = System.nanoTime();
+            if (hoverTimer == null) {
+                hoverTimer = new Timer(16, e -> {
+                    boolean hovering = false;
+                    for (JButton button : giftButtons) {
+                        hovering |= button.getModel().isRollover();
+                    }
+                    if (!hovering || selectedGift >= 0) hoverTimer.stop();
+                    repaint();
+                });
+            }
+            hoverTimer.restart();
+        }
+
+        private void beginReveal(int index) {
+            // The controller has already selected the outcome. The gift is only its reveal.
+            if (selectedGift >= 0 || index < 0 || index >= giftButtons.length) return;
+            selectedGift = index;
+            if (hoverTimer != null) hoverTimer.stop();
+            for (JButton button : giftButtons) {
+                button.setEnabled(false);
+                button.setVisible(false);
+            }
             hint.setVisible(false);
+            heading.setText("Surprise!");
             long begin = System.nanoTime();
             timer = new Timer(16, e -> {
                 double elapsed = (System.nanoTime() - begin) / 1_000_000.0;
-                progress = Math.min(1.0, elapsed / 720.0);
+                progress = Math.min(1.0, elapsed / 1050.0);
                 if (progress >= 1.0) {
                     timer.stop();
                     timer = null;
                     revealed = true;
+                    heading.setText("Your Surprise");
                     note.setVisible(true);
                     continueButton.setVisible(true);
                     doLayout();
+                    note.doLayout();
                     onRevealed.run();
                     SwingUtilities.invokeLater(() -> continueButton.requestFocusInWindow());
                 }
                 repaint();
             });
             timer.start();
+            repaint();
         }
+
         private double scale() {
             return Math.max(0.01, Math.min(getWidth() / (double) W, getHeight() / (double) H));
         }
@@ -204,59 +262,104 @@ import java.util.Locale;
             return new Rectangle((int) Math.round(offsetX() + x * s), (int) Math.round(offsetY() + y * s),
                     Math.max(1, (int) Math.round(w * s)), Math.max(1, (int) Math.round(h * s)));
         }
+
         @Override public void doLayout() {
-            heading.setBounds(bounds(0, 7, W, 42));
-            hint.setBounds(bounds(10, 246, W-20, 28));
-            giftButton.setBounds(bounds(245, 164, 104, 73));
+            heading.setBounds(bounds(0, 5, W, 48));
+            hint.setBounds(bounds(10, 314, W-20, 27));
+            for (int i = 0; i < giftButtons.length; i++) {
+                giftButtons[i].setBounds(bounds(GIFT_X[i]-8, GIFT_Y-14, 144, 143));
+            }
             note.setBounds(bounds(NOTE_X, NOTE_Y, NOTE_W, NOTE_H));
-            continueButton.setBounds(bounds(NOTE_X + 29, 224, NOTE_W - 58, 43));
+            continueButton.setBounds(bounds(NOTE_X + 49, 292, NOTE_W - 98, 43));
             continueButton.setFont(GameTheme.font(Font.BOLD, (float)(16 * Math.min(1.2, scale()))));
             heading.setFont(GameTheme.font(Font.BOLD, (float)(30 * Math.min(1.2, scale()))));
-            hint.setFont(GameTheme.font(Font.BOLD, (float)(15 * Math.min(1.2, scale()))));
+            hint.setFont(GameTheme.font(Font.PLAIN, (float)(15 * Math.min(1.2, scale()))));
         }
+
         @Override protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             g.translate(offsetX(), offsetY());
             g.scale(scale(), scale());
-            g.setPaint(new GradientPaint(0, 0, new Color(0xFCF9FF), W, H, LAVENDER));
+            g.setPaint(new GradientPaint(0, 0, NAVY, W, H, MIDNIGHT));
             g.fillRoundRect(0, 0, W, H, 24, 24);
-            g.setColor(new Color(0xE5D6F8));
+            g.setColor(new Color(0x506786));
             g.drawRoundRect(0, 0, W-1, H-1, 24, 24);
-            double p = progress * progress * (3 - 2 * progress);
-            double pandaScale = lerp(.91, 1.0, p);
-            double pandaX = lerp(204, 13, p);
-            double pandaY = lerp(47, 53, p);
-            drawSparkle(g, lerp(190, 27, p), 91, 8, GOLD);
-            drawSparkle(g, lerp(401, 199, p), 72, 10, GIFT_LIGHT);
-            drawSparkle(g, lerp(168, 20, p), 210, 5, GIFT_LIGHT);
-            drawSparkle(g, lerp(416, 199, p), 235, 7, GOLD);
-            Graphics2D art = (Graphics2D) g.create();
-            art.translate(pandaX, pandaY);
-            art.scale(pandaScale, pandaScale);
-            drawPandaWithGift(art, p, giftButton.getModel().isRollover(), giftButton.hasFocus());
-            art.dispose();
-            if (progress > 0 && !revealed) {
-                // The small folded note emerges from the gift and expands into a card.
-                double x = lerp(pandaX + 78 * pandaScale, NOTE_X, p);
-                double y = lerp(pandaY + 140 * pandaScale, NOTE_Y, p);
-                double w = lerp(42, NOTE_W, p);
-                double h = lerp(48, NOTE_H, p);
-                Graphics2D paper = (Graphics2D) g.create();
-                paper.translate(x, y);
-                paintPaper(paper, w, h);
-                paper.dispose();
-                g.setColor(new Color(0xD9C9EB));
-                for (int i = 0; i < 3; i++) {
-                    double lineY = y + h * (.32 + .13 * i);
-                    g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    g.draw(new Line2D.Double(x+w*.2, lineY, x+w*(i==2?.60:.8), lineY));
+
+            double slide = smooth(progress / .38);
+            double open = smooth((progress - .35) / .40);
+            double noteProgress = smooth((progress - .60) / .40);
+            double pandaX = lerp(210, 9, slide);
+            double pandaY = lerp(52, 62, slide);
+            drawSparkle(g, lerp(188, 26, slide), 113, 8, GOLD);
+            drawSparkle(g, lerp(433, 185, slide), 94, 9, TEAL);
+            drawSparkle(g, lerp(165, 24, slide), 158, 5, TEAL);
+            drawSparkle(g, lerp(455, 186, slide), 146, 5, GOLD);
+
+            Graphics2D panda = (Graphics2D) g.create();
+            panda.translate(pandaX, pandaY);
+            drawPanda(panda, open > .55 ? reaction : 0);
+            panda.dispose();
+
+            for (int i = 0; i < giftButtons.length; i++) {
+                if (i == selectedGift) continue;
+                double alpha = selectedGift == -1 ? 1 : 1 - smooth(progress / .25);
+                if (alpha <= 0) continue;
+                Graphics2D gift = (Graphics2D) g.create();
+                gift.setComposite(AlphaComposite.SrcOver.derive((float) alpha));
+                gift.translate(GIFT_X[i], GIFT_Y);
+                boolean hover = selectedGift == -1 && giftButtons[i].getModel().isRollover();
+                boolean focus = selectedGift == -1 && giftButtons[i].hasFocus();
+                if (hover) {
+                    double wave = (System.nanoTime() - hoverStart) / 1_000_000.0 / 160;
+                    gift.translate(0, -5);
+                    gift.rotate(Math.sin(wave) * .035, 64, 92);
+                }
+                drawGift(gift, GIFT_COLORS[i], 0, hover || focus);
+                gift.dispose();
+            }
+
+            if (selectedGift >= 0) {
+                double giftX = lerp(GIFT_X[selectedGift], 45, slide);
+                double giftY = lerp(GIFT_Y, 207, slide);
+                Graphics2D gift = (Graphics2D) g.create();
+                gift.translate(giftX, giftY);
+                drawGift(gift, GIFT_COLORS[selectedGift], open, true);
+                gift.dispose();
+                if (open > 0) {
+                    Color effectColor = reaction < 0 ? new Color(0xFF989C) : GOLD;
+                    for (int i = 0; i < 8; i++) {
+                        double angle = Math.PI * (1.05 + .9 * i / 7.0);
+                        double distance = 14 + open * (35 + 12 * (i % 3));
+                        drawSparkle(g, giftX + 64 + Math.cos(angle) * distance,
+                                giftY + 27 + Math.sin(angle) * distance,
+                                3 + i % 3, effectColor);
+                    }
+                }
+                if (noteProgress > 0 && !revealed) {
+                    double x = lerp(giftX + 40, NOTE_X, noteProgress);
+                    double y = lerp(giftY + 10, NOTE_Y, noteProgress);
+                    double w = lerp(48, NOTE_W, noteProgress);
+                    double h = lerp(52, NOTE_H, noteProgress);
+                    Graphics2D paper = (Graphics2D) g.create();
+                    paper.translate(x, y);
+                    paintPaper(paper, w, h);
+                    paper.dispose();
                 }
             }
             g.dispose();
         }
     }
+
+    /** The reaction describes the preview, not the eventual success of the move. */
+    private static int surpriseReaction(String title) {
+        String key = title.toLowerCase(Locale.ROOT);
+        if (key.contains("opponent") || key.contains("finish") || key.contains("boost")) return 1;
+        if (key.contains("back") || key.contains("castle") || key.contains("lose") || key.contains("skip")) return -1;
+        return 0;
+    }
+
     /** The revealed note is independent of the Continue button. */
     private static final class NotePanel extends JPanel {
         private static final long serialVersionUID = 1L;
@@ -288,16 +391,16 @@ import java.util.Locale;
             add(scroll);
         }
         @Override public void doLayout() {
-            double scale = Math.min(getWidth() / 354.0, getHeight() / 151.0);
+            double scale = Math.min(getWidth() / 380.0, getHeight() / 216.0);
             int side = Math.max(1, (int) Math.round(16 * scale));
-            int top = (int) Math.round(43 * scale);
-            int bottom = (int) Math.round(7 * scale);
+            int top = (int) Math.round(65 * scale);
+            int bottom = (int) Math.round(16 * scale);
             scroll.setBounds(side, top, Math.max(1, getWidth() - side * 2),
                     Math.max(1, getHeight() - top - bottom));
-            int titleSize = Math.max(1, (int) Math.round(21 * scale));
+            int titleSize = Math.max(1, (int) Math.round(23 * scale));
             if (lastFontSize != titleSize) {
                 lastFontSize = titleSize;
-                applyTextStyles(titleSize, Math.max(1, (int) Math.round(15 * scale)));
+                applyTextStyles(titleSize, Math.max(1, (int) Math.round(17 * scale)));
             }
         }
         private void applyTextStyles(int titleSize, int messageSize) {
@@ -306,7 +409,7 @@ import java.util.Locale;
             StyleConstants.setFontFamily(titleStyle, Font.SANS_SERIF);
             StyleConstants.setFontSize(titleStyle, titleSize);
             StyleConstants.setBold(titleStyle, true);
-            StyleConstants.setForeground(titleStyle, new Color(0x532D8F));
+            StyleConstants.setForeground(titleStyle, INK);
             StyleConstants.setAlignment(titleStyle, StyleConstants.ALIGN_CENTER);
             StyleConstants.setSpaceBelow(titleStyle, Math.max(2, titleSize * .33f));
             doc.setCharacterAttributes(0, titleLength, titleStyle, true);
@@ -324,8 +427,8 @@ import java.util.Locale;
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             paintPaper(g, getWidth(), getHeight());
-            double scale = Math.min(getWidth() / 354.0, getHeight() / 151.0);
-            g.translate(getWidth() / 2.0, 26 * scale);
+            double scale = Math.min(getWidth() / 380.0, getHeight() / 216.0);
+            g.translate(getWidth() / 2.0, 38 * scale);
             g.scale(scale, scale);
             drawSurpriseIcon(g, title);
             g.dispose();
@@ -362,7 +465,7 @@ import java.util.Locale;
         flap.quadTo(width - fold + 5, fold, width - fold + 10, fold);
         flap.lineTo(width, fold);
         flap.closePath();
-        g.setColor(new Color(0xF0E7FA));
+        g.setColor(new Color(0xF5E5BC));
         g.fill(flap);
         g.setColor(PAPER_BORDER);
         g.draw(flap);
@@ -370,7 +473,7 @@ import java.util.Locale;
     /** Icons are drawn in Java2D, so no emoji fonts or new assets are needed. */
     private static void drawSurpriseIcon(Graphics2D g, String title) {
         String key = title.toLowerCase(Locale.ROOT);
-        g.setColor(PURPLE);
+        g.setColor(surpriseReaction(title) < 0 ? new Color(0xB94E59) : new Color(0x147F83));
         g.setStroke(new BasicStroke(3.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         if (key.contains("back")) {
             Path2D arrow = new Path2D.Double();
@@ -412,15 +515,15 @@ import java.util.Locale;
             bolt.closePath();
             g.fill(bolt);
         } else {
-            drawSparkle(g, 0, 0, 14, PURPLE);
+            drawSparkle(g, 0, 0, 14, INK);
         }
     }
-    private static final class PurpleButton extends JButton {
+    private static final class ContinueButton extends JButton {
         private static final long serialVersionUID = 1L;
-        PurpleButton(String text) {
+        ContinueButton(String text) {
             super(text);
             setFont(GameTheme.font(Font.BOLD, 15));
-            setForeground(Color.WHITE);
+            setForeground(MIDNIGHT);
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
@@ -437,13 +540,12 @@ import java.util.Locale;
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
-            g.setColor(GameTheme.shade(PURPLE, .72));
+            g.setColor(new Color(0x9E6D1D));
             g.fillRoundRect(0, 3, w, h-3, 12, 12);
-            g.setColor(getModel().isPressed() ? GameTheme.shade(PURPLE, .85)
-                    : getModel().isRollover() ? new Color(0x8556BF)
-                    : hasFocus() ? new Color(0x794AB5) : PURPLE);
+            g.setColor(getModel().isPressed() ? new Color(0xD7A941)
+                    : getModel().isRollover() || hasFocus() ? new Color(0xFFE195) : GOLD);
             g.fillRoundRect(0, 0, w, h-4, 12, 12);
-            g.setColor(Color.WHITE);
+            g.setColor(MIDNIGHT);
             g.setFont(getFont());
             FontMetrics fm = g.getFontMetrics();
             int x = (w-fm.stringWidth(getText()))/2;
@@ -452,68 +554,122 @@ import java.util.Locale;
             g.dispose();
         }
     }
-    private static void drawPandaWithGift(Graphics2D g, double p, boolean hover, boolean focus) {
-        Color dark = new Color(0x18283A);
-        oval(g, 45, 204, 110, 11, new Color(100, 74, 135, 22));
-        oval(g, 55, 102, 90, 101, dark);
-        oval(g, 66, 112, 68, 72, Color.WHITE);
-        oval(g, 42, 11, 41, 41, dark);
-        oval(g, 117, 11, 41, 41, dark);
-        oval(g, 51, 19, 22, 22, new Color(0x3B4C60));
-        oval(g, 127, 19, 22, 22, new Color(0x3B4C60));
-        oval(g, 37, 25, 126, 104, Color.WHITE);
+    private static void drawPanda(Graphics2D g, int reaction) {
+        Color dark = new Color(0x111B2A);
+        oval(g, 40, 204, 120, 12, new Color(0, 0, 0, 55));
+        oval(g, 48, 100, 104, 109, dark);
+        oval(g, 62, 113, 76, 83, Color.WHITE);
+        oval(g, 41, 9, 44, 44, dark);
+        oval(g, 115, 9, 44, 44, dark);
+        oval(g, 49, 17, 26, 26, new Color(0x3B4C60));
+        oval(g, 124, 17, 26, 26, new Color(0x3B4C60));
+        g.setPaint(new GradientPaint(65, 32, Color.WHITE, 115, 133, new Color(0xE9EAF2)));
+        g.fillOval(33, 25, 134, 112);
         g.setColor(new Color(0xE2E5EA));
         g.setStroke(new BasicStroke(1.5f));
-        g.drawOval(37, 25, 126, 104);
-        eyePatch(g, 73, 73, 23);
-        eyePatch(g, 127, 73, -23);
-        oval(g, 68, 65, 10, 12, Color.WHITE);
-        oval(g, 122, 65, 10, 12, Color.WHITE);
-        oval(g, 71, 68, 5, 6, dark);
-        oval(g, 124, 68, 5, 6, dark);
-        oval(g, 50, 93, 18, 9, new Color(0xF3B0BB));
-        oval(g, 132, 93, 18, 9, new Color(0xF3B0BB));
-        oval(g, 93, 92, 14, 9, dark);
+        g.drawOval(33, 25, 134, 112);
+        eyePatch(g, 73, 76, 23);
+        eyePatch(g, 127, 76, -23);
+        g.setStroke(new BasicStroke(2.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        if (reaction > 0) {
+            g.setColor(Color.WHITE);
+            g.drawArc(65, 70, 15, 10, 0, 180);
+            g.drawArc(120, 70, 15, 10, 0, 180);
+        } else {
+            oval(g, 67, 68, 12, 14, Color.WHITE);
+            oval(g, 121, 68, 12, 14, Color.WHITE);
+            oval(g, 70, 71, 6, 7, dark);
+            oval(g, 124, 71, 6, 7, dark);
+        }
+        oval(g, 47, 98, 19, 10, new Color(0xF3B0BB));
+        oval(g, 134, 98, 19, 10, new Color(0xF3B0BB));
+        oval(g, 93, 96, 14, 9, dark);
         g.setColor(dark);
-        g.setStroke(new BasicStroke(2.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawLine(100, 100, 100, 103);
-        g.drawArc(87, 98, 13, 11, 180, 180);
-        g.drawArc(100, 98, 13, 11, 180, 180);
-        if ((hover || focus) && p == 0) {
-            g.setColor(new Color(152, 101, 213, 46));
-            g.fillOval(49, 123, 102, 86);
+        if (reaction < 0) {
+            g.drawArc(90, 113, 20, 13, 0, 180);
+            g.drawLine(100, 104, 100, 108);
+            g.setColor(new Color(0x75CDEB));
+            Path2D tear = new Path2D.Double();
+            tear.moveTo(137, 85);
+            tear.quadTo(125, 103, 137, 105);
+            tear.quadTo(148, 103, 137, 85);
+            tear.closePath();
+            g.fill(tear);
+        } else if (reaction > 0) {
+            oval(g, 87, 106, 26, 21, dark);
+            oval(g, 92, 116, 16, 8, new Color(0xE66D85));
+        } else {
+            g.drawLine(100, 104, 100, 107);
+            g.drawArc(87, 102, 13, 13, 180, 180);
+            g.drawArc(100, 102, 13, 13, 180, 180);
         }
-        g.setColor(GameTheme.shade(GIFT, .75));
-        g.fillRoundRect(64, 143, 72, 57, 9, 9);
-        g.setPaint(new GradientPaint(64, 143, GIFT_LIGHT, 136, 200, GIFT));
-        g.fillRoundRect(64, 143, 72, 52, 8, 8);
-        g.setColor(GOLD);
-        g.fillRect(94, 143, 12, 52);
-        if (p > 0) {
-            g.setColor(GameTheme.shade(GIFT, .72));
-            g.fillRoundRect(64, 142, 72, 10, 5, 5);
-        }
-        Graphics2D lid = (Graphics2D) g.create();
-        lid.translate(17*p, -26*p);
-        lid.rotate(-.30*p, 100, 139);
-        lid.setColor(GameTheme.shade(GIFT, .87));
-        lid.fillRoundRect(58, 134, 84, 17, 6, 6);
-        lid.setColor(GIFT_LIGHT);
-        lid.fillRoundRect(58, 132, 84, 15, 6, 6);
-        lid.setColor(GOLD);
-        lid.fillRect(94, 132, 12, 15);
-        lid.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        Path2D ribbon = new Path2D.Double();
-        ribbon.moveTo(100, 132);
-        ribbon.curveTo(58, 125, 76, 106, 100, 132);
-        ribbon.curveTo(124, 106, 142, 125, 100, 132);
-        lid.draw(ribbon);
-        lid.dispose();
-        oval(g, 49, 157, 23, 32, dark);
-        oval(g, 128, 157, 23, 32, dark);
-        oval(g, 55, 166, 10, 13, new Color(0x3B4C60));
-        oval(g, 135, 166, 10, 13, new Color(0x3B4C60));
+        oval(g, 30, 139, 42, 50, dark);
+        oval(g, 128, 139, 42, 50, dark);
+        oval(g, 38, 151, 17, 23, new Color(0x34475C));
+        oval(g, 145, 151, 17, 23, new Color(0x34475C));
+        oval(g, 48, 186, 40, 26, dark);
+        oval(g, 112, 186, 40, 26, dark);
     }
+
+    /** Draws one gift, with its lid independently animated. */
+    private static void drawGift(Graphics2D g, Color color, double open, boolean glow) {
+        if (glow) {
+            g.setPaint(new RadialGradientPaint(new Point2D.Double(64, 66), 78,
+                    new float[]{0f, 1f}, new Color[]{new Color(242, 199, 93, 70), new Color(242, 199, 93, 0)}));
+            g.fillOval(-15, -11, 158, 158);
+        }
+        g.setColor(new Color(0, 0, 0, 70));
+        g.fillOval(5, 109, 118, 13);
+        g.setColor(GameTheme.shade(color, .57));
+        g.fillRoundRect(6, 43, 116, 72, 12, 12);
+        g.setPaint(new GradientPaint(11, 45, color.brighter(), 115, 112, color));
+        g.fillRoundRect(8, 41, 112, 68, 11, 11);
+        g.setColor(GameTheme.shade(color, .8));
+        g.drawRoundRect(8, 41, 112, 68, 11, 11);
+        g.setPaint(new GradientPaint(55, 38, new Color(0xFFE5A0), 73, 109, new Color(0xC58A27)));
+        g.fillRoundRect(55, 40, 18, 69, 5, 5);
+        if (open > 0) {
+            g.setColor(GameTheme.shade(color, .5));
+            g.fillRoundRect(9, 38, 110, 14, 6, 6);
+            g.setColor(GOLD);
+            g.drawRoundRect(10, 38, 108, 13, 6, 6);
+        }
+
+        Graphics2D lid = (Graphics2D) g.create();
+        lid.translate(19 * open, -38 * open);
+        lid.rotate(-.34 * open, 64, 40);
+        lid.setColor(GameTheme.shade(color, .65));
+        lid.fillRoundRect(1, 31, 126, 24, 8, 8);
+        lid.setPaint(new GradientPaint(2, 28, color.brighter(), 125, 52, color));
+        lid.fillRoundRect(1, 27, 126, 23, 8, 8);
+        lid.setColor(new Color(255, 255, 255, 120));
+        lid.drawLine(11, 29, 117, 29);
+        lid.setPaint(new GradientPaint(55, 26, new Color(0xFFE6A5), 73, 51, new Color(0xD69A39)));
+        lid.fillRoundRect(54, 27, 20, 24, 4, 4);
+        lid.setStroke(new BasicStroke(6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D bow = new Path2D.Double();
+        bow.moveTo(64, 27);
+        bow.curveTo(12, 24, 31, -10, 64, 27);
+        bow.curveTo(97, -10, 116, 24, 64, 27);
+        lid.setColor(new Color(0xB77B22));
+        lid.draw(bow);
+        lid.translate(0, -2);
+        lid.setColor(new Color(0xFFE197));
+        lid.draw(bow);
+        oval(lid, 58, 21, 12, 12, GOLD);
+        lid.dispose();
+
+        if (open < .9) {
+            g.setFont(GameTheme.font(Font.BOLD, 39));
+            FontMetrics fm = g.getFontMetrics();
+            int x = 64 - fm.stringWidth("?") / 2;
+            g.setColor(new Color(0x81561B));
+            g.drawString("?", x+1, 95);
+            g.setColor(new Color(0xFFF0BD));
+            g.drawString("?", x, 94);
+        }
+    }
+
     private static void eyePatch(Graphics2D g, int x, int y, int angle) {
         Graphics2D eye = (Graphics2D) g.create();
         eye.rotate(Math.toRadians(angle), x, y);
@@ -538,6 +694,11 @@ import java.util.Locale;
         g.setColor(c);
         g.fill(shape);
     }
+    private static double smooth(double t) {
+        t = Math.max(0, Math.min(1, t));
+        return t * t * (3 - 2 * t);
+    }
+
     private static double lerp(double from, double to, double t) {
         return from + (to-from)*t;
     }
