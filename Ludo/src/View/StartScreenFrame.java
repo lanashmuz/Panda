@@ -38,6 +38,7 @@ public class StartScreenFrame extends JFrame {
                 () -> runIfPresent(onStartNewGame),
                 () -> runIfPresent(onOpenGameHistory),
                 () -> runIfPresent(onQuestionManager),
+                () -> HowToPlayDialog.showGuide(this),
                 () -> dispatchEvent(new WindowEvent(this, WindowEvent.WINDOW_CLOSING)));
         setContentPane(menu);
         pack();
@@ -68,16 +69,22 @@ public class StartScreenFrame extends JFrame {
         private final MenuButton startButton = new MenuButton("START NEW GAME", ButtonType.START);
         private final MenuButton historyButton = new MenuButton("GAME HISTORY", ButtonType.HISTORY);
         private final MenuButton questionsButton = new MenuButton("QUESTION MANAGER", ButtonType.QUESTIONS);
+        private final MenuButton guideButton = new MenuButton("HOW TO PLAY", ButtonType.GUIDE);
         private final MenuButton exitButton = new MenuButton("EXIT", ButtonType.EXIT);
-        private final JButton[] buttons = {startButton, historyButton, questionsButton, exitButton};
+        private final JButton[] buttons = {startButton, historyButton, questionsButton, guideButton, exitButton};
         private final int[][] bounds = {
             {77, 365, 468, 100},
-            {36, 529, 495, 79},
-            {549, 529, 495, 79},
+            {36, 529, 326, 79},
+            {377, 529, 326, 79},
+            {718, 529, 326, 79},
             {926, 28, 104, 36}
         };
 
         StartMenuPanel(Image pandaIcon, Runnable start, Runnable history, Runnable questions, Runnable exit) {
+            this(pandaIcon, start, history, questions, null, exit);
+        }
+
+        StartMenuPanel(Image pandaIcon, Runnable start, Runnable history, Runnable questions, Runnable guide, Runnable exit) {
             this.pandaIcon = pandaIcon;
             setLayout(null);
             setBackground(GameTheme.BACKGROUND);
@@ -86,6 +93,8 @@ public class StartScreenFrame extends JFrame {
             startButton.addActionListener(e -> runIfPresent(start));
             historyButton.addActionListener(e -> runIfPresent(history));
             questionsButton.addActionListener(e -> runIfPresent(questions));
+            guideButton.addActionListener(e -> runIfPresent(guide));
+            guideButton.setEnabled(guide != null);
             exitButton.addActionListener(e -> runIfPresent(exit));
             questionsButton.setToolTipText("Administrator question management");
             for (JButton button : buttons) add(button);
@@ -229,6 +238,7 @@ public class StartScreenFrame extends JFrame {
         START(GameTheme.GREEN, Color.WHITE),
         HISTORY(GameTheme.BLUE, Color.WHITE),
         QUESTIONS(GameTheme.RED, Color.WHITE),
+        GUIDE(new Color(0xA77513), Color.WHITE),
         EXIT(GameTheme.NAVY_LIGHT, Color.WHITE);
         final Color background, foreground;
         ButtonType(Color background, Color foreground) {
@@ -294,7 +304,11 @@ public class StartScreenFrame extends JFrame {
             int left = Math.max(horizontalPadding, (w - groupWidth) / 2);
             int top = (h - shadow - iconSize) / 2;
             if (secondary) {
-                g.setColor(type == ButtonType.HISTORY ? new Color(0xE4EEFD) : new Color(0xFBE6E8));
+                g.setColor(switch (type) {
+                    case QUESTIONS -> new Color(0xFBE6E8);
+                    case GUIDE -> new Color(0xFFF0C7);
+                    default -> new Color(0xE4EEFD);
+                });
                 g.fillRoundRect(left, top, iconSize, iconSize, 8, 8);
             } else if (primary) {
                 g.setColor(new Color(255, 255, 255, 48));
@@ -329,6 +343,24 @@ public class StartScreenFrame extends JFrame {
                     for (int yLine : new int[] {13, 18, 23}) {
                         g.fillOval(12, yLine - 1, 3, 3);
                         g.drawLine(18, yLine, 24, yLine);
+                    }
+                }
+                case GUIDE -> {
+                    // Open guide: curved pages instead of a rectangular list.
+                    Path2D book = new Path2D.Double();
+                    book.moveTo(18, 10);
+                    book.curveTo(15, 7, 9, 7, 5, 8);
+                    book.lineTo(5, 26);
+                    book.curveTo(10, 24, 15, 25, 18, 28);
+                    book.curveTo(21, 25, 26, 24, 31, 26);
+                    book.lineTo(31, 8);
+                    book.curveTo(27, 7, 21, 7, 18, 10);
+                    book.closePath();
+                    g.draw(book);
+                    g.drawLine(18, 10, 18, 28);
+                    for (int yLine : new int[] {14, 19}) {
+                        g.drawLine(9, yLine, 14, yLine + 1);
+                        g.drawLine(22, yLine + 1, 27, yLine);
                     }
                 }
                 case EXIT -> {
