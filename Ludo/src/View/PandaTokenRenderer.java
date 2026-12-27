@@ -6,6 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
+import Model.PandaAppearance;
 
 /** Single drawing implementation shared by the board and the results podium. */
 final class PandaTokenRenderer {
@@ -13,6 +14,12 @@ final class PandaTokenRenderer {
 
     static void draw(Graphics2D g2, Color playerColorOutline,
             double x, double y, double size, double lift, double stride, boolean sad) {
+        draw(g2, playerColorOutline, x, y, size, lift, stride, sad, PandaAppearance.DEFAULT);
+    }
+
+    static void draw(Graphics2D g2, Color playerColorOutline,
+            double x, double y, double size, double lift, double stride, boolean sad,
+            PandaAppearance appearance) {
         if (size <= 0) return;
         Graphics2D panda = (Graphics2D) g2.create();
         try {
@@ -53,6 +60,7 @@ final class PandaTokenRenderer {
             pandaOval(panda, 65, 53, 23, 28, dark, -25 + stride * 2);
             pandaOval(panda, 25, 49, 50, 42, dark, 0);
             pandaOval(panda, 32, 62, 36, 24, fur, 0);
+            PandaWardrobeRenderer.drawOutfit(panda, appearance.outfit(), playerColorOutline);
             pandaOval(panda, 27, 80 + stride * 1.3, 22, 14, dark, -8);
             pandaOval(panda, 51, 80 - stride * 1.3, 22, 14, dark, 8);
             // Friendly oversized head and black ears.
@@ -77,6 +85,7 @@ final class PandaTokenRenderer {
                 pandaOval(panda, 43, 47, 14, 10, dark, 0);
                 pandaOval(panda, 46, 52, 8, 4, new Color(0xF17F96), 0);
             }
+            PandaWardrobeRenderer.drawAccessories(panda, appearance, playerColorOutline);
         } finally {
             panda.dispose();
         }
