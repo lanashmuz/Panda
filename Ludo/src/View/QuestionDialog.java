@@ -74,7 +74,7 @@ public class QuestionDialog extends JDialog {
                 });
 
         questionPanel.continueButton.addActionListener(e -> {
-            if (getSelectedAnswerIndex() != -1) {
+            if (questionPanel.canContinue()) {
                 setVisible(false);
             }
         });
@@ -100,13 +100,13 @@ public class QuestionDialog extends JDialog {
             @Override
             public void windowClosing(WindowEvent e) {
 
-                if (getSelectedAnswerIndex() != -1) {
+                if (questionPanel.canContinue()) {
                     setVisible(false);
                 } else {
                     ExitConfirmation.showWarning(
                             QuestionDialog.this,
                             "Answer Required",
-                            "Choose an answer before continuing the game.");
+                            "Select and submit an answer before continuing the game.");
                 }
             }
         });
@@ -240,13 +240,17 @@ public class QuestionDialog extends JDialog {
         private final QuestionBody body;
         private final JScrollPane scroll;
         private final JLabel feedback = label("Choose one answer", 17, Font.BOLD, LIGHT_TEXT);
-        private final JLabel detail = label("Your first selection is final.", 13, Font.PLAIN, MUTED_TEXT);
-        private final JButton continueButton = new ContinueButton();
+        private final JLabel detail = label("Submit when ready.", 13, Font.PLAIN, MUTED_TEXT);
+        private final JButton submitButton = new ContinueButton("Submit Answer");
+        private final JButton continueButton = new ContinueButton("Continue to Game");
+        private final CardLayout actionsLayout = new CardLayout();
+        private final JPanel actions = new JPanel(actionsLayout);
         private final Card footer = new Card(ANSWER_FILL);
         private final Card explanationCard = new Card(new Color(0x203F61));
         private final JTextArea explanationText = new JTextArea();
         private final JScrollPane explanationScroll;
-        private int selectedAnswerIndex = -1;
+        private int pendingAnswerIndex = -1;
+        private int selectedAnswerIndex = -1; // Committed answer, set only on Submit.
 
         QuestionPanel(Question question, String playerName, IntConsumer onAnswer) {
             super(new BorderLayout(0, 6));
@@ -263,13 +267,13 @@ public class QuestionDialog extends JDialog {
                 button.setName("question.answer." + index);
                 button.addActionListener(e -> {
                     if (selectedAnswerIndex != -1) return;
-                    selectedAnswerIndex = index;
+                    pendingAnswerIndex = index;
                     for (int j = 0; j < answerButtons.length; j++) {
-                        answerButtons[j].setSelected(j == selectedAnswerIndex);
-                        answerButtons[j].setEnabled(false);
-                        answerButtons[j].setCursor(Cursor.getDefaultCursor());
+                        answerButtons[j].setSelected(j == pendingAnswerIndex);
+                        answerButtons[j].repaint();
                     }
-                    onAnswer.accept(index);
+                    feedback.setText("Answer selected");
+                    submitButton.setEnabled(true);
                 });
                 answerButtons[i] = button;
             }
@@ -299,6 +303,15 @@ public class QuestionDialog extends JDialog {
             status.setLayout(new BoxLayout(status, BoxLayout.X_AXIS));
             status.setOpaque(false);
             feedback.setName("question.feedback");
+            // Reserve space for every status so the longer result text never clips.
+            FontMetrics statusMetrics = feedback.getFontMetrics(feedback.getFont());
+            int statusWidth = 0;
+            for (String text : List.of("Choose one answer", "Answer selected", "Correct answer!", "Incorrect answer"))
+                statusWidth = Math.max(statusWidth, statusMetrics.stringWidth(text));
+            Dimension statusSize = new Dimension(statusWidth + 8, feedback.getPreferredSize().height);
+            feedback.setPreferredSize(statusSize);
+            feedback.setMinimumSize(statusSize);
+            feedback.setMaximumSize(statusSize);
             feedback.setAlignmentY(Component.CENTER_ALIGNMENT);
             detail.setAlignmentY(Component.CENTER_ALIGNMENT);
             status.add(feedback);
@@ -307,13 +320,26 @@ public class QuestionDialog extends JDialog {
             status.add(Box.createHorizontalGlue());
             feedbackRow.add(status, BorderLayout.CENTER);
 
+            submitButton.setName("question.submit");
+            submitButton.setEnabled(false);
+            submitButton.addActionListener(e -> {
+                if (pendingAnswerIndex < 0 || selectedAnswerIndex != -1) return;
+                selectedAnswerIndex = pendingAnswerIndex;
+                submitButton.setEnabled(false);
+                for (AnswerButton button : answerButtons) {
+                    button.setEnabled(false);
+                    button.setCursor(Cursor.getDefaultCursor());
+                }
+                // Commit once before calling the controller, including repeated click attempts.
+                onAnswer.accept(selectedAnswerIndex);
+            });
             continueButton.setName("question.continue");
             continueButton.setEnabled(false);
-            continueButton.setVisible(false);
-            JPanel continueHolder = new JPanel(new GridBagLayout());
-            continueHolder.setOpaque(false);
-            continueHolder.add(continueButton);
-            feedbackRow.add(continueHolder, BorderLayout.EAST);
+            actions.setOpaque(false);
+            actions.add(submitButton, "submit");
+            actions.add(continueButton, "continue");
+            actionsLayout.show(actions, "submit");
+            feedbackRow.add(actions, BorderLayout.EAST);
             footer.add(feedbackRow, BorderLayout.NORTH);
 
             explanationCard.setLayout(new BorderLayout(0, 3));
@@ -382,6 +408,11 @@ public class QuestionDialog extends JDialog {
             super.doLayout();
         }
 
+        boolean canContinue() { return selectedAnswerIndex >= 0 && continueButton.isEnabled(); }
+
+        int committedAnswerIndex() { return selectedAnswerIndex; }
+        int pendingAnswerIndex() { return pendingAnswerIndex; }
+
         void showResult(boolean correct, int correctIndex) {
             if (selectedAnswerIndex < 0 || correctIndex < 0 || correctIndex >= answerButtons.length)
                 throw new IllegalStateException("An answer must be selected before displaying feedback.");
@@ -394,7 +425,7 @@ public class QuestionDialog extends JDialog {
             detail.setText("Correct answer: " + (char) ('A' + correctIndex));
             explanationCard.setVisible(true);
             continueButton.setEnabled(true);
-            continueButton.setVisible(true);
+            actionsLayout.show(actions, "continue");
             revalidate();
             repaint();
 
@@ -626,16 +657,17 @@ public class QuestionDialog extends JDialog {
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
             boolean hover = isEnabled() && getModel().isRollover();
+            boolean pending = !submitted && isSelected();
             Color accent = result == 1 ? CORRECT_ACCENT : result == -1 ? INCORRECT_ACCENT
-                    : hover || hasFocus() ? QUIZ_GOLD : ANSWER_BORDER;
+                    : pending || hover || hasFocus() ? QUIZ_GOLD : ANSWER_BORDER;
             Color fill = result == 1 ? CORRECT_FILL : result == -1 ? INCORRECT_FILL
-                    : hover ? new Color(0x28496C) : ANSWER_FILL;
+                    : pending ? new Color(0x4B493B) : hover ? new Color(0x28496C) : ANSWER_FILL;
 
             g.setColor(new Color(20, 44, 76, 16));
             g.fillRoundRect(1, 3, w - 2, h - 3, 14, 14);
             g.setColor(fill);
             g.fillRoundRect(0, 0, w - 1, h - 4, 14, 14);
-            g.setStroke(new BasicStroke(result != 0 || hover ? 2f : 1f));
+            g.setStroke(new BasicStroke(result != 0 || hover || pending ? 2f : 1f));
             g.setColor(accent);
             g.drawRoundRect(0, 0, w - 1, h - 4, 14, 14);
 
@@ -650,7 +682,7 @@ public class QuestionDialog extends JDialog {
             drawCentered(g, String.valueOf((char) ('A' + index)), new Rectangle(16, cy - 18, 36, 36),
                     GameTheme.font(Font.BOLD, 17));
 
-            Font font = result != 0 ? ANSWER_BOLD : ANSWER_FONT;
+            Font font = result != 0 || pending ? ANSWER_BOLD : ANSWER_FONT;
             List<TextLayout> lines = wrap(answer, font, w - TEXT_LEFT - TEXT_RIGHT);
             g.setColor(LIGHT_TEXT);
             drawLines(g, lines, TEXT_LEFT, Math.max(6, (h - 4 - linesHeight(lines)) / 2));
@@ -669,9 +701,10 @@ public class QuestionDialog extends JDialog {
                     g.drawLine(cx + 3, cy - 3, cx - 3, cy + 3);
                 }
             } else if (!submitted) {
-                g.setColor(hover ? QUIZ_GOLD : ANSWER_BORDER);
+                g.setColor(pending || hover ? QUIZ_GOLD : ANSWER_BORDER);
                 g.setStroke(new BasicStroke(1.7f));
                 g.drawOval(cx - 8, cy - 8, 16, 16);
+                if (pending) g.fillOval(cx - 4, cy - 4, 8, 8);
             }
 
             if (hasFocus() && isEnabled()) {
@@ -706,8 +739,8 @@ public class QuestionDialog extends JDialog {
     private static final class ContinueButton extends JButton {
         private static final long serialVersionUID = 1L;
 
-        ContinueButton() {
-            super("Continue to Game");
+        ContinueButton(String text) {
+            super(text);
             setFont(GameTheme.font(Font.BOLD, 15));
             setForeground(GameTheme.NAVY);
             setPreferredSize(new Dimension(182, 38));

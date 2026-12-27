@@ -1,0 +1,854 @@
+package View;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import Model.*;
+
+/** Optional, isolated guide. It never connects to the active game or the question repository. */
+public final class HowToPlayDialog {
+    private static final Color NAVY = new Color(0x142C4C);
+    private static final Color DARK = new Color(0x101F37);
+    private static final Color GOLD = new Color(0xF5CB6C);
+    private static final Color WHITE = Color.WHITE;
+    private static final Color INK = GameTheme.TEXT;
+    private static final Color PALE = new Color(0xECF1F7);
+
+    private HowToPlayDialog() {}
+
+    public static void showGuide(Component parent) {
+        Window owner = parent instanceof Window w ? w : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        JDialog dialog = new JDialog(owner, "Panda Ludo - How to Play", Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        GuidePanel guide = new GuidePanel(dialog::dispose);
+        dialog.setContentPane(guide);
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke("ESCAPE"),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.pack();
+        Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        dialog.setSize(Math.min(dialog.getWidth(), usable.width-30), Math.min(dialog.getHeight(), usable.height-45));
+        dialog.setLocationRelativeTo(parent);
+        dialog.setVisible(true);
+    }
+
+    enum Topic {
+        OBJECTIVE("Game objective"), MOVEMENT("Dice & movement"), SQUARES("Special squares"),
+        QUESTIONS("Questions"), SURPRISES("Surprises"), DIFFICULTY("Difficulty levels"),
+        CUSTOMIZE("Customize your panda"), WINNING("Winning the game");
+
+        final String title;
+        Topic(String title) { this.title = title; }
+    }
+
+    static final class GuidePanel extends JPanel {
+        private final JPanel main = new JPanel(new BorderLayout(0, 10));
+        private final Map<Topic, JToggleButton> topics = new EnumMap<>(Topic.class);
+        private final JLabel pageName = heading("", 25);
+        private final JButton previous = makeButton("Previous", false);
+        private final JButton next = makeButton("Next", true);
+        private final JLabel pageNumber = new JLabel("", SwingConstants.CENTER);
+        private Topic activeTopic;
+        private JPanel activePage;
+
+        GuidePanel(Runnable close) {
+            setLayout(new BorderLayout());
+            setBackground(PALE);
+            setPreferredSize(new Dimension(1080, 680));
+            JPanel sidebar = new JPanel(new BorderLayout(0, 16));
+            sidebar.setBackground(NAVY);
+            sidebar.setBorder(new EmptyBorder(22, 16, 18, 16));
+            sidebar.setPreferredSize(new Dimension(232, 680));
+            JLabel brand = new JLabel("PANDA LUDO");
+            brand.setForeground(GOLD);
+            brand.setFont(GameTheme.font(Font.BOLD, 21));
+            sidebar.add(brand, BorderLayout.NORTH);
+            JPanel navigation = new JPanel(new GridLayout(8, 1, 0, 7));
+            navigation.setOpaque(false);
+            ButtonGroup group = new ButtonGroup();
+            for (Topic topic : Topic.values()) {
+                JToggleButton b = new JToggleButton(topic.title) {
+                    @Override protected void paintComponent(Graphics graphics) {
+                        Graphics2D g = (Graphics2D) graphics.create();
+                        GameTheme.configure(g);
+                        g.setColor(isSelected() ? GOLD : getModel().isRollover() ? new Color(0x34516F) : new Color(0x203955));
+                        g.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                        g.setColor(isSelected() ? DARK : WHITE);
+                        g.setFont(GameTheme.font(Font.BOLD, 14));
+                        g.drawString(getText(), 13, (getHeight()+g.getFontMetrics().getAscent()-g.getFontMetrics().getDescent())/2);
+                        if (hasFocus()) {
+                            g.setColor(isSelected() ? NAVY : GOLD);
+                            g.drawRoundRect(1, 1, getWidth()-3, getHeight()-3, 12, 12);
+                        }
+                        g.dispose();
+                    }
+                };
+                b.setContentAreaFilled(false);
+                b.setBorderPainted(false);
+                b.setFocusPainted(false);
+                b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                b.addActionListener(e -> showTopic(topic));
+                group.add(b);
+                topics.put(topic, b);
+                navigation.add(b);
+            }
+            sidebar.add(navigation, BorderLayout.CENTER);
+            JButton back = makeButton("Back to main menu", false);
+            back.addActionListener(e -> close.run());
+            sidebar.add(back, BorderLayout.SOUTH);
+            add(sidebar, BorderLayout.WEST);
+
+            JPanel right = new JPanel(new BorderLayout(0, 12));
+            right.setOpaque(false);
+            right.setBorder(new EmptyBorder(20, 24, 16, 24));
+            JPanel header = transparent(new BorderLayout());
+            JLabel guideTitle = new JLabel("HOW TO PLAY");
+            guideTitle.setFont(GameTheme.font(Font.BOLD, 12));
+            guideTitle.setForeground(GameTheme.MUTED);
+            header.add(guideTitle, BorderLayout.NORTH);
+            header.add(pageName, BorderLayout.CENTER);
+            right.add(header, BorderLayout.NORTH);
+
+            main.setOpaque(false);
+            right.add(main, BorderLayout.CENTER);
+            JPanel footer = transparent(new BorderLayout(10, 0));
+            previous.addActionListener(e -> showTopic(Topic.values()[activeTopic.ordinal()-1]));
+            next.addActionListener(e -> showTopic(Topic.values()[activeTopic.ordinal()+1]));
+            previous.setPreferredSize(new Dimension(126, 38));
+            next.setPreferredSize(new Dimension(126, 38));
+            pageNumber.setForeground(GameTheme.MUTED);
+            pageNumber.setFont(GameTheme.font(Font.PLAIN, 13));
+            footer.add(previous, BorderLayout.WEST);
+            footer.add(pageNumber, BorderLayout.CENTER);
+            footer.add(next, BorderLayout.EAST);
+            right.add(footer, BorderLayout.SOUTH);
+            add(right, BorderLayout.CENTER);
+            showTopic(Topic.OBJECTIVE);
+        }
+
+        void showTopic(Topic topic) {
+            if (activePage != null) stopDemos(activePage);
+            activeTopic = topic;
+            topics.get(topic).setSelected(true);
+            pageName.setText(topic.title);
+            activePage = switch (topic) {
+                case OBJECTIVE -> objectivePage();
+                case MOVEMENT -> movementPage();
+                case SQUARES -> squaresPage();
+                case QUESTIONS -> questionPage();
+                case SURPRISES -> surprisePage();
+                case DIFFICULTY -> difficultyPage();
+                case CUSTOMIZE -> customizePage();
+                case WINNING -> winningPage();
+            };
+            JScrollPane scroll = new JScrollPane(activePage);
+            scroll.setBorder(null);
+            scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+            scroll.getViewport().setBackground(PALE);
+            scroll.getVerticalScrollBar().setUnitIncrement(18);
+            main.removeAll();
+            main.add(scroll, BorderLayout.CENTER);
+            main.revalidate();
+            main.repaint();
+            previous.setEnabled(topic.ordinal() > 0);
+            next.setEnabled(topic.ordinal() < Topic.values().length-1);
+            pageNumber.setText((topic.ordinal()+1) + " / " + Topic.values().length);
+        }
+
+        Topic activeTopic() { return activeTopic; }
+        JToggleButton topicButton(Topic topic) { return topics.get(topic); }
+        JButton nextButton() { return next; }
+        JButton previousButton() { return previous; }
+
+        @Override public void removeNotify() {
+            if (activePage != null) stopDemos(activePage);
+            super.removeNotify();
+        }
+    }
+
+    private static void stopDemos(Container container) {
+        if (container instanceof DicePractice dice) dice.stop();
+        if (container instanceof DiceTrack track) track.stop();
+        if (container instanceof SquarePractice squares) squares.stop();
+        for (Component child : container.getComponents())
+            if (child instanceof Container nested) stopDemos(nested);
+    }
+
+    private static JPanel objectivePage() {
+        JPanel p = page();
+        add(p, paragraph("Play with 2 to 4 players. Each player has four pandas and a unique color. Guide all four from their castle to the Finish home in the center."));
+        add(p, illustration(220, (g,w,h) -> {
+            int size = Math.min(84, (w-110)/7);
+            int x = 24, y = 45;
+            for (int i=0; i<4; i++)
+                PandaTokenRenderer.draw(g, GameTheme.BLUE, x+(i%2)*size*.65,
+                        y+(i/2)*size*.65, size*.65, 0, 0, false);
+            int castleEnd = x+(int)(size*1.5);
+            for (int i=0; i<5; i++) {
+                int left=castleEnd+30+i*(w-castleEnd-104)/5;
+                g.setColor(i==4 ? GOLD : new Color(0xDCE9F5));
+                g.fillRoundRect(left,h/2-22,38,44,9,9);
+                g.setColor(NAVY);
+                centered(g, i==4 ? "HOME" : Integer.toString(i+1), left+19,h/2+4, i==4?9:12,NAVY);
+            }
+            arrow(g,castleEnd+5,h/2,castleEnd+28,h/2);
+            centered(g,"CASTLE",x+size/2, h-25,13,WHITE);
+            centered(g,"SHARED PATH  →  HOME PATH",castleEnd+(w-castleEnd)/2,h-25,13,GOLD);
+        }));
+        add(p, rule("Set up", "Enter player names, choose unique colors, and select Easy, Medium or Hard."));
+        add(p, rule("Take turns", "Roll the dice and select one legal panda. If there is no legal move, the turn passes."));
+        add(p, rule("Finish", "Move clockwise along the shared paths, follow your colored arrows inward and reach your exact finishing square."));
+        return p;
+    }
+
+    enum Level {
+        EASY("Easy", 0), MEDIUM("Medium", 3), HARD("Hard", 6);
+        final String title; final int multiplierFaces;
+        Level(String title, int multiplierFaces) { this.title=title; this.multiplierFaces=multiplierFaces; }
+        @Override public String toString() { return title; }
+    }
+
+    record DemoRoll(Level level, int steps, int boost, int sharedSteps) {
+        boolean castleExitAvailable() { return steps == 6; }
+    }
+
+    static DemoRoll exampleRoll(Level level, int steps, int boost) {
+        PieceMovement movement = new PieceMovement();
+        int total = switch (level) {
+            case EASY -> movement.calculateEasySteps(steps);
+            case MEDIUM -> movement.calculateMediumSteps(steps, boost);
+            case HARD -> movement.calculateUltraBoostSteps(steps, boost);
+        };
+        return new DemoRoll(level, steps, level==Level.EASY?0:boost, total);
+    }
+
+    private static JPanel movementPage() {
+        JPanel p = page();
+        add(p, paragraph("At the start of your turn, roll the dice. A Steps Die result of 6 lets you bring a panda out of its castle to #, or move a panda already on the board."));
+        add(p, new DicePractice());
+        add(p, rule("Extra turn", "A Steps Die roll of 6 gives an extra roll. A third consecutive 6 is cancelled and the turn ends."));
+        add(p, rule("Home path", "Only the Steps Die is used once a panda is already in its home path. You must roll the exact number needed to finish; an overshoot is not a legal move."));
+        return p;
+    }
+
+    static final class DicePractice extends JPanel {
+        final JComboBox<Level> level = new JComboBox<>(Level.values());
+        final JButton roll = makeButton("Roll demo dice", true);
+        final DiceTrack track = new DiceTrack();
+        final DiceDisplay dice = new DiceDisplay();
+        final JLabel outcome = new JLabel("Roll to preview a move along a shared path.", SwingConstants.CENTER);
+        final JLabel detail = new JLabel("This demonstration uses an open path, with no obstacles.", SwingConstants.CENTER);
+        private final Random random = new Random();
+        private final Timer rolling;
+        private DemoRoll pending;
+        private int frames;
+        DicePractice() {
+            setLayout(new BorderLayout(0, 5));
+            setBackground(WHITE);
+            setBorder(new EmptyBorder(9, 10, 9, 10));
+            JPanel controls = transparent(new FlowLayout(FlowLayout.LEFT, 8, 0));
+            level.setFont(GameTheme.font(Font.BOLD, 14));
+            controls.add(new JLabel("Practice level:")); controls.add(level); controls.add(roll);
+            add(controls, BorderLayout.NORTH);
+            JPanel demo = transparent(new BorderLayout(0, 3));
+            demo.add(dice, BorderLayout.NORTH);
+            outcome.setFont(GameTheme.font(Font.BOLD, 15));
+            outcome.setForeground(INK);
+            JPanel path = transparent(new BorderLayout(0, 3));
+            path.add(outcome, BorderLayout.NORTH); path.add(track, BorderLayout.CENTER);
+            demo.add(path, BorderLayout.CENTER);
+            add(demo, BorderLayout.CENTER);
+            detail.setFont(GameTheme.font(Font.PLAIN, 12));
+            detail.setForeground(GameTheme.MUTED);
+            add(detail, BorderLayout.SOUTH);
+            rolling = new Timer(85, e -> advanceRollFrame());
+            roll.addActionListener(e -> {
+                Level chosen = (Level) level.getSelectedItem();
+                int steps = 1 + random.nextInt(6);
+                int boost = chosen.multiplierFaces == 0 ? 0 : 1 + random.nextInt(chosen.multiplierFaces);
+                startRoll(exampleRoll(chosen, steps, boost));
+            });
+            level.addActionListener(e -> reset());
+            track.onFinished = () -> roll.setEnabled(true);
+        }
+        void startRoll(DemoRoll result) {
+            stop();
+            track.reset();
+            pending = result;
+            frames = 0;
+            roll.setEnabled(false);
+            outcome.setText("Rolling the dice...");
+            detail.setText("Wait for the result, then watch the panda move.");
+            dice.setRolling(true);
+            dice.display(result.level, 1, result.level.multiplierFaces == 0 ? 0 : 1);
+            rolling.start();
+        }
+        void advanceRollFrame() {
+            if (pending == null) return;
+            if (++frames < 12) {
+                dice.display(pending.level, 1 + random.nextInt(6),
+                        pending.level.multiplierFaces == 0 ? 0 : 1 + random.nextInt(pending.level.multiplierFaces));
+                return;
+            }
+            rolling.stop();
+            DemoRoll result = pending;
+            pending = null;
+            dice.setRolling(false);
+            dice.display(result.level, result.steps, result.boost);
+            outcome.setText(result.level == Level.EASY
+                    ? "Steps Die: " + result.steps + "  →  " + result.sharedSteps + " steps"
+                    : result.steps + "  ×  (" + result.boost + " − 1)  =  " + result.sharedSteps + " steps");
+            detail.setText(result.castleExitAvailable() ? "A 6 also allows a castle exit, separately from the multiplier."
+                    : result.sharedSteps == 0 ? "Multiplier zero: no shared-path movement."
+                    : "The blue route shows the legal move in this open-path example.");
+            track.animate(result.sharedSteps);
+        }
+        boolean isRolling() { return rolling.isRunning(); }
+        void reset() {
+            stop(); track.reset();
+            dice.display((Level) level.getSelectedItem(), 0, 0);
+            outcome.setText("Roll to preview a move along a shared path.");
+            detail.setText("This demonstration uses an open path, with no obstacles.");
+            roll.setEnabled(true);
+        }
+        void stop() { rolling.stop(); pending = null; dice.setRolling(false); track.stop(); }
+        @Override public void removeNotify() { stop(); super.removeNotify(); }
+    }
+
+    static final class DiceDisplay extends JPanel {
+        private Level level = Level.EASY;
+        private int steps, boost, phase;
+        private boolean rolling;
+        DiceDisplay() {
+            setOpaque(false); setPreferredSize(new Dimension(650, 93));
+        }
+        void setRolling(boolean rolling) { this.rolling=rolling; phase=0; repaint(); }
+        void display(Level level, int steps, int boost) {
+            this.level = level; this.steps = steps; this.boost = boost;
+            if(rolling) phase++;
+            repaint();
+        }
+        int stepsFace() { return steps; }
+        int boostFace() { return boost; }
+        int diceCount() { return level == Level.EASY ? 1 : 2; }
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int cx = getWidth()/2;
+            int size = 55;
+            if (level == Level.EASY) drawDie(g,cx, 5, size, steps, WHITE, NAVY, "Steps Die");
+            else {
+                drawDie(g,cx-83, 5, size, steps, WHITE, NAVY, "Steps Die");
+                centered(g,"×",cx,39,22,INK);
+                drawDie(g,cx+83, 5, size, boost, GOLD, new Color(0x775012),
+                        level == Level.MEDIUM ? "Boost Die" : "UltraBoost Die");
+            }
+            g.dispose();
+        }
+        private void drawDie(Graphics2D canvas, int cx, int y, int size, int value,
+                                    Color face, Color pips, String label) {
+            Graphics2D g=(Graphics2D)canvas.create();
+            if(rolling)g.rotate(Math.toRadians(Math.sin(phase*1.7)*10),cx,y+size/2.0);
+            int x = cx-size/2;
+            g.setColor(new Color(0xB7C3D0)); g.fillRoundRect(x,y+4,size,size,11,11);
+            g.setColor(face); g.fillRoundRect(x,y,size,size,11,11);
+            g.setColor(new Color(0xA0AEBF)); g.drawRoundRect(x,y,size,size,11,11);
+            if (value == 0) centered(g,"?",cx,y+36,23,pips);
+            else {
+                g.setColor(pips);
+                int a=x+14,b=x+size/2,c=x+size-14, t=y+14,m=y+size/2, d=y+size-14;
+                if(value%2==1) pip(g,b,m);
+                if(value>=2){pip(g,a,t); pip(g,c,d);}
+                if(value>=4){pip(g,c,t); pip(g,a,d);}
+                if(value==6){pip(g,a,m); pip(g,c,m);}
+            }
+            g.dispose();
+            centered(canvas,label,cx,y+size+18,12,INK);
+        }
+        private static void pip(Graphics2D g,int cx,int cy){g.fillOval(cx-4,cy-4,8,8);}
+    }
+
+    static final class DiceTrack extends JPanel {
+        private int target, frame;
+        private double position;
+        private final Timer timer;
+        Runnable onFinished = () -> {};
+        DiceTrack() {
+            setOpaque(false);
+            setPreferredSize(new Dimension(650, 147));
+            timer = new Timer(30, e -> advanceFrame());
+        }
+        void animate(int steps) {
+            stop(); position=0; frame=0;
+            target=Math.max(0, Math.min(30,steps));
+            if (target>0) timer.start(); else onFinished.run();
+            repaint();
+        }
+        void advanceFrame() {
+            if (position >= target) return;
+            position = Math.min(target, ++frame / 5.0);
+            if (position >= target) { stop(); onFinished.run(); }
+            repaint();
+        }
+        void reset() { stop(); position=0; target=frame=0; repaint(); }
+        void stop() { timer.stop(); }
+        int target() { return target; }
+        double position() { return position; }
+        boolean isRunning() { return timer.isRunning(); }
+        @Override public void removeNotify() { stop(); super.removeNotify(); }
+        private static int col(int i){int c=i%11;return i/11%2==1?10-c:c;}
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D g=(Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int cell=Math.max(8,Math.min(46,Math.min((getWidth()-16)/11,(getHeight()-10)/3)));
+            int start=(getWidth()-cell*11)/2;
+            for(int i=0;i<=30;i++){
+                int x=start+col(i)*cell,y=5+i/11*cell;
+                g.setColor(i==target && target>0?GOLD:i>0&&i<=target?new Color(0xC2E9F7):new Color(0xDDE5ED));
+                g.fillRoundRect(x+2,y+2,cell-4,cell-4,8,8);
+                centered(g,Integer.toString(i),x+cell/2,y+cell/2+4,11,INK);
+            }
+            int from=(int)Math.floor(position), to=Math.min(30,from+1);
+            double progress=position-from;
+            double x=start+(col(from)+(col(to)-col(from))*progress)*cell;
+            double y=5+(from/11+(to/11-from/11)*progress)*cell - Math.sin(progress*Math.PI)*5;
+            PandaTokenRenderer.draw(g,GameTheme.BLUE,x+2,y+2,cell-4,0,0,false);
+            g.dispose();
+        }
+    }
+
+    enum Scenario {
+        CAPTURE("Regular square"), SAFE("Safe square"), BLOCK("Double block");
+        final String label;
+        Scenario(String label) { this.label=label; }
+        @Override public String toString() {return label;}
+    }
+
+    static final class SquarePractice extends JPanel {
+        final JComboBox<Scenario> scenarios = new JComboBox<>(Scenario.values());
+        final JButton tryMove = makeButton("Try the move", true);
+        final JButton reset = makeButton("Reset", false);
+        final JLabel feedback = new JLabel("Choose a scenario, then try the same 3-step move.");
+        final JPanel art;
+        private boolean attempted, finished;
+        private double blueProgress, captureProgress;
+        private final Timer timer;
+        SquarePractice() {
+            setLayout(new BorderLayout(0, 7));
+            setBackground(WHITE);
+            setBorder(new EmptyBorder(10,12,10,12));
+            JPanel controls=transparent(new FlowLayout(FlowLayout.LEFT,8,0));
+            controls.add(scenarios); controls.add(tryMove); controls.add(reset);
+            add(controls,BorderLayout.NORTH);
+            art=illustration(157,this::paintScenario);
+            add(art,BorderLayout.CENTER);
+            feedback.setFont(GameTheme.font(Font.BOLD,13));
+            feedback.setBorder(new EmptyBorder(3,0,0,0));
+            // BorderLayout spans the full width. Status text cannot reposition the board.
+            add(feedback,BorderLayout.SOUTH);
+            timer=new Timer(35,e->advanceFrame());
+            scenarios.addActionListener(e->resetScenario());
+            reset.addActionListener(e->resetScenario());
+            tryMove.addActionListener(e->startScenario());
+            reset.setEnabled(false);
+        }
+        void resetScenario(){
+            stop(); attempted=finished=false; blueProgress=captureProgress=0;
+            feedback.setForeground(INK);
+            feedback.setText("Ready for the 3-step example.");
+            tryMove.setEnabled(true);
+            reset.setEnabled(false);
+            art.repaint();
+        }
+        void startScenario(){
+            resetScenario();
+            attempted=true; reset.setEnabled(true);
+            Scenario scenario=(Scenario)scenarios.getSelectedItem();
+            if(scenario==Scenario.BLOCK){
+                finishScenario();
+            } else {
+                tryMove.setEnabled(false);
+                feedback.setText("Blue is moving toward the highlighted square...");
+                timer.start();
+            }
+            art.repaint();
+        }
+        void advanceFrame(){
+            if(!attempted || finished)return;
+            Scenario scenario=(Scenario)scenarios.getSelectedItem();
+            if(blueProgress<3){
+                blueProgress=Math.min(3,blueProgress+.2);
+                if(blueProgress>=3 && scenario==Scenario.SAFE)finishScenario();
+            }else if(scenario==Scenario.CAPTURE){
+                captureProgress=Math.min(1,captureProgress+.075);
+                if(captureProgress>=1)finishScenario();
+            }
+            art.repaint();
+        }
+        void finishScenario(){
+            stop(); finished=true; tryMove.setEnabled(true);
+            Scenario scenario=(Scenario)scenarios.getSelectedItem();
+            feedback.setForeground(scenario==Scenario.BLOCK?new Color(0xAC3040):new Color(0x147347));
+            feedback.setText(scenarioOutcome(scenario));
+            art.repaint();
+        }
+        void stop(){timer.stop();}
+        boolean isRunning(){return timer.isRunning();}
+        double bluePosition(){return blueProgress;}
+        double capturePosition(){return captureProgress;}
+        @Override public void removeNotify(){stop();super.removeNotify();}
+        private void paintScenario(Graphics2D g,int w,int h) {
+            Scenario scenario=(Scenario)scenarios.getSelectedItem();
+            int cell=Math.min(65,(w-64)/7), total=6*cell+28, x=(w-total)/2, y=39;
+            int castleX=x+5*cell+28;
+            double size=cell-10;
+            for(int i=0;i<5;i++){
+                Color fill=i==3&&scenario==Scenario.SAFE?GOLD
+                        :i==3&&attempted&&scenario==Scenario.BLOCK?new Color(0xF4B7BE)
+                        :attempted&&i>0&&i<=3?new Color(0xB7E5F4):new Color(0xDCE5EF);
+                g.setColor(fill);g.fillRoundRect(x+i*cell,y,cell-5,cell-5,8,8);
+                if(i==3&&scenario==Scenario.SAFE)centered(g,"★",x+i*cell+cell/2,y+cell-8,15,NAVY);
+            }
+            // The castle occupies a separate, fixed area, never a path square.
+            g.setColor(new Color(0x583544));g.fillRoundRect(castleX,y,cell-5,cell-5,9,9);
+            g.setColor(new Color(0xE89BA6));g.drawRoundRect(castleX,y,cell-5,cell-5,9,9);
+            centered(g,"RED CASTLE",castleX+(cell-5)/2,y+cell+15,10,WHITE);
+            centered(g,"START",x+(cell-5)/2,y+cell+15,10,WHITE);
+            centered(g,"TARGET",x+3*cell+(cell-5)/2,y+cell+15,10,WHITE);
+
+            if(attempted){
+                int from=x+(cell-5)/2,to=x+3*cell+(cell-5)/2;
+                g.setColor(scenario==Scenario.BLOCK?new Color(0xF6C1C7):GOLD);
+                g.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,1,new float[]{6,5},0));
+                g.drawLine(from,24,to-5,24);
+                g.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                g.drawLine(to-12,19,to-4,24);g.drawLine(to-12,29,to-4,24);
+                if(scenario==Scenario.BLOCK){
+                    g.setColor(new Color(0xDB4F60));g.fillOval(to-10,14,20,20);
+                    g.setColor(WHITE);g.drawLine(to-4,20,to+4,28);g.drawLine(to+4,20,to-4,28);
+                }
+            }
+            if(scenario==Scenario.BLOCK){
+                PandaTokenRenderer.draw(g,GameTheme.RED,x+3*cell+2,y+2,size*.58,0,0,false);
+                PandaTokenRenderer.draw(g,GameTheme.RED,x+3*cell+size*.43,y+size*.40,size*.58,0,0,false);
+            }else if(scenario==Scenario.SAFE && finished){
+                PandaTokenRenderer.draw(g,GameTheme.RED,x+3*cell+2,y+2,size*.63,0,0,false);
+            }else if(scenario==Scenario.CAPTURE && blueProgress>=3){
+                double redX=x+3*cell+2+(castleX+2-(x+3*cell+2))*captureProgress;
+                double redY=y+2-Math.sin(captureProgress*Math.PI)*12;
+                PandaTokenRenderer.draw(g,GameTheme.RED,redX,redY,size*.86,0,0,true);
+            }else{
+                PandaTokenRenderer.draw(g,GameTheme.RED,x+3*cell+2,y+2,size,0,0,false);
+            }
+            boolean shared=scenario==Scenario.SAFE && finished;
+            double blueX=x+blueProgress*cell+2+(shared?size*.39:0);
+            double blueY=y+2+(shared?size*.36:-Math.sin((blueProgress%1)*Math.PI)*6);
+            PandaTokenRenderer.draw(g,GameTheme.BLUE,blueX,blueY,shared?size*.63:size,0,0,false);
+            centered(g,"Blue attempts to move three squares",w/2,h-9,12,WHITE);
+        }
+    }
+
+    static String scenarioOutcome(Scenario scenario) {
+        return switch(scenario){
+            case CAPTURE -> "Capture! Red returns to its castle and blue takes the square.";
+            case SAFE -> "Safe square: both pandas remain protected from capture.";
+            case BLOCK -> "Blocked! Blue cannot land on or pass the opponent's double block.";
+        };
+    }
+
+    private static JPanel squaresPage() {
+        JPanel p=page();
+        JPanel legend=transparent(new GridLayout(2,4,6,6));
+        legend.add(tile("Regular","Move or capture",new Color(0xF8FAFC)));
+        legend.add(tile("★ Safe","Protected",new Color(0xFFE9AA)));
+        legend.add(tile("# Start","Protected",new Color(0xBFD5F6)));
+        legend.add(tile("→ Arrow","Follow your color",new Color(0xBFD5F6)));
+        legend.add(tile("? Easy","Question",new Color(0xBCE8CB)));
+        legend.add(tile("? Medium","Question",new Color(0xFFD985)));
+        legend.add(tile("? Hard","Question",new Color(0xF4B5C0)));
+        legend.add(tile("! Surprise","Protected",new Color(0xDCC6F6)));
+        add(p,legend);
+        add(p,paragraph("Home-path squares are protected too. Question squares are not protected. Two pandas of the same color on one square form a double block and prevent opponents from landing on or crossing it."));
+        add(p,new SquarePractice());
+        add(p,rule("Break a block","Move one of its two pandas away to release the blocked square."));
+        return p;
+    }
+
+    private static JPanel tile(String title,String subtitle,Color background){
+        JPanel p=new JPanel(new BorderLayout(0,4));p.setBackground(background);p.setBorder(new EmptyBorder(9,8,9,8));
+        JLabel h=new JLabel(title,SwingConstants.CENTER);h.setFont(GameTheme.font(Font.BOLD,14));
+        JLabel s=new JLabel(subtitle,SwingConstants.CENTER);s.setFont(GameTheme.font(Font.PLAIN,11));
+        p.add(h,BorderLayout.NORTH);p.add(s,BorderLayout.CENTER);return p;
+    }
+
+    static final Question PRACTICE_QUESTION = new Question("GUIDE_ONLY",
+            "Which activity checks whether existing features still work after a software change?",
+            List.of("Regression testing", "Changing the color theme", "Deleting the test suite", "Creating a new username"),
+            0,"Regression testing checks that existing functionality has not been broken.","Medium","Testing","Guide example");
+
+    static String questionFeedback(int answer){
+        return PRACTICE_QUESTION.isCorrectAnswer(answer) ? "Correct! A medium question moves your panda 2 steps forward." :
+                "Incorrect! Regression testing is correct. Move 2 steps backward.";
+    }
+
+    static final class QuestionPractice extends JPanel {
+        final JButton[] answers=new JButton[4];
+        final JLabel feedback=new JLabel("Choose an answer, then submit when ready.");
+        final JButton retry=makeButton("Try again",false);
+        final JButton submit=makeButton("Submit Answer",true);
+        private int selected=-1;
+        private boolean submitted;
+        QuestionPractice(){
+            setLayout(new BorderLayout(0,8));setBackground(WHITE);setBorder(new EmptyBorder(12,12,12,12));
+            add(paragraph(PRACTICE_QUESTION.getQuestionText()),BorderLayout.NORTH);
+            JPanel choices=transparent(new GridLayout(2,2,8,8));
+            for(int i=0;i<4;i++){
+                int index=i;
+                answers[i]=makeButton(PRACTICE_QUESTION.getOptions().get(i),false);
+                answers[i].addActionListener(e->{
+                    if(submitted)return;
+                    selected=index;
+                    for(int j=0;j<answers.length;j++){answers[j].setSelected(j==index);answers[j].repaint();}
+                    submit.setEnabled(true);
+                    feedback.setForeground(INK);
+                    feedback.setText("Answer selected. You can change it before submitting.");
+                });
+                choices.add(answers[i]);
+            }
+            add(choices,BorderLayout.CENTER);
+            feedback.setFont(GameTheme.font(Font.BOLD,12));
+            feedback.setBorder(new EmptyBorder(3,0,3,0));
+            JPanel footer=transparent(new BorderLayout(0,5));
+            footer.add(feedback,BorderLayout.NORTH);
+            submit.setEnabled(false);retry.setEnabled(false);
+            submit.addActionListener(e->{
+                if(selected<0||submitted)return;
+                submitted=true;
+                feedback.setText(questionFeedback(selected));
+                feedback.setForeground(PRACTICE_QUESTION.isCorrectAnswer(selected)?new Color(0x147347):new Color(0xAC3040));
+                for(int j=0;j<answers.length;j++){
+                    answers[j].putClientProperty("guide.answer.result",PRACTICE_QUESTION.isCorrectAnswer(j)?"correct":j==selected?"incorrect":null);
+                    answers[j].setEnabled(false);answers[j].repaint();
+                }
+                submit.setEnabled(false); retry.setEnabled(true);
+            });
+            retry.addActionListener(e->{
+                selected=-1;submitted=false;
+                for(JButton b:answers){b.setSelected(false);b.putClientProperty("guide.answer.result",null);b.setEnabled(true);b.repaint();}
+                feedback.setText("Choose an answer, then submit when ready.");feedback.setForeground(INK);
+                retry.setEnabled(false);submit.setEnabled(false);
+            });
+            JPanel actions=transparent(new FlowLayout(FlowLayout.RIGHT,8,0));
+            actions.add(retry);actions.add(submit);footer.add(actions,BorderLayout.SOUTH);add(footer,BorderLayout.SOUTH);
+        }
+        int selectedAnswer(){return selected;}
+        boolean isSubmitted(){return submitted;}
+    }
+
+    private static JPanel questionPage(){
+        JPanel p=page();
+        add(p,paragraph("In Medium and Hard games, landing on a question square opens a multiple-choice question from that square's difficulty. Your answer moves the panda forward or backward."));
+        JPanel levels=transparent(new GridLayout(1,3,8,8));
+        levels.add(tile("Easy","+1 correct  /  −1 incorrect",new Color(0xBCE8CB)));
+        levels.add(tile("Medium","+2 correct  /  −2 incorrect",new Color(0xFFD985)));
+        levels.add(tile("Hard","+3 correct  /  −3 incorrect",new Color(0xF4B5C0)));
+        add(p,levels);
+        add(p,new QuestionPractice());
+        add(p,rule("Legal movement","Movement restrictions still apply to the resulting move, including double blocks and home entry."));
+        return p;
+    }
+
+    static String surpriseDescription(String name){
+        return switch(name){
+            case "Instant Finish" -> "Send your panda directly to its Finish home.";
+            case "Push Opponent Back" -> "Roll, then move an eligible opponent back half the die result (rounded up).";
+            case "Return to Castle" -> "Send the panda that landed here back to its castle.";
+            case "Move Back 3 Steps" -> "Move the panda three steps backward, subject to legal movement.";
+            case "Lose Next Turn" -> "Lose an immediate bonus roll if available; otherwise skip your next turn.";
+            case "Special UltraBoost Turn" -> "Take a special extra roll with Steps and UltraBoost dice.";
+            default -> "Special surprise effect.";
+        };
+    }
+
+    private static JPanel surprisePage(){
+        JPanel p=page();
+        add(p,paragraph("Surprise squares are protected and appear in Medium and Hard. Pick a mystery gift to reveal the outcome. Choosing a different gift does not change the game's probabilities."));
+        SurpriseManager demoManager=new SurpriseManager();
+        for(SurpriseManager.WeightedStrategy entry:demoManager.getRegisteredStrategies()){
+            String name=entry.getStrategy().getName();
+            JPanel row=new JPanel(new BorderLayout(13,3));
+            row.setBackground(WHITE);row.setBorder(new EmptyBorder(6,10,6,10));
+            JLabel percent=new JLabel(Math.round(entry.getProbability()*100)+"%",SwingConstants.CENTER);
+            percent.setPreferredSize(new Dimension(58,32));percent.setOpaque(true);percent.setBackground(NAVY);percent.setForeground(GOLD);percent.setFont(GameTheme.font(Font.BOLD,16));
+            row.add(percent,BorderLayout.WEST);
+            JPanel text=transparent(new BorderLayout(0,2));
+            text.add(heading(name,13),BorderLayout.NORTH);
+            text.add(paragraph(surpriseDescription(name), 550),BorderLayout.CENTER);
+            row.add(text,BorderLayout.CENTER);add(p,row);
+        }
+        JButton gift=makeButton("Open a practice gift",true);
+        gift.addActionListener(e->{
+            SurpriseStrategy selected=demoManager.selectStrategy();
+            SurpriseDialog.showMessage(gift,"Surprise! "+selected.getName(), "Practice only: "+surpriseDescription(selected.getName()));
+        });
+        add(p,buttonRow(gift));
+        return p;
+    }
+
+    private static JPanel difficultyPage(){
+        JPanel p=page();
+        add(p,paragraph("Select the level when setting up your game. Longer paths, additional dice and more special squares increase the challenge."));
+        JPanel columns=transparent(new GridLayout(1,3,8,0));
+        for(Level level:Level.values()){
+            JPanel column=card();
+            JLabel name=heading(level.title,18);name.setAlignmentX(Component.LEFT_ALIGNMENT);column.add(name);
+            GameConfiguration config=new GameConfiguration(List.of(new Player("Blue","Blue"),new Player("Red","Red"),new Player("Green","Green"),new Player("Yellow","Yellow")),level.title);
+            GameBoard board=BoardCreator.forDifficulty(level.title).createBoard(config);
+            BoardPanel miniature=new BoardPanel(board);
+            miniature.setPreferredSize(new Dimension(210,210));
+            miniature.setMaximumSize(new Dimension(Integer.MAX_VALUE,225));
+            miniature.setAlignmentX(Component.LEFT_ALIGNMENT);
+            column.add(miniature);
+            column.add(paragraph(switch(level){
+                case EASY -> "52-square shared path\nSteps Die only\n4 safe squares\nNo questions or surprises";
+                case MEDIUM -> "52 + 64 shared squares\nSteps + Boost (1–3)\n8 safe, 6 question squares\n2 surprises";
+                case HARD -> "52 + 64 + 72 shared squares\nSteps + UltraBoost (1–6)\n12 safe, 9 question squares\n3 surprises";
+            }, 190));
+            columns.add(column);
+        }
+        add(p,columns);
+        add(p,rule("Multipliers","On shared paths, Medium uses Steps × (Boost − 1) and Hard uses Steps × (UltraBoost − 1). Each color has its own 6-square home path."));
+        add(p,paragraph("Safe, question and surprise square locations vary between games."));
+        return p;
+    }
+
+    private static JPanel customizePage(){
+        JPanel p=page();
+        add(p,paragraph("In Game Setup, click Customize on your player card. Pick a style for all four pandas without changing your assigned color or any game rule."));
+        PandaAppearance[] look={ PandaAppearance.DEFAULT.withOutfit(PandaAppearance.Outfit.DENIM).withHeadwear(PandaAppearance.Headwear.CAP).withGlasses(true).withBowTie(true) };
+        JPanel preview=illustration(230,(g,w,h)->{
+            double size=Math.min(132,(w-28)/5.0);
+            for(int i=0;i<4;i++)PandaTokenRenderer.draw(g,GameTheme.BLUE,(w-4*size)/2+i*size,(h-size)/2-12,size,0,0,false,look[0]);
+            centered(g,"YOUR FOUR PANDAS",w/2,h-24,15,GOLD);
+        });
+        add(p,preview);
+        add(p,rule("Choose a look","Six outfits × four headwear choices × optional glasses × optional bow tie = 96 possible styles."));
+        add(p,rule("Apply or cancel","Apply the look, reset to Classic, or cancel. All four pandas keep the same outfit in movement, captures and the victory ceremony."));
+        JButton customize=makeButton("Try customization",true);
+        customize.addActionListener(e->{
+            look[0]=PandaCustomizationDialog.showDialog(customize,"Practice Panda",GameTheme.BLUE,look[0]); preview.repaint();
+        });
+        add(p,buttonRow(customize));
+        return p;
+    }
+
+    private static JPanel winningPage(){
+        JPanel p=page();
+        add(p,paragraph("The first player to bring all four pandas into Finish home ranks first. The game continues until all but one player have finished, so the remaining rankings can be determined."));
+        add(p,illustration(245,(g,w,h)->{
+            int base=h-24;
+            int[] ranks={2,1,3};
+            int[] pillar={76,106,50};
+            Color[] metal={new Color(0xB8C8D5),GOLD,new Color(0xC78A52)};
+            Color[] colors={GameTheme.RED,GameTheme.BLUE,GameTheme.GREEN};
+            int step=Math.min(135,(w-48)/3);
+            for(int i=0;i<3;i++){
+                int x=w/2+(i-1)*step-step/2;
+                g.setColor(metal[i]);g.fillRoundRect(x,base-pillar[i],step-7,pillar[i],9,9);
+                PandaTokenRenderer.draw(g,colors[i],x+(step-74)/2.0,base-pillar[i]-69,67,0,0,false);
+                centered(g,Integer.toString(ranks[i]),x+(step-7)/2,base-14,22,NAVY);
+            }
+        }));
+        add(p,rule("Exact finish","If the roll is greater than the remaining distance, choose another legal panda. If none can move, pass the turn."));
+        add(p,rule("Results","The victory ceremony reveals the rankings, followed by the winner and confetti. Completed games are available in Game History."));
+        return p;
+    }
+
+    @FunctionalInterface private interface Painter{void paint(Graphics2D g,int width,int height);}
+    private static JPanel illustration(int height,Painter painter){
+        JPanel p=new JPanel(){
+            @Override protected void paintComponent(Graphics graphics){
+                Graphics2D g=(Graphics2D)graphics.create();GameTheme.configure(g);
+                g.setColor(NAVY);g.fillRoundRect(0,0,getWidth(),getHeight(),18,18);
+                painter.paint(g,getWidth(),getHeight());g.dispose();
+            }
+        };
+        p.setOpaque(false);p.setPreferredSize(new Dimension(680,height));
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));p.setAlignmentX(Component.LEFT_ALIGNMENT);return p;
+    }
+    private static void centered(Graphics2D g,String s,int x,int y,int size,Color color){
+        g.setFont(GameTheme.font(Font.BOLD,size));g.setColor(color);
+        g.drawString(s,x-g.getFontMetrics().stringWidth(s)/2,y);
+    }
+    private static void arrow(Graphics2D g,int x,int y,int x2,int y2){
+        g.setColor(GOLD);g.setStroke(new BasicStroke(3,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.drawLine(x,y,x2,y2);
+        g.drawLine(x2-7,y2-5,x2,y2);g.drawLine(x2-7,y2+5,x2,y2);
+    }
+    private static final class GuidePage extends JPanel implements Scrollable {
+        @Override public Dimension getPreferredScrollableViewportSize(){return getPreferredSize();}
+        @Override public int getScrollableUnitIncrement(Rectangle visible,int orientation,int direction){return 18;}
+        @Override public int getScrollableBlockIncrement(Rectangle visible,int orientation,int direction){return Math.max(18,(orientation==SwingConstants.VERTICAL?visible.height:visible.width)-18);}
+        @Override public boolean getScrollableTracksViewportWidth(){return getParent()!=null && getParent().getWidth()>=700;}
+        @Override public boolean getScrollableTracksViewportHeight(){return false;}
+        @Override public Dimension getPreferredSize(){Dimension d=super.getPreferredSize();return new Dimension(700,d.height);}
+    }
+    private static JPanel page(){
+        JPanel p=new GuidePage();p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS));p.setBackground(PALE);
+        p.setBorder(new EmptyBorder(0,0,2,6));return p;
+    }
+    private static JPanel card(){
+        JPanel p=new JPanel();p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS));p.setBackground(WHITE);p.setBorder(new EmptyBorder(9,10,9,10));return p;
+    }
+    private static JPanel transparent(LayoutManager manager){JPanel p=new JPanel(manager);p.setOpaque(false);return p;}
+    private static void add(JPanel p,JComponent c){
+        c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        c.setMaximumSize(new Dimension(Integer.MAX_VALUE,c.getPreferredSize().height));
+        p.add(c);p.add(Box.createVerticalStrut(8));
+    }
+    private static JLabel heading(String text,int size){
+        JLabel l=new JLabel(text);l.setForeground(INK);l.setFont(GameTheme.font(Font.BOLD,size));return l;
+    }
+    private static JTextArea paragraph(String text){return paragraph(text, 640);}
+    private static JTextArea paragraph(String text,int width){
+        JTextArea a=new JTextArea(text);a.setLineWrap(true);a.setWrapStyleWord(true);a.setEditable(false);
+        a.setFocusable(false);a.setOpaque(false);a.setForeground(INK);a.setFont(GameTheme.font(Font.PLAIN,14));
+        a.setBorder(new EmptyBorder(1,0,1,0));
+        // Reserve the wrapped height at the minimum supported page width.
+        a.setSize(width, Short.MAX_VALUE);
+        Dimension natural=a.getPreferredSize();
+        a.setPreferredSize(new Dimension(width,natural.height));
+        a.setMinimumSize(new Dimension(20,natural.height));
+        a.setMaximumSize(new Dimension(Integer.MAX_VALUE,natural.height));
+        return a;
+    }
+    private static JPanel rule(String name,String text){
+        JPanel p=new JPanel(new BorderLayout(0,4));p.setBackground(WHITE);p.setBorder(new EmptyBorder(9,12,9,12));
+        p.add(heading(name,15),BorderLayout.NORTH);p.add(paragraph(text),BorderLayout.CENTER);return p;
+    }
+    private static JPanel buttonRow(JButton b){JPanel p=transparent(new FlowLayout(FlowLayout.LEFT,0,1));p.add(b);return p;}
+    private static JButton makeButton(String name,boolean primary){
+        JButton b=new JButton(name){
+            @Override protected void paintComponent(Graphics graphics){
+                Graphics2D g=(Graphics2D)graphics.create();GameTheme.configure(g);
+                Color base=primary?NAVY:WHITE;
+                if(!isEnabled())base=new Color(0xDEE5ED);
+                else if(getModel().isRollover())base=primary?new Color(0x284A70):new Color(0xF1E7CC);
+                Color outline=hasFocus()?GameTheme.YELLOW:new Color(0xC5D3E2);
+                Object result=getClientProperty("guide.answer.result");
+                if(isSelected() && isEnabled()){base=new Color(0xFFF1CC);outline=new Color(0xBD912A);}
+                if("correct".equals(result)){base=new Color(0xDFF4E8);outline=new Color(0x29975C);}
+                if("incorrect".equals(result)){base=new Color(0xFBE4E4);outline=new Color(0xCF4444);}
+                g.setColor(base);g.fillRoundRect(0,0,getWidth(),getHeight(),10,10);
+                g.setColor(outline);g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,10,10);
+                centered(g,getText(),getWidth()/2,(getHeight()+g.getFontMetrics(GameTheme.font(Font.BOLD,13)).getAscent()-g.getFontMetrics(GameTheme.font(Font.BOLD,13)).getDescent())/2,13,primary&&isEnabled()?WHITE:INK);
+                g.dispose();
+            }
+        };
+        b.setFont(GameTheme.font(Font.BOLD,13));b.setPreferredSize(new Dimension(Math.max(110,b.getPreferredSize().width+22),36));
+        b.setContentAreaFilled(false);b.setBorderPainted(false);b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));return b;
+    }
+}
