@@ -36,6 +36,7 @@ import Model.GameState.BoardPathId;
 import Model.HomePath;
 import Model.Piece;
 import Model.Player;
+import Model.PandaAppearance;
 import Model.Square;
 import Model.SquareType;
 import Model.GameEvent;
@@ -718,13 +719,22 @@ public class BoardPanel extends JPanel implements GameObserver {
         g2.setStroke(new BasicStroke(1f));
     }
     /** Draws a standing panda with a player-colored silhouette outline. */
+    PandaAppearance appearanceForColor(String playerColor) {
+        if (gameState != null) {
+            for (Player player : gameState.getConfiguration().getPlayers()) {
+                if (player.getColor().equals(playerColor)) return player.getAppearance();
+            }
+        }
+        return PandaAppearance.DEFAULT;
+    }
     private void drawPandaPiece(Graphics2D g2, String playerColor,
             int x, int y, int size) {
         drawPandaPiece(g2, playerColor, x, y, size, 0, 0, false);
     }
     private void drawPandaPiece(Graphics2D g2, String playerColor,
             double x, double y, double size, double lift, double stride, boolean sad) {
-        PandaTokenRenderer.draw(g2, colorFor(playerColor), x, y, size, lift, stride, sad);
+        PandaTokenRenderer.draw(g2, colorFor(playerColor), x, y, size, lift, stride, sad,
+                appearanceForColor(playerColor));
     }
     private void drawHoppingPanda(Graphics2D g2, int cellSize) {
         if (activeLeg == null) return;

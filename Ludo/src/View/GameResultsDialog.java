@@ -85,8 +85,7 @@ public final class GameResultsDialog {
 
     static final class ResultsPanel extends JPanel {
         static final int W = 940, H = 650;
-        static final long FIRST_REVEAL_MS = 550, REVEAL_GAP_MS = 900, ENTER_MS = 480;
-        static final long CONFETTI_MS = 4500;
+        static final long FIRST_REVEAL_MS = 800, REVEAL_GAP_MS = 1600, ENTER_MS = 650;        static final long CONFETTI_MS = 4500;
         private static final int FLOOR = 493;
         private static final Color INK = new Color(0x10263D);
         private static final Color CREAM = new Color(0xFFF3D0);
@@ -310,7 +309,7 @@ public final class GameResultsDialog {
                 panda.setComposite(AlphaComposite.SrcOver.derive((float) Math.min(1, progress * 3)));
                 PandaTokenRenderer.draw(panda, playerColor(ranking.get(index).getColor()),
                         x, y, size, Math.sin(progress * Math.PI) * .65,
-                        Math.sin(progress * Math.PI * 2) * 1.2, false);
+                        Math.sin(progress * Math.PI * 2) * 1.2, false, ranking.get(index).getAppearance());
             } finally {
                 panda.dispose();
             }

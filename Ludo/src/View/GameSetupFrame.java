@@ -36,6 +36,7 @@ import javax.swing.SwingConstants;
 import javax.swing.plaf.basic.BasicComboBoxUI;
 import Model.GameConfiguration;
 import Model.Player;
+import Model.PandaAppearance;
 /** Panda Ludo Club game setup; existing Controller callbacks are unchanged. */
 public class GameSetupFrame extends JFrame {
     private static final long serialVersionUID = 1L;
@@ -103,7 +104,7 @@ public class GameSetupFrame extends JFrame {
                 add(counts[i]);
             }
             for (int i = 0; i < players.length; i++) {
-                players[i] = new PlayerCard(i, pandaIcon, this::updatePlayerCount, this::removePlayer);
+                players[i] = new PlayerCard(i, this::updatePlayerCount, this::removePlayer);
                 add(players[i]);
             }
             // Attach listeners after every card has been constructed.
@@ -149,9 +150,11 @@ public class GameSetupFrame extends JFrame {
             for (int i = index; i < numberOfPlayers - 1; i++) {
                 players[i].nameField.setText(players[i + 1].nameField.getText());
                 players[i].selectColor(players[i + 1].colorBox.getSelectedIndex());
+                players[i].setAppearance(players[i + 1].appearance);
             }
             PlayerCard removed = players[numberOfPlayers - 1];
             removed.nameField.setText("");
+            removed.setAppearance(PandaAppearance.DEFAULT);
             Set<Integer> used = new HashSet<>();
             for (int i = 0; i < numberOfPlayers - 1; i++) used.add(players[i].colorBox.getSelectedIndex());
             for (int i = 0; i < 4; i++) {
@@ -186,7 +189,7 @@ public class GameSetupFrame extends JFrame {
             List<Player> selected = new ArrayList<>();
             for (int i = 0; i < numberOfPlayers; i++) {
                 selected.add(new Player(players[i].nameField.getText().trim(),
-                        (String) players[i].colorBox.getSelectedItem()));
+                        (String) players[i].colorBox.getSelectedItem(), players[i].appearance));
             }
             onStart.accept(new GameConfiguration(selected, difficultyGroup.getSelection().getActionCommand()));
         }
@@ -290,12 +293,30 @@ public class GameSetupFrame extends JFrame {
     }
     private static final class PlayerCard extends JPanel {
         private final int index;
-        private final Image panda;
         private final PromptField nameField = new PromptField("Enter name");
         private final String[] colors = {"Red", "Blue", "Green", "Yellow"};
         private final JComboBox<String> colorBox = new JComboBox<>(colors);
         private final JToggleButton[] dots = new JToggleButton[4];
         private final JButton addPlayer = new JButton();
+        private PandaAppearance appearance = PandaAppearance.DEFAULT;
+        private final JButton customizeButton = new JButton("Customize") {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                g.setColor(getModel().isRollover() ? GameTheme.NAVY_LIGHT : GameTheme.PRIMARY);
+                g.fillRoundRect(0, 0, getWidth(), getHeight(), 9, 9);
+                if (hasFocus()) {
+                    g.setColor(GameTheme.GOLD);
+                    g.drawRoundRect(1, 1, getWidth()-3, getHeight()-3, 9, 9);
+                }
+                g.setFont(GameTheme.font(Font.BOLD, Math.max(10, Math.min(12, getHeight() * .43f))));
+                g.setColor(Color.WHITE);
+                FontMetrics fm = g.getFontMetrics();
+                g.drawString(getText(), (getWidth()-fm.stringWidth(getText()))/2,
+                        (getHeight()+fm.getAscent()-fm.getDescent())/2);
+                g.dispose();
+            }
+        };
         private final JButton removeButton = new JButton() {
             @Override protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
@@ -315,14 +336,27 @@ public class GameSetupFrame extends JFrame {
             }
         };
         private boolean active;
-        PlayerCard(int index, Image panda, Consumer<Integer> onAdd, Consumer<Integer> onRemove) {
+        PlayerCard(int index, Consumer<Integer> onAdd, Consumer<Integer> onRemove) {
             this.index = index;
-            this.panda = panda;
             setLayout(null);
             setOpaque(false);
             nameField.getAccessibleContext().setAccessibleName("Player " + (index+1) + " name");
             colorBox.setSelectedIndex(index);
             add(nameField);
+            customizeButton.setOpaque(false);
+            customizeButton.setContentAreaFilled(false);
+            customizeButton.setBorderPainted(false);
+            customizeButton.setFocusPainted(false);
+            customizeButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            customizeButton.setToolTipText("Customize all four pandas");
+            customizeButton.getAccessibleContext().setAccessibleName("Customize Panda for Player " + (index + 1));
+            customizeButton.addActionListener(e -> {
+                String name = nameField.getText().trim();
+                if (name.isEmpty()) name = "Player " + (index + 1);
+                setAppearance(PandaCustomizationDialog.showDialog(this, name,
+                        playerColor((String) colorBox.getSelectedItem()), appearance));
+            });
+            add(customizeButton);
             ButtonGroup group = new ButtonGroup();
             for (int i=0;i<4;i++) {
                 final int choice=i;
@@ -369,13 +403,17 @@ public class GameSetupFrame extends JFrame {
             removeButton.setVisible(false);
             setActive(index<2);
         }
+        void setAppearance(PandaAppearance next) {
+            appearance = next;
+            repaint();
+        }
         void selectColor(int color) {
             dots[color].setSelected(true);
             colorBox.setSelectedIndex(color);
             repaint();
         }
         void setActive(boolean enabled) {
-            active=enabled; nameField.setVisible(enabled);
+            active=enabled; nameField.setVisible(enabled); customizeButton.setVisible(enabled);
             for(JToggleButton dot:dots) dot.setVisible(enabled);
             addPlayer.setVisible(!enabled); repaint();
         }
@@ -384,6 +422,7 @@ public class GameSetupFrame extends JFrame {
             nameField.setBounds((int)(15*sx),(int)(55*sy),(int)(272*sx),(int)(36*sy));
             nameField.setFont(GameTheme.font(Font.PLAIN,Math.max(11,14*(float)Math.min(sx,sy))));
             for(int i=0;i<4;i++) dots[i].setBounds((int)((24+i*72)*sx),(int)(99*sy),(int)(38*sx),(int)(38*sy));
+            customizeButton.setBounds((int)(160*sx),(int)(17*sy),(int)(91*sx),(int)(30*sy));
             addPlayer.setBounds(0,0,getWidth(),getHeight());
             removeButton.setBounds((int)(257*sx),(int)(13*sy),(int)(30*sx),(int)(34*sy));
         }
@@ -397,8 +436,7 @@ public class GameSetupFrame extends JFrame {
                 Graphics2D stripe=(Graphics2D)g.create();
                 stripe.clip(new java.awt.geom.RoundRectangle2D.Double(1,1,300,143,18,18));
                 stripe.setColor(c); stripe.fillRect(1,1,300,6); stripe.dispose();
-                g.setColor(c); g.fillRoundRect(15,15,34,34,12,12);
-                if(panda!=null) g.drawImage(panda,19,19,26,26,this); else pawn(g,32,32,Color.WHITE);
+                PandaTokenRenderer.draw(g, c, 12, 11, 42, 0, 0, false, appearance);
                 draw(g,"Player "+(index+1),59,37,18,Font.BOLD,GameTheme.TEXT);
             } else {
                 g.setColor(GameTheme.BORDER); g.setStroke(new BasicStroke(1.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,1,new float[]{5,5},0));
