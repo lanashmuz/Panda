@@ -143,6 +143,7 @@ public class GameController {
         this.gameFrame = new GameFrame(boardPanel, sidebarPanel);
 
         gameFrame.setDifficulty(configuration.getDifficulty());
+        gameFrame.setEnvironment(setupFrame.getSelectedEnvironment());
         gameFrame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
         // Keep the timer and window associated with this game.
