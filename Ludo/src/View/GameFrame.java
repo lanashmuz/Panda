@@ -74,6 +74,7 @@ public class GameFrame extends JFrame {
         private final JPanel columns = new JPanel(new BorderLayout(14, 0));
         private final JPanel playArea = new JPanel(null);
         private final JScrollPane sidebarScroll;
+        private final PandaCompanionPanel companion = new PandaCompanionPanel();
 
         GamePlayPanel(JPanel boardPanel, JPanel sidebarPanel, Image icon, Runnable back) {
             super(new BorderLayout(0, 8));
@@ -112,6 +113,7 @@ public class GameFrame extends JFrame {
                 }
             }
             sidebarContent.add(sidebarPanel, BorderLayout.CENTER);
+            sidebarContent.add(companion, BorderLayout.SOUTH);
             sidebarScroll = new JScrollPane(sidebarContent,
                     JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                     JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -153,6 +155,7 @@ public class GameFrame extends JFrame {
 
                 environment = selected;
                 boardCard.setEnvironment(selected);
+                companion.setEnvironment(selected);
                 repaint();
             });
 
