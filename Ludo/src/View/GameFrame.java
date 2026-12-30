@@ -272,6 +272,12 @@ public class GameFrame extends JFrame {
 
         void setEnvironment(GameEnvironment selected) {
             environment = java.util.Objects.requireNonNull(selected);
+        
+            if (getComponentCount() > 0
+                    && getComponent(0) instanceof BoardPanel boardPanel) {
+                boardPanel.setEnvironment(selected);
+            }
+        
             revalidate();
             repaint();
         }

@@ -1,4 +1,5 @@
 package View;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -41,6 +42,7 @@ import Model.Square;
 import Model.SquareType;
 import Model.GameEvent;
 import Model.GameObserver;
+
 /**
  * Shared board display for Easy, Medium and Hard difficulty.
  *
@@ -51,6 +53,7 @@ import Model.GameObserver;
  */
 public class BoardPanel extends JPanel implements GameObserver {
     private final GameBoard board;
+    private GameEnvironment environment = GameEnvironment.CLASSIC;
     private GameState gameState;
     private Consumer<Piece> onPieceSelected;
     private Function<Piece, List<MovementStep>> movePreviewProvider = piece -> List.of();
@@ -62,7 +65,10 @@ public class BoardPanel extends JPanel implements GameObserver {
     private static final int FRAME_DELAY_MS = 16;
     private static final int HOP_DURATION_MS = 155;
     private static final int SPECIAL_HOP_DURATION_MS = 320;
-    private record AnimationLeg(Piece piece, MovementStep destination, int durationMs) { }
+
+    private record AnimationLeg(Piece piece, MovementStep destination, int durationMs) {
+    }
+
     private AnimationLeg activeLeg;
     private double hopProgress;
     private Map<Piece, MovementStep> animationPositions;
@@ -103,6 +109,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             { 8, 5 }, { 8, 4 }, { 8, 3 }, { 8, 2 }, { 8, 1 },
             { 8, 0 }, { 7, 0 }, { 6, 0 }
     };
+
     /**
      * Creates the display and caches the geometry required by this board.
      *
@@ -172,6 +179,12 @@ public class BoardPanel extends JPanel implements GameObserver {
             }
         });
     }
+
+    public void setEnvironment(GameEnvironment environment) {
+        this.environment = java.util.Objects.requireNonNull(environment);
+        repaint();
+    }
+
     /**
      * Caches shared-path coordinates and color-specific player areas.
      * The inner board is shifted by one cell when an outer path exists.
@@ -223,6 +236,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             };
         }
     }
+
     /**
      * Builds the 64-cell perimeter clockwise.
      * Each corner appears exactly once.
@@ -247,6 +261,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         }
         return cells;
     }
+
     private int sideFor(String playerColor) {
         Integer side = sideByColor.get(playerColor);
         if (side == null) {
@@ -255,6 +270,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         }
         return side;
     }
+
     /**
      * Connects the display to the positions stored in the game state.
      *
@@ -269,6 +285,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         clearMovePreview();
         repaint();
     }
+
     // Refreshes the board when the game state changes.
     @Override
     public void update(GameEvent event) {
@@ -281,6 +298,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             repaint();
         }
     }
+
     // Captures piece positions before a move.
     public Map<Piece, MovementStep> capturePiecePositions() {
         Map<Piece, MovementStep> positions = new LinkedHashMap<>();
@@ -293,10 +311,12 @@ public class BoardPanel extends JPanel implements GameObserver {
         }
         return positions;
     }
+
     // Checks whether a movement animation is active.
     public boolean isAnimating() {
         return animationPositions != null;
     }
+
     // Returns the visual position during an animation.
     private MovementStep getDisplayedPosition(Piece piece) {
         if (isAnimating() && animationPositions.containsKey(piece)) {
@@ -308,6 +328,7 @@ public class BoardPanel extends JPanel implements GameObserver {
                 position.getPath(),
                 position.getIndex());
     }
+
     // Animates the already accepted model route without modifying GameState.
     public void animateMovement(
             Piece piece,
@@ -389,6 +410,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         repaint();
         timer.start();
     }
+
     private int legDuration(MovementStep from, MovementStep to, int stepDuration) {
         if (from.zone() == PieceZone.CASTLE || to.zone() == PieceZone.CASTLE
                 || to.zone() == PieceZone.FINISHED) {
@@ -396,9 +418,11 @@ public class BoardPanel extends JPanel implements GameObserver {
         }
         return stepDuration;
     }
+
     private boolean isMovingPanda(Piece piece) {
         return activeLeg != null && activeLeg.piece() == piece;
     }
+
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
@@ -437,6 +461,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             drawHomePaths(g2, cellSize);
             List<MovementStep> preview = currentMovePreview();
             drawMovePreviewTiles(g2, cellSize, preview, false);
+            drawMovementTrail(g2, cellSize);
             drawMovedPieces(g2, cellSize);
             drawHoppingPanda(g2, cellSize);
             // Draw outlines above occupied cells so the destination stays visible.
@@ -445,6 +470,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             g2.dispose();
         }
     }
+
     /**
      * Highlights only cells returned by the movement engine.
      * Translucent fills leave square types and icons recognizable.
@@ -501,8 +527,8 @@ public class BoardPanel extends JPanel implements GameObserver {
             int r = Math.max(3, size / 8);
             int cx = x + width - r, cy = y + r;
             Polygon diamond = new Polygon(
-                    new int[]{cx, cx + r, cx, cx - r},
-                    new int[]{cy - r, cy, cy + r, cy}, 4);
+                    new int[] { cx, cx + r, cx, cx - r },
+                    new int[] { cy - r, cy, cy + r, cy }, 4);
             g.setColor(GameTheme.NAVY);
             g.fillPolygon(diamond);
             g.setColor(PREVIEW_TARGET);
@@ -548,7 +574,11 @@ public class BoardPanel extends JPanel implements GameObserver {
                 + metrics.getAscent();
         g2.drawString(symbol, textX, textY);
     }
-    /** Small gaps and soft edges add a tactile tile appearance without changing a cell's hit area. */
+
+    /**
+     * Small gaps and soft edges add a tactile tile appearance without changing a
+     * cell's hit area.
+     */
     private void drawTile(Graphics2D g, int x, int y, int size, Color color) {
         if (size < 9) {
             g.setColor(color);
@@ -564,20 +594,24 @@ public class BoardPanel extends JPanel implements GameObserver {
                 x, y + size, color));
         g.fillRoundRect(x + inset, y + inset, w, Math.max(1, w - 2), radius, radius);
     }
+
     private static Color mix(Color first, Color second, double amount) {
         return new Color(
                 (int) Math.round(first.getRed() * (1 - amount) + second.getRed() * amount),
                 (int) Math.round(first.getGreen() * (1 - amount) + second.getGreen() * amount),
                 (int) Math.round(first.getBlue() * (1 - amount) + second.getBlue() * amount));
     }
+
     private String castleName(String color) {
         if (gameState != null) {
             for (Player player : gameState.getConfiguration().getPlayers()) {
-                if (color.equals(player.getColor())) return player.getName();
+                if (color.equals(player.getColor()))
+                    return player.getName();
             }
         }
         return color;
     }
+
     private void fitCastleLabel(Graphics2D g, String name, int centerX, int baseline, int maxWidth, int fontSize) {
         g.setFont(GameTheme.font(Font.BOLD, fontSize));
         FontMetrics fm = g.getFontMetrics();
@@ -590,22 +624,27 @@ public class BoardPanel extends JPanel implements GameObserver {
         }
         g.drawString(name, centerX - fm.stringWidth(name) / 2, baseline);
     }
+
     // View-only helpers for a legend that matches the actual board.
     static Color squareBackground(SquareType type) {
         return SQUARE_BACKGROUNDS.getOrDefault(type, Color.WHITE);
     }
+
     boolean hasSquareType(SquareType type) {
         return board.getPaths().values().stream()
                 .flatMap(List::stream)
                 .anyMatch(square -> square.getType() == type);
     }
+
     private Color colorFor(String playerColor) {
         return PLAYER_COLORS.getOrDefault(
                 playerColor, Color.GRAY);
     }
+
     private String arrowFor(String playerColor) {
         return ARROW_SYMBOLS[sideFor(playerColor)];
     }
+
     /** Draws all castle areas and the pieces currently inside them. */
     private void drawCastles(Graphics2D g2, int cellSize) {
         for (String color : sideByColor.keySet()) {
@@ -660,6 +699,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             }
         }
     }
+
     private Rectangle castlePieceBounds(Piece piece, int cellSize) {
         int[] origin = castleCell(piece.getPlayerColor());
         int id = piece.getId();
@@ -668,9 +708,11 @@ public class BoardPanel extends JPanel implements GameObserver {
         int size = Math.max(1, (int) Math.round(cellSize * 1.24));
         return new Rectangle(cx - size / 2, cy - size / 2, size, size);
     }
+
     private int[] castleCell(String playerColor) {
         return castleCells[sideFor(playerColor)];
     }
+
     /** Draws the home lanes and finish triangles for all four colors. */
     private void drawHomePaths(Graphics2D g2, int cellSize) {
         for (String color : sideByColor.keySet()) {
@@ -683,9 +725,11 @@ public class BoardPanel extends JPanel implements GameObserver {
             drawFinishTriangle(g2, color, cellSize);
         }
     }
+
     private int[] homeCell(String playerColor, int index) {
         return homeCells[sideFor(playerColor)][index];
     }
+
     /** Draws the final home position as a colored center triangle. */
     private void drawFinishTriangle(
             Graphics2D g2, String playerColor,
@@ -718,32 +762,79 @@ public class BoardPanel extends JPanel implements GameObserver {
         g2.drawPolygon(triangle);
         g2.setStroke(new BasicStroke(1f));
     }
+
     /** Draws a standing panda with a player-colored silhouette outline. */
     PandaAppearance appearanceForColor(String playerColor) {
         if (gameState != null) {
             for (Player player : gameState.getConfiguration().getPlayers()) {
-                if (player.getColor().equals(playerColor)) return player.getAppearance();
+                if (player.getColor().equals(playerColor))
+                    return player.getAppearance();
             }
         }
         return PandaAppearance.DEFAULT;
     }
+
     private void drawPandaPiece(Graphics2D g2, String playerColor,
             int x, int y, int size) {
         drawPandaPiece(g2, playerColor, x, y, size, 0, 0, false);
     }
+
     private void drawPandaPiece(Graphics2D g2, String playerColor,
             double x, double y, double size, double lift, double stride, boolean sad) {
         PandaTokenRenderer.draw(g2, colorFor(playerColor), x, y, size, lift, stride, sad,
                 appearanceForColor(playerColor));
     }
+
+    private void drawMovementTrail(Graphics2D graphics, int cellSize) {
+        if (activeLeg == null || environment == GameEnvironment.CLASSIC) {
+            return;
+        }
+    
+        Piece piece = activeLeg.piece();
+    
+        Rectangle from = visualBounds(
+                piece,
+                getDisplayedPosition(piece),
+                cellSize);
+    
+        Rectangle to = visualBounds(
+                piece,
+                activeLeg.destination(),
+                cellSize);
+    
+        if (from == null || to == null) {
+            return;
+        }
+    
+        Graphics2D g = (Graphics2D) graphics.create();
+    
+        try {
+            g.clipRect(
+                    0, 0,
+                    gridSize * cellSize,
+                    gridSize * cellSize);
+    
+            EnvironmentMovementTrail.draw(
+                    g,
+                    environment,
+                    from,
+                    to,
+                    hopProgress);
+        } finally {
+            g.dispose();
+        }
+    }
+
     private void drawHoppingPanda(Graphics2D g2, int cellSize) {
-        if (activeLeg == null) return;
+        if (activeLeg == null)
+            return;
         Piece piece = activeLeg.piece();
         MovementStep from = getDisplayedPosition(piece);
         MovementStep to = activeLeg.destination();
         Rectangle first = visualBounds(piece, from, cellSize);
         Rectangle last = visualBounds(piece, to, cellSize);
-        if (first == null || last == null) return;
+        if (first == null || last == null)
+            return;
         double t = Math.max(0, Math.min(1, hopProgress));
         double size = interpolate(first.width, last.width, t);
         double x = interpolate(first.getCenterX(), last.getCenterX(), t) - size / 2;
@@ -760,15 +851,18 @@ public class BoardPanel extends JPanel implements GameObserver {
                     size, t);
         }
     }
+
     private Rectangle visualBounds(Piece piece, MovementStep position, int cellSize) {
         if (position.zone() == PieceZone.CASTLE) {
             return castlePieceBounds(piece, cellSize);
         }
         return calculateMovedPieceBounds(cellSize, piece, position).get(piece);
     }
+
     private static double interpolate(double from, double to, double progress) {
         return from + (to - from) * progress;
     }
+
     private void drawFinishSparkles(Graphics2D graphics, double cx, double cy,
             double size, double progress) {
         Graphics2D g = (Graphics2D) graphics.create();
@@ -795,9 +889,11 @@ public class BoardPanel extends JPanel implements GameObserver {
             g.dispose();
         }
     }
+
     private int[] finishCell(String playerColor) {
         return finishCells[sideFor(playerColor)];
     }
+
     /** Draws pieces according to their positions in GameState. */
     private void drawMovedPieces(
             Graphics2D g2, int cellSize) {
@@ -829,6 +925,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             }
         }
     }
+
     /**
      * Registers the controller callback for piece selection.
      *
@@ -838,6 +935,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             Consumer<Piece> onPieceSelected) {
         this.onPieceSelected = onPieceSelected;
     }
+
     /** Registers a read-only route provider for normal movement. */
     public void setMovePreviewProvider(Function<Piece, List<MovementStep>> provider) {
         movePreviewProvider = java.util.Objects.requireNonNull(provider);
@@ -847,7 +945,8 @@ public class BoardPanel extends JPanel implements GameObserver {
     private void updateHover(MouseEvent event) {
         Piece piece = findClickedPiece(event.getX(), event.getY());
         setCursor(Cursor.getPredefinedCursor(piece != null
-                ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+                ? Cursor.HAND_CURSOR
+                : Cursor.DEFAULT_CURSOR));
         Piece next = onOpponentPieceSelected == null ? piece : null;
         if (hoveredPiece != next || next != null) {
             hoveredPiece = next;
@@ -880,6 +979,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         onOpponentPieceSelected = onSelected;
         repaint();
     }
+
     // Restores normal piece selection.
     public void endOpponentSelection() {
         clearMovePreview();
@@ -888,6 +988,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         setCursor(Cursor.getDefaultCursor());
         repaint();
     }
+
     /** Finds a piece using the same geometry used for drawing. */
     private Piece findClickedPiece(int mouseX, int mouseY) {
         if (gameState == null || isAnimating()) {
@@ -931,6 +1032,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         }
         return null;
     }
+
     private boolean isInsidePiece(
             int x, int y,
             int pieceX, int pieceY, int size) {
@@ -939,6 +1041,7 @@ public class BoardPanel extends JPanel implements GameObserver {
                 && y >= pieceY
                 && y < pieceY + size;
     }
+
     // Resolves the displayed piece position to a board cell.
     private int[] cellForMovedPiece(Piece piece, MovementStep position) {
         switch (position.zone()) {
@@ -958,6 +1061,7 @@ public class BoardPanel extends JPanel implements GameObserver {
                 return null;
         }
     }
+
     /**
      * Gives each piece a separate drawing and selection area,
      * including when several pieces occupy the same cell.
@@ -965,6 +1069,7 @@ public class BoardPanel extends JPanel implements GameObserver {
     private Map<Piece, Rectangle> calculateMovedPieceBounds(int cellSize) {
         return calculateMovedPieceBounds(cellSize, null, null);
     }
+
     private Map<Piece, Rectangle> calculateMovedPieceBounds(int cellSize,
             Piece overridePiece, MovementStep overridePosition) {
         Map<Point, List<Piece>> groups = new LinkedHashMap<>();
@@ -979,7 +1084,8 @@ public class BoardPanel extends JPanel implements GameObserver {
                         .thenComparingInt(Piece::getId));
         for (Piece piece : pieces) {
             MovementStep position = piece == overridePiece
-                    ? overridePosition : getDisplayedPosition(piece);
+                    ? overridePosition
+                    : getDisplayedPosition(piece);
             int[] cell = cellForMovedPiece(piece, position);
             if (cell == null) {
                 continue;
