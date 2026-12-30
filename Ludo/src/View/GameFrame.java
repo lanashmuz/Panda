@@ -262,8 +262,22 @@ public class GameFrame extends JFrame {
         }
 
         void setEnvironment(GameEnvironment selected) {
-            environment = selected;
+            environment = java.util.Objects.requireNonNull(selected);
+            revalidate();
             repaint();
+        }
+
+        @Override
+        public void doLayout() {
+            if (environment == GameEnvironment.CLASSIC
+                    || getComponentCount() == 0) {
+                super.doLayout();
+                return;
+            }
+
+            getComponent(0).setBounds(
+                    EnvironmentBoardFrame.boardBounds(
+                            environment, getWidth(), getHeight()));
         }
 
         @Override
@@ -272,6 +286,14 @@ public class GameFrame extends JFrame {
 
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
+
+            if (environment != GameEnvironment.CLASSIC) {
+                EnvironmentBoardFrame.draw(
+                        g, environment, getWidth(), getHeight());
+
+                g.dispose();
+                return;
+            }
 
             int w = getWidth();
             int h = getHeight();
