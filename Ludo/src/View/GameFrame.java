@@ -88,7 +88,9 @@ public class GameFrame extends JFrame {
             add(headerArea, BorderLayout.NORTH);
             columns.setOpaque(false);
             BoardCard boardCard = new BoardCard();
-            headerArea.add(createEnvironmentBar(boardCard), BorderLayout.SOUTH);
+            headerArea.add(
+                    createEnvironmentBar(boardCard, sidebarPanel),
+                    BorderLayout.SOUTH);
             boardCard.setLayout(new BorderLayout(0, 6));
             boardCard.setBorder(BorderFactory.createEmptyBorder(4, 4, 6, 4));
             boardPanel.setOpaque(false);
@@ -128,7 +130,8 @@ public class GameFrame extends JFrame {
             add(playArea, BorderLayout.CENTER);
         }
 
-        private JPanel createEnvironmentBar(BoardCard boardCard) {
+        private JPanel createEnvironmentBar(
+            BoardCard boardCard, JPanel sidebarPanel) {
             JPanel bar = new JPanel(
                     new FlowLayout(FlowLayout.RIGHT, 8, 2));
 
@@ -156,6 +159,9 @@ public class GameFrame extends JFrame {
                 environment = selected;
                 boardCard.setEnvironment(selected);
                 companion.setEnvironment(selected);
+                if (sidebarPanel instanceof GameSidebarPanel sidebar) {
+                    sidebar.setEnvironment(selected);
+                }
                 repaint();
             });
 
