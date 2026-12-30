@@ -46,6 +46,13 @@ public class GameFrame extends JFrame {
         setContentPane(content);
         setMinimumSize(new Dimension(980, 650));
         WindowManager.prepare(this);
+        GameSoundEffects.preload();
+    }
+
+    @Override
+    public void dispose() {
+        GameSoundEffects.stopAll();
+        super.dispose();
     }
 
     public void setOnBackToMainMenu(Runnable callback) {
@@ -167,6 +174,7 @@ public class GameFrame extends JFrame {
 
             bar.add(label);
             bar.add(environmentBox);
+            bar.add(GameSoundEffects.createMuteButton());
 
             return bar;
         }

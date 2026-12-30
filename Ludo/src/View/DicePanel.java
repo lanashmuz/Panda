@@ -268,6 +268,8 @@ public class DicePanel extends JPanel implements GameObserver {
                         return;
                 }
 
+                GameSoundEffects.play(GameSoundEffects.Effect.DICE);
+
                 boolean showBoost = boostResult != null;
 
                 configureDice(showBoost, ultra);

@@ -61,7 +61,10 @@ public final class GameResultsDialog {
         dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.addWindowListener(new WindowAdapter() {
-            @Override public void windowOpened(WindowEvent event) { content.startAnimation(); }
+            @Override public void windowOpened(WindowEvent event) {
+                content.startAnimation();
+                GameSoundEffects.play(GameSoundEffects.Effect.VICTORY);
+            }
             @Override public void windowClosed(WindowEvent event) { content.stopAnimation(); }
         });
         try {
@@ -106,6 +109,7 @@ public final class GameResultsDialog {
         private final JLabel warning;
         private final JLabel[] names;
         private final JButton boardButton, setupButton, closeButton;
+        private final JToggleButton soundButton = GameSoundEffects.createMuteButton();
         private final Timer timer;
         private final ConfettiParticle[] particles = createParticles();
         private long startedAt;
@@ -144,6 +148,7 @@ public final class GameResultsDialog {
                     duration, champion, warning, boardButton, setupButton, closeButton}) {
                 add(component);
             }
+            add(soundButton);
             timer = new Timer(16, e -> {
                 setElapsedMillis((System.nanoTime() - startedAt) / 1_000_000);
                 if (elapsedMs >= revealTime(0) + CONFETTI_MS) stopAnimation();
@@ -207,6 +212,7 @@ public final class GameResultsDialog {
             place(difficulty, 155, 71, 280, 25, 15);
             place(duration, 455, 71, 330, 25, 15);
             place(closeButton, 880, 23, 38, 37, 23);
+            place(soundButton, 20, 28, 135, 30, 12);
             place(champion, center(0) - 95, 145, 190, 25, 16);
             for (int i = 0; i < names.length; i++) {
                 place(names[i], center(i) - 85, i == 3 ? FLOOR + 12 : top(i) + 19,

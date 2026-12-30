@@ -168,7 +168,14 @@ public class QuestionDialog extends JDialog {
             boolean correct,
             int correctAnswerIndex) {
 
+        boolean firstFeedback = !questionPanel.canContinue();
         questionPanel.showResult(correct, correctAnswerIndex);
+
+        if (firstFeedback) {
+            GameSoundEffects.play(correct
+                    ? GameSoundEffects.Effect.CORRECT
+                    : GameSoundEffects.Effect.WRONG);
+        }
 
         fitToScreen();
     }
@@ -259,6 +266,8 @@ public class QuestionDialog extends JDialog {
             setFocusable(true);
 
             header = new QuizHeader(question.getDifficulty(), playerName);
+            header.setLayout(new FlowLayout(FlowLayout.RIGHT, 0, 10));
+            header.add(GameSoundEffects.createMuteButton());
             add(header, BorderLayout.NORTH);
             answerButtons = new AnswerButton[question.getOptions().size()];
             for (int i = 0; i < answerButtons.length; i++) {

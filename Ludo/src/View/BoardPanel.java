@@ -378,6 +378,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         setCursor(Cursor.getDefaultCursor());
         activeLeg = legs.get(0);
         hopProgress = 0;
+        playMovementSound();
         long[] started = { System.nanoTime() };
         int[] index = { 0 };
         Timer timer = new Timer(FRAME_DELAY_MS, null);
@@ -391,6 +392,7 @@ public class BoardPanel extends JPanel implements GameObserver {
                 if (index[0] < legs.size()) {
                     activeLeg = legs.get(index[0]);
                     hopProgress = 0;
+                    playMovementSound();
                     started[0] = System.nanoTime();
                 } else {
                     timer.stop();
@@ -417,6 +419,16 @@ public class BoardPanel extends JPanel implements GameObserver {
             return SPECIAL_HOP_DURATION_MS;
         }
         return stepDuration;
+    }
+
+    private void playMovementSound() {
+        if (activeLeg == null) {
+            return;
+        }
+        GameSoundEffects.play(
+                activeLeg.destination().zone() == PieceZone.CASTLE
+                        ? GameSoundEffects.Effect.CAPTURE
+                        : GameSoundEffects.Effect.HOP);
     }
 
     private boolean isMovingPanda(Piece piece) {
