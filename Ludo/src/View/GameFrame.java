@@ -188,6 +188,10 @@ public class GameFrame extends JFrame {
                     getWidth(), getHeight(), environment.backgroundBottom));
 
             g.fillRect(0, 0, getWidth(), getHeight());
+
+            EnvironmentBackground.draw(
+                    g, environment, getWidth(), getHeight());
+
             g.dispose();
         }
     }
