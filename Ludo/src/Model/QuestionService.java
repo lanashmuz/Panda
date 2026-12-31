@@ -26,26 +26,57 @@ public class QuestionService {
 		return questions.get(random.nextInt(questions.size()));
 	}
 
-	// Calculates movement steps based on the question difficulty and whether the selected answer is correct.
-	
+	// Calculates movement steps using the default multiplier.
 	public int calculateMovementSteps(Question question, int selectedAnswerIndex) {
+	    return calculateMovementSteps(question, selectedAnswerIndex, 1);
+	}
 
-		if (question == null) {
-			throw new IllegalArgumentException("Question cannot be null.");
-		}
+	// Calculates movement steps according to the selected risk multiplier.
+	public int calculateMovementSteps(Question question,
+	                                  int selectedAnswerIndex,
+	                                  int multiplier) {
 
-		if (selectedAnswerIndex < 0 || selectedAnswerIndex >= question.getOptions().size()) {
-			throw new IllegalArgumentException("Invalid answer index.");
-		}
+	    if (multiplier != 1 && multiplier != 2) {
+	        throw new IllegalArgumentException(
+	                "Multiplier must be either 1 or 2.");
+	    }
 
-		int steps = switch (question.getDifficulty().trim().toLowerCase(Locale.ROOT)) {
-		case "easy" -> 1;
-		case "medium" -> 2;
-		case "hard" -> 3;
-		default -> throw new IllegalArgumentException("Invalid question difficulty.");
-		};
+	    if (question == null) {
+	        throw new IllegalArgumentException(
+	                "Question cannot be null.");
+	    }
 
-		return question.isCorrectAnswer(selectedAnswerIndex) ? steps : -steps;
+	    if (selectedAnswerIndex < 0 ||
+	            selectedAnswerIndex >= question.getOptions().size()) {
+
+	        throw new IllegalArgumentException(
+	                "Invalid answer index.");
+	    }
+
+	    int steps = baseSteps(question) * multiplier;
+
+	    return question.isCorrectAnswer(selectedAnswerIndex)
+	            ? steps : -steps;
+	}
+
+	// Returns the base number of steps according to question difficulty.
+	public int baseSteps(Question question) {
+
+	    if (question == null) {
+	        throw new IllegalArgumentException(
+	                "Question cannot be null.");
+	    }
+
+	    return switch (question.getDifficulty()
+	            .trim().toLowerCase(Locale.ROOT)) {
+
+	        case "easy" -> 1;
+	        case "medium" -> 2;
+	        case "hard" -> 3;
+
+	        default -> throw new IllegalArgumentException(
+	                "Invalid question difficulty.");
+	    };
 	}
 
 }

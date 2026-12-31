@@ -51,6 +51,16 @@ public class QuestionDialog extends JDialog {
             Question question,
             String playerName) {
 
+        this(owner, question, playerName, 1);
+    }
+
+    // Creates a question dialog with the selected risk multiplier.
+    public QuestionDialog(
+            Window owner,
+            Question question,
+            String playerName,
+            int multiplier) {
+
         super(owner,
                 "Panda Ludo - Question",
                 Dialog.ModalityType.APPLICATION_MODAL);
@@ -70,6 +80,57 @@ public class QuestionDialog extends JDialog {
                     }
                 });
 
+        // Display the selected risk multiplier in the question header.
+        JLabel riskBadge = new JLabel(
+                multiplier == 2 ? "DOUBLE ×2" : "SAFE ×1") {
+
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void paintComponent(Graphics graphics) {
+
+                Graphics2D g = (Graphics2D) graphics.create();
+
+                GameTheme.configure(g);
+
+                g.setColor(multiplier == 2
+                        ? QUIZ_GOLD
+                        : CORRECT_ACCENT);
+
+                g.fillRoundRect(
+                        0, 0,
+                        getWidth(),
+                        getHeight(),
+                        12, 12);
+
+                g.dispose();
+
+                super.paintComponent(graphics);
+            }
+        };
+
+        riskBadge.setOpaque(false);
+
+        riskBadge.setFont(
+                GameTheme.font(Font.BOLD, 15));
+
+        riskBadge.setForeground(GameTheme.NAVY);
+
+        riskBadge.setHorizontalAlignment(
+                SwingConstants.CENTER);
+
+        riskBadge.setBorder(
+                BorderFactory.createEmptyBorder(
+                        5, 10, 5, 10));
+
+        riskBadge.setName("question.riskBadge");
+
+        // Add the badge before the sound button.
+        questionPanel.header.add(
+                Box.createHorizontalStrut(10), 0);
+
+        questionPanel.header.add(riskBadge, 0);
+        
         questionPanel.continueButton.addActionListener(e -> {
             if (questionPanel.canContinue()) {
                 setVisible(false);
