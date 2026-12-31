@@ -132,7 +132,8 @@ public final class SurpriseDialog extends JDialog {
         header.add(brand, BorderLayout.CENTER);
         return header;
     }
-    private static final class RevealPanel extends JPanel {
+    // Package-private for headless interaction tests.
+    static final class RevealPanel extends JPanel {
         private static final long serialVersionUID = 1L;
         private static final int W = 620, H = 350;
         private static final double NOTE_X = 220, NOTE_Y = 62, NOTE_W = 380, NOTE_H = 216;
@@ -208,7 +209,7 @@ public final class SurpriseDialog extends JDialog {
         }
 
         private void startHoverAnimation() {
-            if (selectedGift >= 0) return;
+            if (selectedGift >= 0 || AccessibilitySettings.isReducedMotionEnabled()) return;
             hoverStart = System.nanoTime();
             if (hoverTimer == null) {
                 hoverTimer = new Timer(16, e -> {
@@ -216,7 +217,7 @@ public final class SurpriseDialog extends JDialog {
                     for (JButton button : giftButtons) {
                         hovering |= button.getModel().isRollover();
                     }
-                    if (!hovering || selectedGift >= 0) hoverTimer.stop();
+                    if (!hovering || selectedGift >= 0 || AccessibilitySettings.isReducedMotionEnabled()) hoverTimer.stop();
                     repaint();
                 });
             }
@@ -235,25 +236,41 @@ public final class SurpriseDialog extends JDialog {
             }
             hint.setVisible(false);
             heading.setText("Surprise!");
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                finishReveal();
+                return;
+            }
             long begin = System.nanoTime();
             timer = new Timer(16, e -> {
+                if (timer != e.getSource()) return;
                 double elapsed = (System.nanoTime() - begin) / 1_000_000.0;
-                progress = Math.min(1.0, elapsed / 1050.0);
+                progress = AccessibilitySettings.isReducedMotionEnabled()
+                        ? 1.0 : Math.min(1.0, elapsed / 1050.0);
                 if (progress >= 1.0) {
-                    timer.stop();
-                    timer = null;
-                    revealed = true;
-                    heading.setText("Your Surprise");
-                    note.setVisible(true);
-                    continueButton.setVisible(true);
-                    doLayout();
-                    note.doLayout();
-                    onRevealed.run();
-                    SwingUtilities.invokeLater(() -> continueButton.requestFocusInWindow());
+                    finishReveal();
+                } else {
+                    repaint();
                 }
-                repaint();
             });
             timer.start();
+            repaint();
+        }
+
+        private void finishReveal() {
+            if (revealed) return;
+            if (timer != null) {
+                timer.stop();
+                timer = null;
+            }
+            progress = 1.0;
+            revealed = true;
+            heading.setText("Your Surprise");
+            note.setVisible(true);
+            continueButton.setVisible(true);
+            doLayout();
+            note.doLayout();
+            onRevealed.run();
+            SwingUtilities.invokeLater(() -> continueButton.requestFocusInWindow());
             repaint();
         }
 
@@ -316,7 +333,7 @@ public final class SurpriseDialog extends JDialog {
                 gift.translate(GIFT_X[i], GIFT_Y);
                 boolean hover = selectedGift == -1 && giftButtons[i].getModel().isRollover();
                 boolean focus = selectedGift == -1 && giftButtons[i].hasFocus();
-                if (hover) {
+                if (hover && !AccessibilitySettings.isReducedMotionEnabled()) {
                     double wave = (System.nanoTime() - hoverStart) / 1_000_000.0 / 160;
                     gift.translate(0, -5);
                     gift.rotate(Math.sin(wave) * .035, 64, 92);

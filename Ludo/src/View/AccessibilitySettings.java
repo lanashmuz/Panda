@@ -24,6 +24,8 @@ public final class AccessibilitySettings {
             Preferences.userNodeForPackage(AccessibilitySettings.class).node("accessibility");
     private static volatile boolean colorblindMode = PREFS.getBoolean("colorblindFriendly", false);
     private static volatile boolean highContrastMode = PREFS.getBoolean("highContrast", false);
+    private static volatile boolean reducedMotionMode = PREFS.getBoolean("reducedMotion", false);
+    static final String MOTION_PROPERTY = "panda.accessibility.reducedMotion";
 
     static {
         // Apply persisted preferences to windows created after a mode change.
@@ -57,6 +59,7 @@ public final class AccessibilitySettings {
     public boolean isHighContrast() { return highContrast; }
     public static boolean isHighContrastModeEnabled() { return highContrastMode; }
     public boolean isReducedMotion() { return reducedMotion; }
+    public static boolean isReducedMotionEnabled() { return reducedMotionMode; }
     public TextSize getTextSize() { return textSize; }
 
     public static AccessibilitySettings load() {
@@ -78,9 +81,11 @@ public final class AccessibilitySettings {
         PREFS.putBoolean("reducedMotion", reducedMotion);
         PREFS.put("textSize", textSize.name());
         PREFS.flush();
-        boolean changed = colorblindMode != colorblindFriendly || highContrastMode != highContrast;
+        boolean changed = colorblindMode != colorblindFriendly || highContrastMode != highContrast
+                || reducedMotionMode != reducedMotion;
         colorblindMode = colorblindFriendly;
         highContrastMode = highContrast;
+        reducedMotionMode = reducedMotion;
         if (changed) {
             SwingUtilities.invokeLater(() -> {
                 for (Window window : Window.getWindows()) {
@@ -88,6 +93,7 @@ public final class AccessibilitySettings {
                         GameTheme.refreshColors(root.getRootPane());
                         root.getRootPane().putClientProperty(GameTheme.PALETTE_PROPERTY,
                                 (colorblindMode ? 1 : 0) | (highContrastMode ? 2 : 0));
+                        root.getRootPane().putClientProperty(MOTION_PROPERTY, reducedMotionMode);
                         root.getRootPane().revalidate();
                         root.getRootPane().repaint();
                     }

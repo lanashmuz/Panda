@@ -3,6 +3,7 @@ package View;
 import java.awt.*;
 import java.awt.event.HierarchyEvent;
 import java.awt.geom.*;
+import java.beans.PropertyChangeListener;
 import java.util.Objects;
 import javax.swing.*;
 import javax.swing.event.ChangeListener;
@@ -18,6 +19,11 @@ public final class PandaCompanionPanel extends JPanel {
     private double seconds;
     private long lastTick;
     private JViewport viewport;
+    private JRootPane motionRoot;
+    private final PropertyChangeListener motionListener = event -> {
+        updateAnimation();
+        repaint();
+    };
 
     private final Timer animation = new Timer(40, event -> tick());
     private final ChangeListener viewportListener =
@@ -71,6 +77,10 @@ public final class PandaCompanionPanel extends JPanel {
     public void addNotify() {
         super.addNotify();
 
+        motionRoot = SwingUtilities.getRootPane(this);
+        if (motionRoot != null) {
+            motionRoot.addPropertyChangeListener(AccessibilitySettings.MOTION_PROPERTY, motionListener);
+        }
         viewport = (JViewport) SwingUtilities.getAncestorOfClass(
                 JViewport.class, this);
 
@@ -85,6 +95,10 @@ public final class PandaCompanionPanel extends JPanel {
     public void removeNotify() {
         animation.stop();
 
+        if (motionRoot != null) {
+            motionRoot.removePropertyChangeListener(AccessibilitySettings.MOTION_PROPERTY, motionListener);
+            motionRoot = null;
+        }
         if (viewport != null) {
             viewport.removeChangeListener(viewportListener);
         }
@@ -94,7 +108,8 @@ public final class PandaCompanionPanel extends JPanel {
     }
 
     private boolean shouldAnimate() {
-        return environment != GameEnvironment.CLASSIC
+        return !AccessibilitySettings.isReducedMotionEnabled()
+                && environment != GameEnvironment.CLASSIC
                 && isShowing()
                 && !getVisibleRect().isEmpty();
     }
@@ -145,7 +160,7 @@ public final class PandaCompanionPanel extends JPanel {
             g.scale(scale, scale);
             g.translate(10, 0);
 
-            drawPanda(g, environment, seconds);
+            drawPanda(g, environment, AccessibilitySettings.isReducedMotionEnabled() ? 0 : seconds);
         } finally {
             g.dispose();
         }

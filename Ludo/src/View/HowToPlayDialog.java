@@ -289,6 +289,10 @@ public final class HowToPlayDialog {
             pending = result;
             frames = 0;
             roll.setEnabled(false);
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                finishRoll();
+                return;
+            }
             outcome.setText("Rolling the dice...");
             detail.setText("Wait for the result, then watch the panda move.");
             dice.setRolling(true);
@@ -297,11 +301,15 @@ public final class HowToPlayDialog {
         }
         void advanceRollFrame() {
             if (pending == null) return;
-            if (++frames < 12) {
+            if (!AccessibilitySettings.isReducedMotionEnabled() && ++frames < 12) {
                 dice.display(pending.level, 1 + random.nextInt(6),
                         pending.level.multiplierFaces == 0 ? 0 : 1 + random.nextInt(pending.level.multiplierFaces));
                 return;
             }
+            finishRoll();
+        }
+        private void finishRoll() {
+            if (pending == null) return;
             rolling.stop();
             DemoRoll result = pending;
             pending = null;
@@ -393,12 +401,18 @@ public final class HowToPlayDialog {
         void animate(int steps) {
             stop(); position=0; frame=0;
             target=Math.max(0, Math.min(30,steps));
-            if (target>0) timer.start(); else onFinished.run();
+            if (target > 0 && !AccessibilitySettings.isReducedMotionEnabled()) {
+                timer.start();
+            } else {
+                position = target;
+                onFinished.run();
+            }
             repaint();
         }
         void advanceFrame() {
             if (position >= target) return;
-            position = Math.min(target, ++frame / 5.0);
+            position = AccessibilitySettings.isReducedMotionEnabled()
+                    ? target : Math.min(target, ++frame / 5.0);
             if (position >= target) { stop(); onFinished.run(); }
             repaint();
         }
@@ -476,7 +490,7 @@ public final class HowToPlayDialog {
             resetScenario();
             attempted=true; reset.setEnabled(true);
             Scenario scenario=(Scenario)scenarios.getSelectedItem();
-            if(scenario==Scenario.BLOCK){
+            if(scenario==Scenario.BLOCK || AccessibilitySettings.isReducedMotionEnabled()){
                 finishScenario();
             } else {
                 tryMove.setEnabled(false);
@@ -487,6 +501,10 @@ public final class HowToPlayDialog {
         }
         void advanceFrame(){
             if(!attempted || finished)return;
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                finishScenario();
+                return;
+            }
             Scenario scenario=(Scenario)scenarios.getSelectedItem();
             if(blueProgress<3){
                 blueProgress=Math.min(3,blueProgress+.2);
@@ -500,6 +518,8 @@ public final class HowToPlayDialog {
         void finishScenario(){
             stop(); finished=true; tryMove.setEnabled(true);
             Scenario scenario=(Scenario)scenarios.getSelectedItem();
+            if (scenario != Scenario.BLOCK) blueProgress = 3;
+            if (scenario == Scenario.CAPTURE) captureProgress = 1;
             GameTheme.applyForeground(feedback, scenario==Scenario.BLOCK?new Color(0xAC3040):new Color(0x147347));
             feedback.setText(scenarioOutcome(scenario));
             art.repaint();

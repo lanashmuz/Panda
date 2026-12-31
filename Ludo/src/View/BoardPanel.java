@@ -369,6 +369,16 @@ public class BoardPanel extends JPanel implements GameObserver {
             onFinished.run();
             return;
         }
+        if (AccessibilitySettings.isReducedMotionEnabled()) {
+            // The model already contains the final position, including captures.
+            // Keep a single sound cue, without playing a sound for every skipped hop.
+            boolean capture = legs.stream().anyMatch(leg ->
+                    leg.destination().zone() == PieceZone.CASTLE);
+            GameSoundEffects.play(capture
+                    ? GameSoundEffects.Effect.CAPTURE : GameSoundEffects.Effect.HOP);
+            finishMovement(onFinished);
+            return;
+        }
         animationPositions = new LinkedHashMap<>(previousPositions);
         setCursor(Cursor.getDefaultCursor());
         activeLeg = legs.get(0);
@@ -379,6 +389,12 @@ public class BoardPanel extends JPanel implements GameObserver {
         Timer timer = new Timer(FRAME_DELAY_MS, null);
         timer.setCoalesce(true);
         timer.addActionListener(event -> {
+            if (!timer.isRunning()) return;
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                timer.stop();
+                finishMovement(onFinished);
+                return;
+            }
             double elapsed = (System.nanoTime() - started[0]) / 1_000_000.0;
             hopProgress = Math.min(1.0, elapsed / activeLeg.durationMs());
             if (hopProgress >= 1.0) {
@@ -391,14 +407,7 @@ public class BoardPanel extends JPanel implements GameObserver {
                     started[0] = System.nanoTime();
                 } else {
                     timer.stop();
-                    activeLeg = null;
-                    animationPositions = null;
-                    hopProgress = 0;
-                    repaint();
-                    if (isShowing()) {
-                        paintImmediately(0, 0, getWidth(), getHeight());
-                    }
-                    onFinished.run();
+                    finishMovement(onFinished);
                     return;
                 }
             }
@@ -406,6 +415,19 @@ public class BoardPanel extends JPanel implements GameObserver {
         });
         repaint();
         timer.start();
+    }
+
+    // Finish presentation using the accepted model state, exactly as in normal mode.
+    private void finishMovement(Runnable onFinished) {
+        activeLeg = null;
+        animationPositions = null;
+        hopProgress = 0;
+        setCursor(Cursor.getDefaultCursor());
+        repaint();
+        if (isShowing()) {
+            paintImmediately(0, 0, getWidth(), getHeight());
+        }
+        onFinished.run();
     }
 
     private int legDuration(MovementStep from, MovementStep to, int stepDuration) {

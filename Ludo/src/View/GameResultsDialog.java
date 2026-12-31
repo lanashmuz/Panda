@@ -155,11 +155,19 @@ public final class GameResultsDialog {
             }
             add(soundButton);
             timer = new Timer(16, e -> {
+                if (AccessibilitySettings.isReducedMotionEnabled()) {
+                    showAllResults();
+                    return;
+                }
                 setElapsedMillis((System.nanoTime() - startedAt) / 1_000_000);
                 if (elapsedMs >= revealTime(0) + CONFETTI_MS) stopAnimation();
             });
             timer.setCoalesce(true);
-            setElapsedMillis(0);
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                showAllResults();
+            } else {
+                setElapsedMillis(0);
+            }
         }
 
         long revealTime(int rankIndex) {
@@ -171,13 +179,23 @@ public final class GameResultsDialog {
         }
 
         boolean isCelebrating() {
-            return elapsedMs >= revealTime(0) && elapsedMs < revealTime(0) + CONFETTI_MS;
+            return !AccessibilitySettings.isReducedMotionEnabled()
+                    && elapsedMs >= revealTime(0) && elapsedMs < revealTime(0) + CONFETTI_MS;
         }
 
         void startAnimation() {
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                showAllResults();
+                return;
+            }
             startedAt = System.nanoTime();
             setElapsedMillis(0);
             timer.restart();
+        }
+
+        private void showAllResults() {
+            stopAnimation();
+            setElapsedMillis(revealTime(0) + Math.max(ENTER_MS, CONFETTI_MS));
         }
 
         void stopAnimation() { timer.stop(); }

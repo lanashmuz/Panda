@@ -113,7 +113,7 @@ public final class AccessibilityDialog extends JDialog {
 
         // Explain which settings currently affect gameplay.
         options.add(Box.createVerticalStrut(9));
-        JLabel note = new JLabel("Colorblind and high contrast apply after Done. Text size and motion effects are pending.");
+        JLabel note = new JLabel("Colorblind, high contrast and reduced motion apply after Done. Text size is a preview.");
         note.setFont(GameTheme.font(Font.PLAIN, 11));
         note.setForeground(MUTED);
         note.setAlignmentX(LEFT_ALIGNMENT);

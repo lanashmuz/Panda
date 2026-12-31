@@ -288,6 +288,13 @@ public class DicePanel extends JPanel implements GameObserver {
                                         boostResult);
                 }
 
+                // Preserve the real roll and completion callback without spinning the dice.
+                if (AccessibilitySettings.isReducedMotionEnabled()) {
+                        stopRollAnimation();
+                        onFinished.run();
+                        return;
+                }
+
                 long start = System.nanoTime();
 
                 rollAnimation = new Timer(FRAME_DELAY_MS, e -> {
@@ -298,7 +305,8 @@ public class DicePanel extends JPanel implements GameObserver {
 
                         double elapsed = (System.nanoTime() - start) / 1_000_000.0;
 
-                        double progress = Math.min(1.0, elapsed / ROLL_DURATION_MS);
+                        double progress = AccessibilitySettings.isReducedMotionEnabled()
+                                        ? 1.0 : Math.min(1.0, elapsed / ROLL_DURATION_MS);
 
                         stepsFace.updateRoll(progress, false);
 
