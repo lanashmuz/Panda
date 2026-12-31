@@ -93,6 +93,44 @@ public class HowToPlayTest {
         });
     }
 
+    @Test public void environmentGalleryShowsEveryRealEnvironment() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JPanel gallery = HowToPlayDialog.environmentGallery();
+            assertEquals(GameEnvironment.values().length, gallery.getComponentCount());
+            for (int i = 0; i < GameEnvironment.values().length; i++) {
+                JPanel tile = (JPanel) gallery.getComponent(i);
+                JLabel label = find(tile, JLabel.class);
+                assertNotNull(label);
+                assertEquals(GameEnvironment.values()[i].toString(), label.getText());
+            }
+        });
+    }
+
+    @Test public void practiceSelectorsRemainUsableAtMaximumTextSizeAndHighContrast() throws Exception {
+        new AccessibilitySettings(true, true, false, AccessibilitySettings.TextSize.EXTRA_LARGE).save();
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new HowToPlayDialog.GuidePanel(() -> {});
+            panel.setSize(1080, 680);
+            panel.showTopic(HowToPlayDialog.Topic.MOVEMENT);
+            var dice = find(panel, HowToPlayDialog.DicePractice.class);
+            assertNotNull(dice);
+            assertEquals(3, dice.level.getItemCount());
+            dice.level.setSelectedItem(HowToPlayDialog.Level.HARD);
+            assertEquals(2, dice.dice.diceCount());
+            var renderer = dice.level.getRenderer();
+            Component cell = renderer.getListCellRendererComponent(
+                    new JList<HowToPlayDialog.Level>(), HowToPlayDialog.Level.HARD, 2, true, false);
+            assertEquals(java.awt.Color.BLACK, cell.getForeground());
+            assertEquals(java.awt.Color.YELLOW, cell.getBackground());
+            panel.showTopic(HowToPlayDialog.Topic.SQUARES);
+            var squares = find(panel, HowToPlayDialog.SquarePractice.class);
+            assertNotNull(squares);
+            squares.scenarios.setSelectedItem(HowToPlayDialog.Scenario.BLOCK);
+            squares.tryMove.doClick();
+            assertEquals(HowToPlayDialog.scenarioOutcome(HowToPlayDialog.Scenario.BLOCK), squares.feedback.getText());
+        });
+    }
+
     @Test public void movementExamplesMatchAllThreeDiceFormulas() {
         for (var level : HowToPlayDialog.Level.values()) {
             for (int steps = 1; steps <= 6; steps++) {
