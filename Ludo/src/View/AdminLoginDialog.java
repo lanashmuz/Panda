@@ -30,7 +30,7 @@ public final class AdminLoginDialog {
 
         boolean[] authenticated = {false};
         LoginForm form = new LoginForm(authenticate, authenticated, dialog::dispose);
-        dialog.setContentPane(form);
+        dialog.setContentPane(TextSizeSupport.content(form));
         dialog.getRootPane().setDefaultButton(form.loginButton);
 
         // Keep the original Escape/cancel semantics and clear the password.
@@ -43,6 +43,7 @@ public final class AdminLoginDialog {
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
 
         dialog.pack();
+        TextSizeSupport.limitToScreen(dialog);
         dialog.setLocationRelativeTo(parent);
         dialog.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override

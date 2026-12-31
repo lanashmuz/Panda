@@ -34,7 +34,7 @@ public final class GameResultsDialog {
                     backToSetup[0] = true;
                     dialog.dispose();
                 });
-        dialog.setContentPane(content);
+        dialog.setContentPane(TextSizeSupport.designContent(content));
         dialog.pack();
 
         Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
@@ -251,7 +251,7 @@ public final class GameResultsDialog {
             int ox = (int) ((getWidth() - W * s) / 2), oy = (int) ((getHeight() - H * s) / 2);
             component.setBounds(ox + (int) Math.round(x * s), oy + (int) Math.round(y * s),
                     Math.max(1, (int) Math.round(w * s)), Math.max(1, (int) Math.round(h * s)));
-            component.setFont(GameTheme.font(component.getFont().getStyle(), (float) (fontSize * s)));
+            component.setFont(GameTheme.designFont(component.getFont().getStyle(), (float) (fontSize * s)));
         }
 
         @Override protected void paintComponent(Graphics graphics) {
@@ -421,7 +421,7 @@ public final class GameResultsDialog {
 
         private static void centered(Graphics2D g, String text, int x, int y,
                 int size, int style, Color color) {
-            g.setFont(GameTheme.font(style, size));
+            g.setFont(GameTheme.designFont(style, size));
             g.setColor(GameTheme.contrastColor(color));
             FontMetrics fm = g.getFontMetrics();
             g.drawString(text, x - fm.stringWidth(text) / 2, y + (fm.getAscent() - fm.getDescent()) / 2);
@@ -444,7 +444,7 @@ public final class GameResultsDialog {
             label.putClientProperty("html.disable", Boolean.TRUE);
             label.setText(text);
             label.setHorizontalAlignment(SwingConstants.CENTER);
-            label.setFont(GameTheme.font(style, size));
+            label.setFont(GameTheme.designFont(style, size));
             label.setForeground(color);
             return label;
         }
@@ -472,7 +472,7 @@ public final class GameResultsDialog {
                     g.dispose();
                 }
             };
-            button.setFont(GameTheme.font(Font.BOLD, 15));
+            button.setFont(GameTheme.designFont(Font.BOLD, 15));
             button.setContentAreaFilled(false);
             button.setBorderPainted(false);
             button.setFocusPainted(false);

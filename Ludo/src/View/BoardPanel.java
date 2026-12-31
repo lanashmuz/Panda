@@ -470,9 +470,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             // Its extent is exactly the same grid used for mouse hit testing.
             g2.setColor(GameTheme.contrastColor(new Color(0x10263F)));
             g2.fillRoundRect(0, 0, boardSize, boardSize, Math.max(6, cellSize / 2), Math.max(6, cellSize / 2));
-            g2.setFont(new Font(
-                    Font.DIALOG,
-                    Font.BOLD,
+            g2.setFont(GameTheme.font(Font.BOLD,
                     Math.max(12, cellSize / 2)));
             drawCastles(g2, cellSize);
             for (Map.Entry<BoardPathId, List<Square>> entry : board.getPaths().entrySet()) {
@@ -602,6 +600,11 @@ public class BoardPanel extends JPanel implements GameObserver {
             symbolColor = GameTheme.foregroundOn(background, Color.BLACK);
         g2.setColor(GameTheme.contrastColor(symbolColor));
         FontMetrics metrics = g2.getFontMetrics();
+        while ((metrics.stringWidth(symbol) > size - 4 || metrics.getHeight() > size - 2)
+                && g2.getFont().getSize() > 8) {
+            g2.setFont(g2.getFont().deriveFont(g2.getFont().getSize2D() - 1f));
+            metrics = g2.getFontMetrics();
+        }
         int textX = x + (size - metrics.stringWidth(symbol)) / 2;
         int textY = y + (size - metrics.getHeight()) / 2
                 + metrics.getAscent();

@@ -81,11 +81,11 @@ public class GameHistoryFrame extends JFrame {
         statusLabel = new JLabel("No access to the history file.", SwingConstants.LEFT);
         statusLabel.setFont(GameTheme.font(Font.BOLD, 14));
         GameTheme.applyForeground(statusLabel, new Color(176, 32, 32));
-        setContentPane(createContent(icon, tableModel, statusLabel, () -> {
+        setContentPane(TextSizeSupport.frameContent(createContent(icon, tableModel, statusLabel, () -> {
             if (onBackToMainMenu != null) {
                 onBackToMainMenu.run();
             }
-        }, this::refreshHistory));
+        }, this::refreshHistory)));
     }
     // Keep the history UI separate from CSV loading and navigation.
     private static JPanel createContent(URL icon, DefaultTableModel model,
@@ -442,7 +442,7 @@ public class GameHistoryFrame extends JFrame {
         HistoryButton(String text, boolean primary) {
             super(text);
             this.primary = primary;
-            setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+            setFont(GameTheme.font(Font.BOLD, 15));
             setForeground(Color.WHITE);
             setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
             setBorderPainted(false);

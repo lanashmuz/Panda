@@ -26,7 +26,7 @@ public final class HowToPlayDialog {
         JDialog dialog = new JDialog(owner, "Panda Ludo - How to Play", Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         GuidePanel guide = new GuidePanel(dialog::dispose);
-        dialog.setContentPane(guide);
+        dialog.setContentPane(TextSizeSupport.content(guide));
         dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke("ESCAPE"),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
@@ -153,6 +153,7 @@ public final class HowToPlayDialog {
                 case CUSTOMIZE -> customizePage();
                 case WINNING -> winningPage();
             };
+            TextSizeSupport.refresh(activePage);
             JScrollPane scroll = new JScrollPane(activePage);
             scroll.setBorder(null);
             scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -426,8 +427,9 @@ public final class HowToPlayDialog {
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g=(Graphics2D) graphics.create();
             GameTheme.configure(g);
-            int cell=Math.max(8,Math.min(46,Math.min((getWidth()-16)/11,(getHeight()-10)/3)));
-            int start=(getWidth()-cell*11)/2;
+            int width = getWidth(), height = getHeight();
+            int cell=Math.max(8,Math.min(46,Math.min((width-16)/11,(height-10)/3)));
+            int start=(width-cell*11)/2;
             for(int i=0;i<=30;i++){
                 int x=start+col(i)*cell,y=5+i/11*cell;
                 g.setColor(i==target && target>0?GOLD:i>0&&i<=target?new Color(0xC2E9F7):new Color(0xDDE5ED));
@@ -819,14 +821,14 @@ public final class HowToPlayDialog {
             @Override protected void paintComponent(Graphics graphics){
                 Graphics2D g=(Graphics2D)graphics.create();GameTheme.configure(g);
                 g.setColor(GameTheme.contrastColor(NAVY));g.fillRoundRect(0,0,getWidth(),getHeight(),18,18);
-                painter.paint(g,getWidth(),getHeight());g.dispose();
+                painter.paint(g, getWidth(), getHeight());g.dispose();
             }
         };
         p.setOpaque(false);p.setPreferredSize(new Dimension(680,height));
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));p.setAlignmentX(Component.LEFT_ALIGNMENT);return p;
     }
     private static void centered(Graphics2D g,String s,int x,int y,int size,Color color){
-        g.setFont(GameTheme.font(Font.BOLD,size));g.setColor(GameTheme.contrastColor(color));
+        g.setFont(GameTheme.designFont(Font.BOLD,size));g.setColor(GameTheme.contrastColor(color));
         g.drawString(s,x-g.getFontMetrics().stringWidth(s)/2,y);
     }
     private static void arrow(Graphics2D g,int x,int y,int x2,int y2){
@@ -837,9 +839,9 @@ public final class HowToPlayDialog {
         @Override public Dimension getPreferredScrollableViewportSize(){return getPreferredSize();}
         @Override public int getScrollableUnitIncrement(Rectangle visible,int orientation,int direction){return 18;}
         @Override public int getScrollableBlockIncrement(Rectangle visible,int orientation,int direction){return Math.max(18,(orientation==SwingConstants.VERTICAL?visible.height:visible.width)-18);}
-        @Override public boolean getScrollableTracksViewportWidth(){return getParent()!=null && getParent().getWidth()>=700;}
+        @Override public boolean getScrollableTracksViewportWidth(){return getParent()!=null && getParent().getWidth()>=(700);}
         @Override public boolean getScrollableTracksViewportHeight(){return false;}
-        @Override public Dimension getPreferredSize(){Dimension d=super.getPreferredSize();return new Dimension(700,d.height);}
+        @Override public Dimension getPreferredSize(){Dimension d=super.getPreferredSize();return new Dimension((700),d.height);}
     }
     private static JPanel page(){
         JPanel p=new GuidePage();p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS));p.setBackground(PALE);
@@ -903,9 +905,9 @@ public final class HowToPlayDialog {
                     g.setFont(GameTheme.font(Font.BOLD, --textSize));
                 }
                 FontMetrics metrics = g.getFontMetrics();
-                centered(g,displayText,getWidth()/2,
-                        (getHeight()+metrics.getAscent()-metrics.getDescent())/2,
-                        textSize,primary&&isEnabled()?WHITE:INK);
+                g.setColor(GameTheme.contrastColor(primary&&isEnabled()?WHITE:INK));
+                g.drawString(displayText,(getWidth()-metrics.stringWidth(displayText))/2,
+                        (getHeight()+metrics.getAscent()-metrics.getDescent())/2);
                 g.dispose();
             }
         };

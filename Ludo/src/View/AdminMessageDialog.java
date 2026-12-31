@@ -49,12 +49,13 @@ public final class AdminMessageDialog {
     }
 
     private static void display(JDialog dialog, Component parent, DialogContent content) {
-        dialog.setContentPane(content.root());
+        dialog.setContentPane(TextSizeSupport.content(content.root()));
         dialog.getRootPane().setDefaultButton(content.defaultButton());
         dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
+        TextSizeSupport.limitToScreen(dialog);
         dialog.setLocationRelativeTo(parent);
         SwingUtilities.invokeLater(() -> content.defaultButton().requestFocusInWindow());
         dialog.setVisible(true);

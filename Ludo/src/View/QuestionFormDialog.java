@@ -47,7 +47,7 @@ public final class QuestionFormDialog {
         boolean[] saved = {false};
         FormContent form = new FormContent(questionId, existingQuestion, onSave,
                 saved, dialog::dispose);
-        dialog.setContentPane(form);
+        dialog.setContentPane(TextSizeSupport.content(form));
         dialog.getRootPane().setDefaultButton(form.saveButton);
         dialog.getRootPane().registerKeyboardAction(
                 e -> dialog.dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),

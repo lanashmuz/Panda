@@ -57,7 +57,7 @@ public final class ExitConfirmation {
                     confirmed[0] = true;
                     dialog.dispose();
                 });
-        dialog.setContentPane(content.root());
+        dialog.setContentPane(TextSizeSupport.content(content.root()));
         dialog.getRootPane().setDefaultButton(content.defaultButton());
         dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),

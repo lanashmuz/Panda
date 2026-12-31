@@ -44,12 +44,12 @@ public final class SurpriseDialog extends JDialog {
                     setDefaultCloseOperation(DISPOSE_ON_CLOSE);
                     getRootPane().setDefaultButton(revealPanelButton());
                 });
-        root.add(revealPanel, BorderLayout.CENTER);
+        root.add(TextSizeSupport.designContent(revealPanel), BorderLayout.CENTER);
         JPanel soundControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         soundControls.setOpaque(false);
         soundControls.add(GameSoundEffects.createMuteButton());
         root.add(soundControls, BorderLayout.SOUTH);
-        setContentPane(root);
+        setContentPane(TextSizeSupport.content(root));
         getRootPane().registerKeyboardAction(e -> {
                     if (revealPanel.isRevealed()) dispose();
                 }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
@@ -160,10 +160,10 @@ public final class SurpriseDialog extends JDialog {
             setLayout(null);
             setPreferredSize(new Dimension(W, H));
             heading.setForeground(GOLD);
-            heading.setFont(GameTheme.font(Font.BOLD, 30));
+            heading.setFont(GameTheme.designFont(Font.BOLD, 30));
             add(heading);
             hint.setForeground(new Color(0xC5D4E8));
-            hint.setFont(GameTheme.font(Font.PLAIN, 15));
+            hint.setFont(GameTheme.designFont(Font.PLAIN, 15));
             add(hint);
 
             for (int i = 0; i < giftButtons.length; i++) {
@@ -293,9 +293,9 @@ public final class SurpriseDialog extends JDialog {
             }
             note.setBounds(bounds(NOTE_X, NOTE_Y, NOTE_W, NOTE_H));
             continueButton.setBounds(bounds(NOTE_X + 49, 292, NOTE_W - 98, 43));
-            continueButton.setFont(GameTheme.font(Font.BOLD, (float)(16 * Math.min(1.2, scale()))));
-            heading.setFont(GameTheme.font(Font.BOLD, (float)(30 * Math.min(1.2, scale()))));
-            hint.setFont(GameTheme.font(Font.PLAIN, (float)(15 * Math.min(1.2, scale()))));
+            continueButton.setFont(GameTheme.designFont(Font.BOLD, (float)(16 * Math.min(1.2, scale()))));
+            heading.setFont(GameTheme.designFont(Font.BOLD, (float)(30 * Math.min(1.2, scale()))));
+            hint.setFont(GameTheme.designFont(Font.PLAIN, (float)(15 * Math.min(1.2, scale()))));
         }
 
         @Override protected void paintComponent(Graphics graphics) {
@@ -419,10 +419,10 @@ public final class SurpriseDialog extends JDialog {
             int bottom = (int) Math.round(16 * scale);
             scroll.setBounds(side, top, Math.max(1, getWidth() - side * 2),
                     Math.max(1, getHeight() - top - bottom));
-            int titleSize = Math.max(1, (int) Math.round(23 * scale));
+            int titleSize = Math.max(1, (int) Math.round(23 * scale * TextSizeSupport.factor()));
             if (lastFontSize != titleSize) {
                 lastFontSize = titleSize;
-                applyTextStyles(titleSize, Math.max(1, (int) Math.round(17 * scale)));
+                applyTextStyles(titleSize, Math.max(1, (int) Math.round(17 * scale * TextSizeSupport.factor())));
             }
         }
         private void applyTextStyles(int titleSize, int messageSize) {
@@ -544,7 +544,7 @@ public final class SurpriseDialog extends JDialog {
         private static final long serialVersionUID = 1L;
         ContinueButton(String text) {
             super(text);
-            setFont(GameTheme.font(Font.BOLD, 15));
+            setFont(GameTheme.designFont(Font.BOLD, 15));
             setForeground(MIDNIGHT);
             setContentAreaFilled(false);
             setBorderPainted(false);
@@ -682,7 +682,7 @@ public final class SurpriseDialog extends JDialog {
         lid.dispose();
 
         if (open < .9) {
-            g.setFont(GameTheme.font(Font.BOLD, 39));
+            g.setFont(GameTheme.designFont(Font.BOLD, 39));
             FontMetrics fm = g.getFontMetrics();
             int x = 64 - fm.stringWidth("?") / 2;
             g.setColor(new Color(0x81561B));

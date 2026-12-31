@@ -63,7 +63,7 @@ public class DicePanel extends JPanel implements GameObserver {
                                 SwingConstants.CENTER);
 
                 activePlayerLabel.setFont(
-                                new Font(Font.SANS_SERIF, Font.BOLD, 16));
+                                GameTheme.font(Font.BOLD, 16));
 
                 GameTheme.applyDarkForeground(activePlayerLabel, GameTheme.NAVY);
                 activePlayerLabel.setIcon(PlayerColorMarker.activePlayerIcon(() -> activePlayerColor));
@@ -76,7 +76,7 @@ public class DicePanel extends JPanel implements GameObserver {
                                 diceResultLabel, boostResultLabel }) {
 
                         label.setFont(
-                                        new Font(Font.SANS_SERIF, Font.BOLD, 19));
+                                        GameTheme.font(Font.BOLD, 19));
 
                         GameTheme.applyDarkForeground(label, GameTheme.TEXT);
                 }
@@ -86,7 +86,7 @@ public class DicePanel extends JPanel implements GameObserver {
                                 SwingConstants.CENTER);
 
                 boostCaptionLabel.setFont(
-                                new Font(Font.SANS_SERIF, Font.BOLD, 12));
+                                GameTheme.font(Font.BOLD, 12));
 
                 GameTheme.applyDarkForeground(boostCaptionLabel, new Color(72, 111, 158));
 
@@ -107,7 +107,7 @@ public class DicePanel extends JPanel implements GameObserver {
                                 SwingConstants.CENTER);
 
                 stepsCaption.setFont(
-                                new Font(Font.SANS_SERIF, Font.BOLD, 12));
+                                GameTheme.font(Font.BOLD, 12));
 
                 GameTheme.applyDarkForeground(stepsCaption, new Color(72, 111, 158));
 
@@ -127,14 +127,14 @@ public class DicePanel extends JPanel implements GameObserver {
                                 SwingConstants.CENTER);
 
                 movementLabel.setFont(
-                                new Font(Font.SANS_SERIF, Font.BOLD, 14));
+                                GameTheme.font(Font.BOLD, 14));
 
                 GameTheme.applyDarkForeground(movementLabel, GameTheme.TEXT);
 
                 rollButton = new BlueRollButton();
 
                 rollButton.setFont(
-                                new Font(Font.SANS_SERIF, Font.BOLD, 18));
+                                GameTheme.font(Font.BOLD, 18));
 
                 rollButton.setPreferredSize(
                                 new Dimension(224, 42));

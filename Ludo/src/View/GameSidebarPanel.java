@@ -213,9 +213,7 @@ public class GameSidebarPanel extends JPanel
                         case NORMAL -> STATUS_NAVY;
                 });
 
-                statusLabel.setFont(new Font(
-                                Font.SANS_SERIF,
-                                highlighted ? Font.PLAIN : Font.BOLD,
+                statusLabel.setFont(GameTheme.font(highlighted ? Font.PLAIN : Font.BOLD,
                                 15));
 
                 statusLabel.setText(message);

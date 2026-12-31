@@ -40,7 +40,7 @@ public class StartScreenFrame extends JFrame {
                 () -> runIfPresent(onQuestionManager),
                 () -> HowToPlayDialog.showGuide(this),
                 () -> dispatchEvent(new WindowEvent(this, WindowEvent.WINDOW_CLOSING)));
-        setContentPane(menu);
+        setContentPane(TextSizeSupport.designContent(menu));
         pack();
         setMinimumSize(new Dimension(800, 520));
         WindowManager.prepare(this);
@@ -138,7 +138,7 @@ public class StartScreenFrame extends JFrame {
             g.fillRoundRect(36, 19, 1008, 56, 16, 16);
             g.fillRect(36, 48, 1008, 27);
             if (pandaIcon != null) g.drawImage(pandaIcon, 52, 30, 33, 33, this);
-            g.setFont(GameTheme.font(Font.BOLD, 23));
+            g.setFont(GameTheme.designFont(Font.BOLD, 23));
             g.setColor(Color.WHITE);
             g.drawString("PANDA LUDO", pandaIcon == null ? 52 : 96, 55);
             Color[] stripe = {GameTheme.RED, GameTheme.BLUE, GameTheme.GREEN, GameTheme.YELLOW};
@@ -172,15 +172,18 @@ public class StartScreenFrame extends JFrame {
             paintArtDie(art, 849, 291, 56, 14, 3);
             art.dispose();
             if (pandaIcon != null) h.drawImage(pandaIcon, HERO_X + 39, HERO_Y + 19, 66, 66, this);
-            h.setFont(GameTheme.font(Font.BOLD, 63));
+            // Only glyph sizes and their baselines change; the artwork and
+            // button rectangles retain the original responsive coordinates.
+            int extra = Math.max(0, TextSizeSupport.textPixels(40) - 40);
+            h.setFont(GameTheme.designFont(Font.BOLD, 63));
             h.setColor(Color.WHITE);
-            h.drawString("PANDA", HERO_X + 38, HERO_Y + 146);
-            h.setFont(GameTheme.font(Font.BOLD, 47));
+            h.drawString("PANDA", HERO_X + 38, HERO_Y + 146 + extra);
+            h.setFont(GameTheme.designFont(Font.BOLD, 47));
             h.setColor(GameTheme.actionColor(GameTheme.GOLD));
-            h.drawString("LUDO", HERO_X + 39, HERO_Y + 196);
-            h.setFont(GameTheme.font(Font.PLAIN, 16));
+            h.drawString("LUDO", HERO_X + 39, HERO_Y + 196 + extra);
+            h.setFont(GameTheme.designFont(Font.PLAIN, 16));
             h.setColor(new Color(0xE6EDF8));
-            h.drawString("Roll the dice. Challenge your mind.", HERO_X + 41, HERO_Y + 236);
+            h.drawString("Roll the dice. Challenge your mind.", HERO_X + 41, HERO_Y + 236 + extra / 2);
             h.dispose();
             if (GameTheme.highContrast()) {
                 g.setColor(GameTheme.darkBorder(GameTheme.BORDER));
@@ -306,18 +309,16 @@ public class StartScreenFrame extends JFrame {
             int iconSize = Math.max(12, Math.round(h * (primary ? .43f : exit ? .52f : .43f)));
             int gap = Math.max(5, Math.round(h * (primary ? .15f : .12f)));
             int fontSize = Math.max(10, Math.round(h * (primary ? .28f : exit ? .34f : .23f)));
-            g.setFont(GameTheme.font(Font.BOLD, fontSize));
+            g.setFont(GameTheme.designFont(Font.BOLD, fontSize));
             FontMetrics fm = g.getFontMetrics();
             String label = getText();
             int horizontalPadding = Math.max(8, Math.round(h * .13f));
-            int maxText = Math.max(20, w - iconSize - gap - horizontalPadding * 2);
-            while (fm.stringWidth(label) > maxText && fontSize > 10) {
-                g.setFont(GameTheme.font(Font.BOLD, --fontSize));
-                fm = g.getFontMetrics();
-            }
-
-            int groupWidth = iconSize + gap + fm.stringWidth(label);
-            int left = Math.max(horizontalPadding, (w - groupWidth) / 2);
+            FontMetrics baseMetrics = g.getFontMetrics(new Font(Font.SANS_SERIF, Font.BOLD, fontSize));
+            int baseGroupWidth = iconSize + gap + baseMetrics.stringWidth(label);
+            int left = Math.max(horizontalPadding, (w - baseGroupWidth) / 2);
+            int maxText = Math.max(20, w - left - iconSize - gap - horizontalPadding);
+            g.setFont(TextSizeSupport.fitFont(g, g.getFont(), label, maxText, h - shadow - 4));
+            fm = g.getFontMetrics();
             int top = (h - shadow - iconSize) / 2;
             if (secondary) {
                 g.setColor(switch (type) {

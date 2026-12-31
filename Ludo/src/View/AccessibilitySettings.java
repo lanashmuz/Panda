@@ -8,15 +8,20 @@ import java.awt.event.WindowEvent;
 import java.util.Objects;
 import java.util.prefs.Preferences;
 import javax.swing.RootPaneContainer;
+import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 
 /** Stores accessibility preferences independently of gameplay state. */
 public final class AccessibilitySettings {
     public enum TextSize {
-        STANDARD("Standard"), LARGE("Large"), EXTRA_LARGE("Extra large");
+        COMPACT("85%", 0.85), SLIGHTLY_SMALL("90%", 0.90),
+        STANDARD("100%", 1.0), SLIGHTLY_LARGE("110%", 1.10), LARGE("120%", 1.20),
+        VERY_LARGE("135%", 1.35), EXTRA_LARGE("150%", 1.50);
 
         private final String label;
-        TextSize(String label) { this.label = label; }
+        private final double factor;
+        TextSize(String label, double factor) { this.label = label; this.factor = factor; }
+        public double factor() { return factor; }
         @Override public String toString() { return label; }
     }
 
@@ -25,6 +30,8 @@ public final class AccessibilitySettings {
     private static volatile boolean colorblindMode = PREFS.getBoolean("colorblindFriendly", false);
     private static volatile boolean highContrastMode = PREFS.getBoolean("highContrast", false);
     private static volatile boolean reducedMotionMode = PREFS.getBoolean("reducedMotion", false);
+    private static volatile TextSize activeTextSize = readTextSize();
+    static TextSize activeTextSize() { return activeTextSize; }
     static final String MOTION_PROPERTY = "panda.accessibility.reducedMotion";
 
     static {
@@ -32,10 +39,9 @@ public final class AccessibilitySettings {
         if (!GraphicsEnvironment.isHeadless()) {
             Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
                 if (event instanceof WindowEvent e && e.getID() == WindowEvent.WINDOW_OPENED
-                        && e.getWindow() instanceof RootPaneContainer root
-                        && highContrastMode) {
-                    GameTheme.refreshColors(root.getRootPane());
-                    root.getRootPane().repaint();
+                        && e.getWindow() instanceof RootPaneContainer root) {
+                    TextSizeSupport.refreshTooltips();
+                    refreshWindow(e.getWindow(), root);
                 }
             }, AWTEvent.WINDOW_EVENT_MASK);
         }
@@ -62,17 +68,19 @@ public final class AccessibilitySettings {
     public static boolean isReducedMotionEnabled() { return reducedMotionMode; }
     public TextSize getTextSize() { return textSize; }
 
-    public static AccessibilitySettings load() {
-        TextSize size;
+    private static TextSize readTextSize() {
         try {
-            size = TextSize.valueOf(PREFS.get("textSize", TextSize.STANDARD.name()));
+            return TextSize.valueOf(PREFS.get("textSize", TextSize.STANDARD.name()));
         } catch (IllegalArgumentException ex) {
-            size = TextSize.STANDARD;
+            return TextSize.STANDARD;
         }
+    }
+
+    public static AccessibilitySettings load() {
         return new AccessibilitySettings(
                 PREFS.getBoolean("colorblindFriendly", false),
                 PREFS.getBoolean("highContrast", false),
-                PREFS.getBoolean("reducedMotion", false), size);
+                PREFS.getBoolean("reducedMotion", false), readTextSize());
     }
 
     public void save() throws java.util.prefs.BackingStoreException {
@@ -81,24 +89,43 @@ public final class AccessibilitySettings {
         PREFS.putBoolean("reducedMotion", reducedMotion);
         PREFS.put("textSize", textSize.name());
         PREFS.flush();
-        boolean changed = colorblindMode != colorblindFriendly || highContrastMode != highContrast
-                || reducedMotionMode != reducedMotion;
         colorblindMode = colorblindFriendly;
         highContrastMode = highContrast;
         reducedMotionMode = reducedMotion;
-        if (changed) {
-            SwingUtilities.invokeLater(() -> {
-                for (Window window : Window.getWindows()) {
-                    if (window.isDisplayable() && window instanceof RootPaneContainer root) {
-                        GameTheme.refreshColors(root.getRootPane());
-                        root.getRootPane().putClientProperty(GameTheme.PALETTE_PROPERTY,
-                                (colorblindMode ? 1 : 0) | (highContrastMode ? 2 : 0));
-                        root.getRootPane().putClientProperty(MOTION_PROPERTY, reducedMotionMode);
-                        root.getRootPane().revalidate();
-                        root.getRootPane().repaint();
-                    }
+        activeTextSize = textSize;
+        // Always reapply the preferences on Done, even if this size was already
+        // saved. Existing and hidden screens must not keep their old layout.
+        Runnable refresh = () -> {
+            TextSizeSupport.refreshTooltips();
+            for (Window window : Window.getWindows()) {
+                if (window.isDisplayable() && window instanceof RootPaneContainer root) {
+                    refreshWindow(window, root);
                 }
-            });
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            refresh.run();
+        } else {
+            SwingUtilities.invokeLater(refresh);
         }
+    }
+
+    static void applyPreferences(JRootPane root) {
+        GameTheme.refreshColors(root);
+        TextSizeSupport.refresh(root);
+        root.putClientProperty(TextSizeSupport.PROPERTY, activeTextSize);
+        root.putClientProperty(GameTheme.PALETTE_PROPERTY,
+                (colorblindMode ? 1 : 0) | (highContrastMode ? 2 : 0));
+        root.putClientProperty(MOTION_PROPERTY, reducedMotionMode);
+        root.revalidate();
+        root.repaint();
+    }
+
+    private static void refreshWindow(Window window, RootPaneContainer root) {
+        applyPreferences(root.getRootPane());
+        // Revalidate from the top-level window, not only the scroll pane.
+        window.invalidate();
+        window.validate();
+        window.repaint();
     }
 }

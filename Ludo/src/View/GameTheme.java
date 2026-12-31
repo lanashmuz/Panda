@@ -295,7 +295,11 @@ public final class GameTheme {
     }
 
     public static Font font(int style, float size) {
-        return new Font(Font.SANS_SERIF, style, Math.max(1, Math.round(size)));
+        return TextSizeSupport.font(style, size);
+    }
+
+    static Font designFont(int style, float size) {
+        return TextSizeSupport.designFont(style, size);
     }
 
     public static void configure(Graphics2D graphics) {

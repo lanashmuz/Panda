@@ -55,7 +55,7 @@ public final class QuestionManagerDialog {
                 (owner, selected) -> AdminMessageDialog.confirmDelete(
                         owner, selected.getQuestionId(), selected.getQuestionText()),
                 dialog::setTitle, dialog::dispose);
-        dialog.setContentPane(content.root());
+        dialog.setContentPane(TextSizeSupport.content(content.root()));
 
         Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment()
                 .getMaximumWindowBounds();
@@ -431,13 +431,14 @@ public final class QuestionManagerDialog {
         // ============================
         // The details pane contains HTML colors, so rebuild it when the palette changes.
         if (owner instanceof javax.swing.RootPaneContainer window) {
-            window.getRootPane().addPropertyChangeListener(GameTheme.PALETTE_PROPERTY, e -> {
+            java.beans.PropertyChangeListener refreshDetails = e -> {
                 Question selected = questionList.getSelectedValue();
-                if (selected != null) {
-                    details.setText(formatQuestion(selected));
-                    details.setCaretPosition(0);
-                }
-            });
+                details.setText(selected == null
+                        ? emptyDetails("Select a question to view its details.") : formatQuestion(selected));
+                details.setCaretPosition(0);
+            };
+            window.getRootPane().addPropertyChangeListener(GameTheme.PALETTE_PROPERTY, refreshDetails);
+            window.getRootPane().addPropertyChangeListener(TextSizeSupport.PROPERTY, refreshDetails);
         }
 
         // Search and filtering logic
@@ -851,21 +852,22 @@ public final class QuestionManagerDialog {
             }
 
             String level = safe(question.getDifficulty());
-            g.setFont(GameTheme.font(Font.BOLD, 12));
-            FontMetrics badgeMetrics = g.getFontMetrics();
+            g.setFont(GameTheme.designFont(Font.BOLD, 12));
+            FontMetrics badgeMetrics = g.getFontMetrics(new Font(Font.SANS_SERIF, Font.BOLD, 12));
             int badgeWidth = Math.min(Math.max(1, w - 65),
                     badgeMetrics.stringWidth(level) + 18);
             int badgeX = w - badgeWidth - 13;
             g.setColor(GameTheme.displayColor(levelFill(level)));
             g.fillRoundRect(badgeX, 11, badgeWidth, 21, 8, 8);
             g.setColor(GameTheme.displayColor(levelColor(level)));
-            drawClipped(g, level, badgeX + 8, 25, badgeWidth - 14);
+            g.setFont(TextSizeSupport.fitFont(g, g.getFont(), level, badgeWidth - 8, 20));
+            drawClipped(g, level, badgeX + 4, 25, badgeWidth - 8);
 
-            g.setFont(GameTheme.font(Font.BOLD, 14));
+            g.setFont(GameTheme.designFont(Font.BOLD, 14));
             g.setColor(GameTheme.contrastColor(NAVY));
             drawClipped(g, safe(question.getQuestionId()), 13, 26, badgeX - 22);
 
-            g.setFont(GameTheme.font(Font.PLAIN, 13));
+            g.setFont(GameTheme.designFont(Font.PLAIN, 13));
             g.setColor(GameTheme.contrastColor(NAVY));
             String snippet = safe(question.getQuestionText()).replaceAll("\\s+", " ");
             drawClipped(g, snippet, 13, 48, w - 27);
@@ -980,7 +982,7 @@ public final class QuestionManagerDialog {
 
         return "<html><body style='"
                 + "font-family:sans-serif;"
-                + "font-size:14pt;"
+                + "font-size:" + TextSizeSupport.textPixels(14) + "pt;"
                 + "color:" + hex(NAVY) + ";"
                 + "background-color:"
                 + hex(Color.WHITE)
@@ -1005,7 +1007,7 @@ public final class QuestionManagerDialog {
                 new StringBuilder(htmlStart());
 
         // Question ID and difficulty
-        out.append("<p style='font-size:12pt; color:")
+        out.append("<p style='font-size:" + TextSizeSupport.textPixels(12) + "pt; color:")
                 .append(hex(GameTheme.BLUE))
                 .append(";'><b>QUESTION ")
                 .append(html(q.getQuestionId()))
@@ -1017,12 +1019,12 @@ public final class QuestionManagerDialog {
                 .append("</b></p>");
 
         // Question title
-        out.append("<h2 style='font-size:19pt; margin-top:5px; margin-bottom:8px;'>")
+        out.append("<h2 style='font-size:" + TextSizeSupport.textPixels(19) + "pt; margin-top:5px; margin-bottom:8px;'>")
                 .append(html(q.getQuestionText()))
                 .append("</h2>");
 
         out.append(
-                "<p style='font-size:12pt; margin-top:4px; margin-bottom:4px;'>"
+                "<p style='font-size:" + TextSizeSupport.textPixels(12) + "pt; margin-top:4px; margin-bottom:4px;'>"
                 + "<b>ANSWER OPTIONS</b></p>");
 
         // Individual answer cards
@@ -1072,19 +1074,19 @@ public final class QuestionManagerDialog {
                     .append(
                             "<p style='margin-top:0;"
                             + "margin-bottom:2px;"
-                            + "font-size:3pt;'>"
+                            + "font-size:" + TextSizeSupport.textPixels(3) + "pt;'>"
                             + "&nbsp;</p>");
         }
 
         // Explanation
-        out.append("<p style='font-size:12pt; margin-top:8px; margin-bottom:4px;'><b>EXPLANATION</b></p>")
+        out.append("<p style='font-size:" + TextSizeSupport.textPixels(12) + "pt; margin-top:8px; margin-bottom:4px;'><b>EXPLANATION</b></p>")
                 .append("<table width='100%' cellpadding='10' cellspacing='0' border='0'><tr><td bgcolor='#F1F5FA'>")
                 .append(html(q.getExplanation()))
                 .append("</td></tr></table>");
 
         // Topic and source
         out.append("<hr>")
-                .append("<p style='font-size:12pt;'>")
+                .append("<p style='font-size:" + TextSizeSupport.textPixels(12) + "pt;'>")
                 .append("<b>Topic:</b> ")
                 .append(html(q.getTopic()))
                 .append("<br><b>Source:</b> ")
