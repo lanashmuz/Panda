@@ -104,8 +104,8 @@ public class GameSetupFrame extends JFrame {
         private final ActionButton backButton = new ActionButton("Back to Main Menu", false);
         private final ActionButton startButton = new ActionButton("START GAME", true);
         private final JButton accessibilityButton = new AccessibilityButton();
-        private final JLabel environmentLabel = new JLabel("Board design:");
-        private final JComboBox<GameEnvironment> environmentBox = new JComboBox<>(GameEnvironment.values());
+        private final JLabel environmentLabel = new JLabel("Environment:");
+        private final EnvironmentSelector environmentBox = new EnvironmentSelector();
         private int numberOfPlayers = 2;
 
         SetupPanel(Image pandaIcon, Consumer<GameConfiguration> onStart,
@@ -157,7 +157,8 @@ public class GameSetupFrame extends JFrame {
 
             environmentBox.setName("setup.environment");
             environmentBox.getAccessibleContext()
-                    .setAccessibleName("Board design");
+                    .setAccessibleName("Environment");
+            environmentBox.addActionListener(e -> repaint());
 
             add(environmentLabel);
             add(environmentBox);
@@ -278,11 +279,11 @@ public class GameSetupFrame extends JFrame {
                         220 + (i / 2) * 158, 302, 145, 0);
 
             for (int i = 0; i < difficulties.length; i++)
-                place(difficulties[i], 726, 220 + i * 99, 298, 85, 22);
+                place(difficulties[i], 726, 215 + i * 88, 298, 79, 22);
 
-            // מיקום בחירת העיצוב
-            place(environmentLabel, 726, 512, 108, 30, 13);
-            place(environmentBox, 840, 512, 184, 30, 13);
+            // Full-width environment selection with room for its thumbnail.
+            place(environmentLabel, 726, 477, 298, 23, 13);
+            place(environmentBox, 726, 504, 298, 35, 13);
 
             place(warning, 36, 552, 1008, 25, 15);
             place(startButton, 540, 584, 486, 45, 19);
@@ -293,8 +294,14 @@ public class GameSetupFrame extends JFrame {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
-            g.setPaint(new GradientPaint(0, 0, GameTheme.darkSurface(new Color(0xE9EFF6)), getWidth(), getHeight(), GameTheme.darkSurface(GameTheme.BACKGROUND)));
+            GameEnvironment selected = getSelectedEnvironment();
+            g.setPaint(new GradientPaint(0, 0, GameTheme.darkSurface(selected.backgroundTop),
+                    getWidth(), getHeight(), GameTheme.darkSurface(selected.backgroundBottom)));
             g.fillRect(0, 0, getWidth(), getHeight());
+            boolean scenic = selected != GameEnvironment.CLASSIC && !GameTheme.highContrast();
+            if (scenic) {
+                EnvironmentBackground.draw(g, selected, getWidth(), getHeight());
+            }
             g.translate(12 - 36 * scaleX(), 0);
             g.scale(scaleX(), scaleY());
             g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
@@ -312,8 +319,16 @@ public class GameSetupFrame extends JFrame {
                 g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                 g.fillRect(36 + i * 252, 70, 252, 5);
             }
-            draw(g, "Game Setup", 36, 109, 26, Font.BOLD, GameTheme.TEXT);
-            draw(g, "Customize your players and choose a difficulty.", 36, 133, 15, Font.PLAIN, GameTheme.MUTED);
+            if (scenic) {
+                // Preserve readable text over every environment, including Moonlight Garden.
+                g.setColor(new Color(255, 255, 255, 235));
+                g.fillRoundRect(36, 83, 1008, 58, 15, 15);
+                if (!warning.getText().isEmpty()) {
+                    g.fillRoundRect(36, 549, 1008, 27, 11, 11);
+                }
+            }
+            draw(g, "Game Setup", 46, 109, 26, Font.BOLD, GameTheme.TEXT);
+            draw(g, "Customize your players and choose a difficulty.", 46, 133, 15, Font.PLAIN, GameTheme.MUTED);
             surface(g, 36, 576, 1008, 62);
             draw(g, "Ready to play?", 54, 600, 17, Font.BOLD, GameTheme.TEXT);
             draw(g, numberOfPlayers + " Players  ·  " + difficultyGroup.getSelection().getActionCommand(), 54, 622, 14,

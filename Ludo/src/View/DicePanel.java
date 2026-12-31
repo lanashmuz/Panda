@@ -56,7 +56,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 setLayout(new GridBagLayout());
 
                 setBorder(
-                                BorderFactory.createEmptyBorder(1, 7, 2, 7));
+                                BorderFactory.createEmptyBorder(0, 3, 1, 3));
 
                 activePlayerLabel = new JLabel(
                                 "Active Player: Waiting...",
@@ -98,7 +98,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 boostBox.setVisible(showBoost);
 
                 diceRow = new JPanel(
-                                new GridLayout(1, showBoost ? 2 : 1, 8, 0));
+                                new GridLayout(1, showBoost ? 2 : 1, 5, 0));
 
                 diceRow.setOpaque(false);
 
@@ -136,8 +136,6 @@ public class DicePanel extends JPanel implements GameObserver {
                 rollButton.setFont(
                                 GameTheme.font(Font.BOLD, 18));
 
-                rollButton.setPreferredSize(
-                                new Dimension(224, 42));
 
                 rollButton.addActionListener(e -> {
 
@@ -189,26 +187,16 @@ public class DicePanel extends JPanel implements GameObserver {
                 box.setLayout(new BorderLayout(0, 1));
 
                 box.setBorder(
-                                BorderFactory.createEmptyBorder(4, 6, 7, 6));
+                                BorderFactory.createEmptyBorder(3, 6, 9, 6));
 
-                JPanel heading = new JPanel();
-
-                heading.setLayout(
-                                new BoxLayout(heading, BoxLayout.Y_AXIS));
-
-                heading.setOpaque(false);
-
-                caption.setAlignmentX(CENTER_ALIGNMENT);
-                value.setAlignmentX(CENTER_ALIGNMENT);
-
-                heading.add(caption);
-                heading.add(value);
-
-                box.add(heading, BorderLayout.NORTH);
-                box.add(face, BorderLayout.CENTER);
-
-                box.setPreferredSize(
-                                new Dimension(112, 118));
+                // Put the number next to the die, freeing a complete vertical row.
+                JPanel result = new JPanel(new BorderLayout(4, 0));
+                result.setOpaque(false);
+                result.add(face, BorderLayout.CENTER);
+                result.add(value, BorderLayout.EAST);
+                value.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 4));
+                box.add(caption, BorderLayout.NORTH);
+                box.add(result, BorderLayout.CENTER);
 
                 return box;
         }
@@ -242,7 +230,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 boostBox.setVisible(showBoost);
 
                 diceRow.setLayout(
-                                new GridLayout(1, showBoost ? 2 : 1, 8, 0));
+                                new GridLayout(1, showBoost ? 2 : 1, 5, 0));
 
                 revalidate();
                 repaint();
@@ -560,7 +548,7 @@ public class DicePanel extends JPanel implements GameObserver {
                         setOpaque(false);
 
                         setPreferredSize(
-                                        new Dimension(80, 76));
+                                        new Dimension(52, 48));
                 }
 
                 void setValue(int value) {
@@ -1094,6 +1082,10 @@ public class DicePanel extends JPanel implements GameObserver {
 
                         setCursor(
                                         Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                }
+
+                @Override public Dimension getPreferredSize() {
+                        return new Dimension(224, Math.max(36, getFontMetrics(getFont()).getHeight() + 9));
                 }
 
                 @Override

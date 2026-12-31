@@ -17,13 +17,11 @@ import java.util.List;
 import java.util.Map;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.JLabel;
+import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
 import javax.swing.Scrollable;
 
 import Model.Player;
@@ -54,6 +52,11 @@ public class GameSidebarPanel extends JPanel
         private final JTextArea statusLabel;
         private final JLabel statusHeading;
         private final StatusCard statusContent;
+        private final Section diceSection;
+        private final Section playerSection;
+        private final Section statusSection;
+        private final JButton statusDetails;
+        private static final int SECTION_GAP = 5;
 
         private final Map<Player, PlayerRow> playerRows = new LinkedHashMap<>();
 
@@ -64,52 +67,43 @@ public class GameSidebarPanel extends JPanel
                 this.dicePanel = dicePanel;
                 setOpaque(false);
 
-                setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+                setLayout(null);
 
                 setBorder(
-                                BorderFactory.createEmptyBorder(0, 0, 3, 2));
+                                BorderFactory.createEmptyBorder(0, 0, 1, 0));
 
                 // Current turn and dice section.
-                Section diceSection = new Section("CURRENT TURN & DICE", "");
+                diceSection = new Section("CURRENT TURN & DICE", "");
 
                 diceSection.addContent(dicePanel);
 
                 add(diceSection);
-                add(Box.createVerticalStrut(7));
 
                 // Players section.
-                Section playerSection = new Section("PLAYERS", "");
+                playerSection = new Section("PLAYERS", "");
 
                 JPanel list = new JPanel();
 
                 list.setOpaque(false);
 
-                boolean compactPlayers = players.size() == 4;
-
-                list.setLayout(compactPlayers
-                                ? new GridLayout(2, 2, 4, 3)
-                                : new BoxLayout(list, BoxLayout.Y_AXIS));
+                list.setLayout(new GridLayout(0, 2, 4, 3));
 
                 for (Player player : players) {
 
-                        PlayerRow row = new PlayerRow(player, compactPlayers);
+                        PlayerRow row = new PlayerRow(player, true);
 
                         playerRows.put(player, row);
 
                         list.add(row);
 
-                        if (!compactPlayers) {
-                                list.add(Box.createVerticalStrut(2));
-                        }
                 }
 
                 playerSection.addContent(list);
 
                 add(playerSection);
-                add(Box.createVerticalStrut(7));
 
                 // Game status section.
-                Section statusSection = new Section("GAME STATUS", "");
+                statusSection = new Section("GAME STATUS", "");
 
                 statusContent = new StatusCard();
 
@@ -148,7 +142,86 @@ public class GameSidebarPanel extends JPanel
 
                 add(statusSection);
 
-                add(Box.createVerticalGlue());
+                statusDetails = new JButton("Details");
+                statusDetails.setFont(GameTheme.font(Font.BOLD, 12));
+                statusDetails.setMargin(new java.awt.Insets(0, 5, 0, 5));
+                statusDetails.setBorder(GameTheme.lineBorder(GameTheme.BORDER, 1, true));
+                GameTheme.applyDarkBackground(statusDetails, GameTheme.NAVY);
+                GameTheme.applyDarkForeground(statusDetails, java.awt.Color.WHITE);
+                statusDetails.setToolTipText("Read the complete game status");
+                statusDetails.getAccessibleContext().setAccessibleName("Read the complete game status");
+                statusDetails.addActionListener(e -> {
+                        String title = statusContent.tone != StatusTone.NORMAL ? statusHeading.getText() : "Game Status";
+                        if (statusContent.tone == StatusTone.WARNING) {
+                                ExitConfirmation.showWarning(this, title, statusLabel.getText());
+                        } else {
+                                ExitConfirmation.showMessage(this, title, statusLabel.getText());
+                        }
+                });
+                statusDetails.setVisible(false);
+                statusSection.setHeaderAction(statusDetails);
+        }
+
+        /** Measure the wrapped message at the actual card width before laying out the column. */
+        int preferredHeightForWidth(int width) {
+                return diceSection.getPreferredSize().height
+                        + playerSection.getPreferredSize().height
+                        + preferredStatusHeight(width)
+                        + 2 * SECTION_GAP + getInsets().bottom;
+        }
+
+        /** Preserve the enlarged fonts; omit redundant section headings only when space is tight. */
+        int prepareForHeight(int width, int available) {
+                int fullHeight = preferredHeightForWidth(width)
+                        + diceSection.hiddenHeaderHeight() + playerSection.hiddenHeaderHeight();
+                boolean hideDiceHeading = fullHeight > available;
+                int withDiceAdjustment = fullHeight - (hideDiceHeading ? diceSection.headerHeight() : 0);
+                boolean hidePlayersHeading = withDiceAdjustment > available;
+                diceSection.setHeaderVisible(!hideDiceHeading);
+                playerSection.setHeaderVisible(!hidePlayersHeading);
+                return preferredHeightForWidth(width);
+        }
+
+        private int preferredStatusHeight(int width) {
+                int contentWidth = width - statusSection.getInsets().left - statusSection.getInsets().right
+                        - statusContent.getInsets().left - statusContent.getInsets().right;
+                Dimension previousSize = statusLabel.getSize();
+                statusLabel.setSize(Math.max(1, contentWidth), Math.max(1, previousSize.height));
+                int textHeight = statusLabel.getPreferredSize().height;
+                statusLabel.setSize(previousSize);
+                return statusSection.fixedHeight() + statusContent.getInsets().top + statusContent.getInsets().bottom
+                        + (statusContent.tone != StatusTone.NORMAL ? statusHeading.getPreferredSize().height + 3 : 0)
+                        + textHeight;
+        }
+
+        @Override public Dimension getPreferredSize() {
+                int width = getWidth() > 0 ? getWidth() : 330;
+                return new Dimension(width, preferredHeightForWidth(width));
+        }
+
+        @Override public void doLayout() {
+                int width = getWidth();
+                int y = 0;
+                int diceHeight = diceSection.getPreferredSize().height;
+                diceSection.setBounds(0, y, width, diceHeight);
+                y += diceHeight + SECTION_GAP;
+                int playersHeight = playerSection.getPreferredSize().height;
+                playerSection.setBounds(0, y, width, playersHeight);
+                y += playersHeight + SECTION_GAP;
+                int wanted = preferredStatusHeight(width);
+                int statusHeight = Math.min(wanted, Math.max(0, getHeight() - y - getInsets().bottom));
+                boolean overflow = statusHeight < wanted;
+                statusDetails.setVisible(overflow);
+                int lineHeight = statusLabel.getFontMetrics(statusLabel.getFont()).getHeight();
+                int minimumWithHeading = statusSection.fixedHeight()
+                        + (overflow ? Math.max(0, statusDetails.getPreferredSize().height - statusSection.headerHeight()) : 0)
+                        + statusContent.getInsets().top + statusContent.getInsets().bottom
+                        + statusHeading.getPreferredSize().height + 3 + lineHeight;
+                statusHeading.setVisible(statusContent.tone != StatusTone.NORMAL && statusHeight >= minimumWithHeading);
+                statusLabel.setToolTipText(overflow ? "<html>" + statusLabel.getText()
+                        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                        .replace("\n", "<br>") + "</html>" : null);
+                statusSection.setBounds(0, y, width, statusHeight);
         }
 
         public void setEnvironment(GameEnvironment environment) {
@@ -221,23 +294,7 @@ public class GameSidebarPanel extends JPanel
                 revalidate();
                 repaint();
 
-                // Reveal warnings when necessary, without stealing focus.
-                if (tone == StatusTone.WARNING) {
 
-                        SwingUtilities.invokeLater(() -> {
-
-                                if (statusContent.tone == StatusTone.WARNING
-                                                && statusContent.isShowing()) {
-
-                                        statusContent.scrollRectToVisible(
-                                                        new Rectangle(
-                                                                        0,
-                                                                        0,
-                                                                        statusContent.getWidth(),
-                                                                        statusContent.getHeight()));
-                                }
-                        });
-                }
         }
 
         /**
@@ -257,7 +314,7 @@ public class GameSidebarPanel extends JPanel
 
                         setBorder(
                                         BorderFactory.createEmptyBorder(
-                                                        5, 8, 5, 8));
+                                                        3, 6, 4, 6));
                 }
 
                 void setTone(StatusTone tone) {
@@ -381,6 +438,8 @@ public class GameSidebarPanel extends JPanel
                 private static final long serialVersionUID = 1L;
 
                 private final JPanel body;
+                private final JPanel header;
+                private final JLabel heading;
 
                 Section(String name, String symbol) {
 
@@ -390,9 +449,9 @@ public class GameSidebarPanel extends JPanel
 
                         setBorder(
                                         BorderFactory.createEmptyBorder(
-                                                        6, 10, 7, 10));
+                                                        4, 8, 5, 8));
 
-                        JLabel heading = new JLabel(name);
+                        heading = new JLabel(name);
 
                         GameTheme.applyDarkForeground(heading, GameTheme.TEXT);
 
@@ -404,9 +463,12 @@ public class GameSidebarPanel extends JPanel
 
                         heading.setBorder(
                                         BorderFactory.createEmptyBorder(
-                                                        1, 3, 4, 3));
+                                                        0, 2, 2, 2));
 
-                        add(heading, BorderLayout.NORTH);
+                        header = new JPanel(new BorderLayout(4, 0));
+                        header.setOpaque(false);
+                        header.add(heading, BorderLayout.CENTER);
+                        add(header, BorderLayout.NORTH);
 
                         body = new JPanel(new BorderLayout());
 
@@ -414,7 +476,7 @@ public class GameSidebarPanel extends JPanel
 
                         body.setBorder(
                                         BorderFactory.createEmptyBorder(
-                                                        3, 0, 0, 0));
+                                                        1, 0, 0, 0));
 
                         add(body, BorderLayout.CENTER);
                 }
@@ -425,6 +487,27 @@ public class GameSidebarPanel extends JPanel
                         return new Dimension(
                                         Integer.MAX_VALUE,
                                         getPreferredSize().height);
+                }
+
+                void setHeaderAction(JButton action) {
+                        header.add(action, BorderLayout.EAST);
+                }
+
+                void setHeaderVisible(boolean visible) {
+                        if (header.isVisible() != visible) header.setVisible(visible);
+                }
+
+                int headerHeight() {
+                        return heading.getPreferredSize().height;
+                }
+
+                int hiddenHeaderHeight() {
+                        return header.isVisible() ? 0 : headerHeight();
+                }
+
+                int fixedHeight() {
+                        return getInsets().top + getInsets().bottom + (header.isVisible() ? headerHeight() : 0)
+                                + body.getInsets().top + body.getInsets().bottom;
                 }
 
                 void addContent(JPanel panel) {
@@ -464,23 +547,12 @@ public class GameSidebarPanel extends JPanel
                         setLayout(
                                         new BorderLayout(compact ? 6 : 11, 0));
 
-                        setPreferredSize(
-                                        new Dimension(
-                                                        compact ? 130 : 260,
-                                                        33));
-
-                        setMinimumSize(
-                                        new Dimension(0, 33));
-
-                        setMaximumSize(
-                                        new Dimension(Integer.MAX_VALUE, 33));
-
                         setBorder(
                                         BorderFactory.createEmptyBorder(
-                                                        2,
-                                                        compact ? 9 : 14,
-                                                        2,
-                                                        compact ? 7 : 12));
+                                                        1,
+                                                        compact ? 8 : 14,
+                                                        1,
+                                                        compact ? 5 : 12));
 
                         setToolTipText(player.getName());
 
@@ -514,6 +586,11 @@ public class GameSidebarPanel extends JPanel
                                         GameTheme.font(Font.BOLD, 15));
 
                         add(name, BorderLayout.CENTER);
+                }
+
+                @Override public Dimension getPreferredSize() {
+                        Dimension size = super.getPreferredSize();
+                        return new Dimension(Math.max(125, size.width), Math.max(28, size.height + 2));
                 }
 
                 void setActive(boolean current) {
