@@ -720,9 +720,24 @@ public final class HowToPlayDialog {
             List.of("Regression testing", "Changing the color theme", "Deleting the test suite", "Creating a new username"),
             0,"Regression testing checks that existing functionality has not been broken.","Medium","Testing","Guide example");
 
-    static String questionFeedback(int answer){
-        return PRACTICE_QUESTION.isCorrectAnswer(answer) ? "Correct! A medium question moves your panda 2 steps forward." :
-                "Incorrect! Regression testing is correct. Move 2 steps backward.";
+ // Default feedback for regular movement.
+    static String questionFeedback(int answer) {
+        return questionFeedback(answer, 1);
+    }
+
+    // Practice feedback based on the selected risk multiplier.
+    static String questionFeedback(int answer, int multiplier) {
+
+        int steps = 2 * multiplier;
+
+        if (PRACTICE_QUESTION.isCorrectAnswer(answer)) {
+
+            return "Correct! Your panda moves "
+                    + steps + " steps forward.";
+        }
+
+        return "Incorrect! Regression testing is correct. "
+                + "Move " + steps + " steps backward.";
     }
 
     static final class QuestionPractice extends JPanel {
@@ -732,6 +747,7 @@ public final class HowToPlayDialog {
         final JButton submit=makeButton("Submit Answer",true);
         private int selected=-1;
         private boolean submitted;
+        private int multiplier = 1; // Selected multiplier for the practice question.
         QuestionPractice(){
             setLayout(new BorderLayout(0,8));setBackground(WHITE);setBorder(new EmptyBorder(12,12,12,12));
             add(paragraph(PRACTICE_QUESTION.getQuestionText()),BorderLayout.NORTH);
@@ -758,7 +774,7 @@ public final class HowToPlayDialog {
             submit.addActionListener(e->{
                 if(selected<0||submitted)return;
                 submitted=true;
-                feedback.setText(questionFeedback(selected));
+                feedback.setText(questionFeedback(selected, multiplier));
                 GameTheme.applyForeground(feedback, PRACTICE_QUESTION.isCorrectAnswer(selected)?new Color(0x147347):new Color(0xAC3040));
                 for(int j=0;j<answers.length;j++){
                     answers[j].putClientProperty("guide.answer.result",PRACTICE_QUESTION.isCorrectAnswer(j)?"correct":j==selected?"incorrect":null);
@@ -779,16 +795,263 @@ public final class HowToPlayDialog {
         boolean isSubmitted(){return submitted;}
     }
 
-    private static JPanel questionPage(){
-        JPanel p=page();
-        add(p,paragraph("In Medium and Hard games, landing on a question square opens a multiple-choice question from that square's difficulty. Select one of the four answers and click Submit Answer. A correct or incorrect answer moves the panda forward or backward."));
-        JPanel levels=transparent(new GridLayout(1,3,8,8));
-        levels.add(tile("Easy","+1 correct  /  −1 incorrect",new Color(0xBCE8CB)));
-        levels.add(tile("Medium","+2 correct  /  −2 incorrect",new Color(0xFFD985)));
-        levels.add(tile("Hard","+3 correct  /  −3 incorrect",new Color(0xF4B5C0)));
-        add(p,levels);
-        add(p,new QuestionPractice());
-        add(p,rule("Legal movement","Movement restrictions still apply to the resulting move, including double blocks and home entry."));
+    /**
+     * Interactive All or Nothing practice.
+     * Allows players to select their risk level
+     * before revealing the practice question.
+     */
+    private static JPanel riskPractice() {
+
+    	CardLayout layout = new CardLayout();
+
+    	// Adjust the container height to the visible card.
+    	JPanel container = new JPanel(layout) {
+
+    	    private static final long serialVersionUID = 1L;
+
+    	    @Override
+    	    public Dimension getPreferredSize() {
+
+    	        Dimension size = super.getPreferredSize();
+
+    	        for (Component component : getComponents()) {
+
+    	            if (component.isVisible()) {
+
+    	                size.height =
+    	                        component.getPreferredSize().height;
+
+    	                break;
+    	            }
+    	        }
+
+    	        return size;
+    	    }
+    	};
+
+    	container.setOpaque(false);
+
+        // Risk selection screen
+        JPanel selection = new JPanel(
+                new BorderLayout(0, 12));
+
+        selection.setBackground(WHITE);
+
+        selection.setBorder(
+                new EmptyBorder(16, 16, 16, 16));
+
+        JPanel instructions = transparent(
+                new GridLayout(0, 1, 0, 5));
+
+        JLabel title = new JLabel(
+                "Try it yourself!",
+                SwingConstants.CENTER);
+
+        title.setFont(
+                GameTheme.font(Font.BOLD, 18));
+
+        title.setForeground(GameTheme.NAVY);
+
+        JLabel description = new JLabel(
+                "Medium question - Choose your risk level",
+                SwingConstants.CENTER);
+
+        description.setFont(
+                GameTheme.font(Font.PLAIN, 14));
+
+        description.setForeground(INK);
+
+        instructions.add(title);
+        instructions.add(description);
+
+        selection.add(
+                instructions,
+                BorderLayout.NORTH);
+
+        // Risk options
+        JPanel options = transparent(
+                new GridLayout(1, 2, 12, 0));
+
+        JButton safeButton = makeButton(
+                "Play Safe ×1", false);
+
+        JButton doubleButton = makeButton(
+                "Double the Risk ×2", true);
+
+        safeButton.setName("guide.risk.safe");
+        doubleButton.setName("guide.risk.double");
+
+        options.add(safeButton);
+        options.add(doubleButton);
+
+        selection.add(
+                options,
+                BorderLayout.CENTER);
+
+        // Existing practice question
+        QuestionPractice practice =
+                new QuestionPractice();
+
+        JPanel questionScreen = transparent(
+                new BorderLayout(0, 6));
+
+        JLabel riskLabel = new JLabel(
+                "",
+                SwingConstants.CENTER);
+
+        riskLabel.setFont(
+                GameTheme.font(Font.BOLD, 14));
+
+        riskLabel.setOpaque(true);
+
+        riskLabel.setBorder(
+                new EmptyBorder(7, 10, 7, 10));
+
+        questionScreen.add(
+                riskLabel,
+                BorderLayout.NORTH);
+
+        questionScreen.add(
+                practice,
+                BorderLayout.CENTER);
+
+        // Register both screens
+        container.add(selection, "RISK");
+        container.add(questionScreen, "QUESTION");
+
+        // Regular movement
+        safeButton.addActionListener(e -> {
+
+            practice.multiplier = 1;
+
+            riskLabel.setText(
+                    "PLAY SAFE ×1  |  +2 / −2 steps");
+
+            riskLabel.setBackground(
+                    new Color(0xE3F6EB));
+
+            riskLabel.setForeground(
+                    new Color(0x147044));
+
+            layout.show(container, "QUESTION");
+            container.revalidate();
+            container.repaint();
+        });
+
+        // Double movement
+        doubleButton.addActionListener(e -> {
+
+            practice.multiplier = 2;
+
+            riskLabel.setText(
+                    "DOUBLE THE RISK ×2  |  +4 / −4 steps");
+
+            riskLabel.setBackground(
+                    new Color(0xFFF0D6));
+
+            riskLabel.setForeground(
+                    new Color(0xAF4714));
+
+            layout.show(container, "QUESTION");
+            container.revalidate();
+            container.repaint();
+        });
+
+        // Return to risk selection after retry
+        practice.retry.addActionListener(e -> {
+
+            practice.multiplier = 1;
+
+            layout.show(container, "RISK");
+            container.revalidate();
+            container.repaint();
+        });
+
+        // Always start with risk selection
+        layout.show(container, "RISK");
+
+        return container;
+    }
+    
+    private static JPanel questionPage() {
+
+        JPanel p = page();
+
+        add(p, paragraph(
+                "In Medium and Hard games, landing on a question "
+                + "square triggers a multiple-choice question "
+                + "based on the square's difficulty."));
+
+        // All or Nothing feature
+        add(p, rule(
+                "All or Nothing",
+                "Before seeing the question, choose your risk level. "
+                + "Your choice is final and applies only to the "
+                + "current question."));
+
+        // Risk selection options
+        JPanel riskOptions = transparent(
+                new GridLayout(1, 2, 8, 8));
+
+        riskOptions.add(tile(
+                "Play Safe ×1",
+                "Regular rewards and penalties",
+                new Color(0xE3F6EB)));
+
+        riskOptions.add(tile(
+                "Double the Risk ×2",
+                "Double rewards and penalties",
+                new Color(0xFFF0D6)));
+
+        add(p, riskOptions);
+
+        add(p, paragraph(
+                "Select one of the four answers and click "
+                + "Submit Answer. A correct answer moves your "
+                + "panda forward, while an incorrect answer "
+                + "moves it backward."));
+
+        // Movement values for each difficulty
+        JPanel levels = transparent(
+                new GridLayout(1, 3, 8, 8));
+
+        levels.add(tile(
+                "Easy",
+                "<html><center>"
+                + "×1: +1 / −1<br>"
+                + "×2: +2 / −2"
+                + "</center></html>",
+                new Color(0xBCE8CB)));
+
+        levels.add(tile(
+                "Medium",
+                "<html><center>"
+                + "×1: +2 / −2<br>"
+                + "×2: +4 / −4"
+                + "</center></html>",
+                new Color(0xFFD985)));
+
+        levels.add(tile(
+                "Hard",
+                "<html><center>"
+                + "×1: +3 / −3<br>"
+                + "×2: +6 / −6"
+                + "</center></html>",
+                new Color(0xF4B5C0)));
+
+        add(p, levels);
+
+        // Interactive practice question
+        add(p, riskPractice());
+
+        // Existing movement restrictions
+        add(p, rule(
+                "Legal movement",
+                "All movement rules still apply. Pandas cannot "
+                + "cross an opponent's double block, move backward "
+                + "past their starting square or bypass home "
+                + "entry restrictions."));
+
         return p;
     }
 
