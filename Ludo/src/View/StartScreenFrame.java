@@ -121,7 +121,7 @@ public class StartScreenFrame extends JFrame {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
-            g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6), getWidth(), getHeight(), GameTheme.BACKGROUND));
+            g.setPaint(new GradientPaint(0, 0, GameTheme.darkSurface(new Color(0xE9EFF6)), getWidth(), getHeight(), GameTheme.darkSurface(GameTheme.BACKGROUND)));
             g.fillRect(0, 0, getWidth(), getHeight());
             double scale = scale();
             double offsetX = (getWidth() - DESIGN_W * scale) / 2;
@@ -134,7 +134,7 @@ public class StartScreenFrame extends JFrame {
         }
 
         private void paintHeader(Graphics2D g) {
-            g.setColor(GameTheme.NAVY);
+            g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
             g.fillRoundRect(36, 19, 1008, 56, 16, 16);
             g.fillRect(36, 48, 1008, 27);
             if (pandaIcon != null) g.drawImage(pandaIcon, 52, 30, 33, 33, this);
@@ -154,7 +154,7 @@ public class StartScreenFrame extends JFrame {
             Shape hero = new RoundRectangle2D.Double(HERO_X, HERO_Y, HERO_W, HERO_H, 28, 28);
             Graphics2D h = (Graphics2D) g.create();
             h.clip(hero);
-            h.setPaint(new GradientPaint(HERO_X, HERO_Y, new Color(0x10294F), HERO_X + HERO_W, HERO_Y + HERO_H, GameTheme.NAVY_LIGHT));
+            h.setPaint(new GradientPaint(HERO_X, HERO_Y, GameTheme.contrastColor(new Color(0x10294F)), HERO_X + HERO_W, HERO_Y + HERO_H, GameTheme.contrastColor(GameTheme.NAVY_LIGHT)));
             h.fill(hero);
             // Subtle concentric lines add depth without depending on a background asset.
             h.setStroke(new BasicStroke(2f));
@@ -176,12 +176,17 @@ public class StartScreenFrame extends JFrame {
             h.setColor(Color.WHITE);
             h.drawString("PANDA", HERO_X + 38, HERO_Y + 146);
             h.setFont(GameTheme.font(Font.BOLD, 47));
-            h.setColor(GameTheme.GOLD);
+            h.setColor(GameTheme.actionColor(GameTheme.GOLD));
             h.drawString("LUDO", HERO_X + 39, HERO_Y + 196);
             h.setFont(GameTheme.font(Font.PLAIN, 16));
             h.setColor(new Color(0xE6EDF8));
             h.drawString("Roll the dice. Challenge your mind.", HERO_X + 41, HERO_Y + 236);
             h.dispose();
+            if (GameTheme.highContrast()) {
+                g.setColor(GameTheme.darkBorder(GameTheme.BORDER));
+                g.setStroke(new BasicStroke(2f));
+                g.draw(hero);
+            }
         }
 
         /** Decorative, original board-game emblem; not the actual game board. */
@@ -229,7 +234,7 @@ public class StartScreenFrame extends JFrame {
             d.fillRoundRect(-half, -half, size, size, 13, 13);
             int p = Math.max(6, size / 7);
             int step = size / 4;
-            d.setColor(GameTheme.NAVY);
+            d.setColor(GameTheme.contrastColor(GameTheme.NAVY));
             if (value == 5) {
                 d.fillOval(-step - p / 2, step - p / 2, p, p);
                 d.fillOval(step - p / 2, -step - p / 2, p, p);
@@ -279,18 +284,21 @@ public class StartScreenFrame extends JFrame {
             int shadow = exit ? 2 : Math.max(3, Math.round(h * .055f));
             int pressOffset = getModel().isPressed() ? shadow : 0;
 
-            Color accent = GameTheme.displayColor(type.background);
-            Color fill = secondary ? Color.WHITE : accent;
+            Color accent = primary ? GameTheme.actionColor(GameTheme.displayColor(type.background))
+                    : GameTheme.displayColor(type.background);
+            Color fill = secondary || exit ? GameTheme.darkSurface(secondary ? Color.WHITE : accent) : accent;
             if (!isEnabled()) fill = GameTheme.shade(fill, .74);
             else if (getModel().isPressed()) fill = GameTheme.shade(fill, .93);
             else if (getModel().isRollover() || hasFocus())
-                fill = secondary ? new Color(0xEAF0F8) : GameTheme.shade(fill, 1.08);
+                fill = secondary ? GameTheme.darkSurface(new Color(0xEAF0F8)) : GameTheme.shade(fill, 1.08);
             g.setColor(secondary ? new Color(0xCCD7E5) : GameTheme.shade(accent, .73));
             g.fillRoundRect(2, 2 + shadow, w - 4, h - shadow - 4, radius, radius);
-            g.setColor(fill);
+            g.setColor(GameTheme.contrastColor(fill));
             g.fillRoundRect(2, 2 + pressOffset, w - 4, h - shadow - 4, radius, radius);
-            if (secondary) {
-                g.setColor(GameTheme.BORDER);
+            if (secondary || GameTheme.highContrast()) {
+                g.setColor(GameTheme.highContrast() && (hasFocus() || getModel().isRollover())
+                        ? GameTheme.focusColor(GameTheme.BORDER)
+                        : GameTheme.darkBorder(GameTheme.BORDER));
                 g.drawRoundRect(2, 2 + pressOffset, w - 5, h - shadow - 5, radius, radius);
             }
             g.translate(0, pressOffset);
@@ -325,7 +333,7 @@ public class StartScreenFrame extends JFrame {
             drawIcon(g, left, top, iconSize, secondary ? GameTheme.accentText(type.background) : GameTheme.foregroundOn(fill, Color.WHITE));
 
             int baseline = (h - shadow - fm.getHeight()) / 2 + fm.getAscent();
-            g.setColor(secondary ? GameTheme.NAVY : GameTheme.foregroundOn(fill, Color.WHITE));
+            g.setColor(GameTheme.contrastColor(secondary ? GameTheme.darkText(GameTheme.NAVY) : GameTheme.foregroundOn(fill, Color.WHITE)));
             g.drawString(label, left + iconSize + gap, baseline);
             g.dispose();
         }
@@ -333,7 +341,7 @@ public class StartScreenFrame extends JFrame {
             Graphics2D g = (Graphics2D) graphics.create();
             g.translate(x, y);
             g.scale(size / 36.0, size / 36.0);
-            g.setColor(color);
+            g.setColor(GameTheme.contrastColor(color));
             g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             switch (type) {
                 case START -> {

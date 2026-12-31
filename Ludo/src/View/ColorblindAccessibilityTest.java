@@ -15,7 +15,7 @@ import org.junit.Before;
 import org.junit.Test;
 import Model.SquareType;
 
-/** Automated checks of the actual colorblind-mode rendering and settings. */
+/** Automated checks of accessibility palettes, visual markers and settings. */
 public class ColorblindAccessibilityTest {
 
     private static final String[] PLAYERS = {"Red", "Blue", "Green", "Yellow"};
@@ -25,6 +25,15 @@ public class ColorblindAccessibilityTest {
     private static final Color[] ACCESSIBLE = {
             new Color(0xD55E00), new Color(0x0072B2),
             new Color(0x009E73), new Color(0xF0E442)
+    };
+
+    private static final Color[] HIGH_CONTRAST = {
+            new Color(0xFF7180), new Color(0x68B5FF),
+            new Color(0x52E38B), new Color(0xFFE85B)
+    };
+    private static final Color[] COMBINED = {
+            new Color(0xFF9D45), new Color(0x68B5FF),
+            new Color(0x4EE9BC), new Color(0xFFF176)
     };
 
     private AccessibilitySettings original;
@@ -42,7 +51,7 @@ public class ColorblindAccessibilityTest {
     }
 
     private void setColorblind(boolean enabled) throws Exception {
-        new AccessibilitySettings(enabled, original.isHighContrast(),
+        new AccessibilitySettings(enabled, false,
                 original.isReducedMotion(), original.getTextSize()).save();
     }
 
@@ -244,10 +253,182 @@ public class ColorblindAccessibilityTest {
             AccessibilitySettings loaded = AccessibilitySettings.load();
             assertEquals(enabled, loaded.isColorblindFriendly());
             assertEquals(enabled, AccessibilitySettings.isColorblindModeEnabled());
-            assertEquals(original.isHighContrast(), loaded.isHighContrast());
+            assertFalse(loaded.isHighContrast());
             assertEquals(original.isReducedMotion(), loaded.isReducedMotion());
             assertEquals(original.getTextSize(), loaded.getTextSize());
         }
+    }
+
+    @Test
+    public void highContrastPaletteRestoresOriginalNeutrals() throws Exception {
+        setModes(false, false);
+        assertEquals(GameTheme.BORDER, GameTheme.contrastColor(GameTheme.BORDER));
+        setModes(false, true);
+        assertEquals(Color.BLACK, GameTheme.contrastColor(GameTheme.TEXT));
+        assertEquals(Color.WHITE, GameTheme.contrastColor(GameTheme.BACKGROUND));
+        assertNotEquals(GameTheme.BORDER, GameTheme.contrastColor(GameTheme.BORDER));
+        assertEquals(HIGH_CONTRAST[0], GameTheme.displayColor(GameTheme.RED));
+        setModes(false, false);
+        assertEquals(GameTheme.BORDER, GameTheme.contrastColor(GameTheme.BORDER));
+    }
+
+    @Test
+    public void bothModesComposeIndependently() throws Exception {
+        setModes(true, true);
+        assertTrue(AccessibilitySettings.isHighContrastModeEnabled());
+        assertTrue(AccessibilitySettings.isColorblindModeEnabled());
+        assertEquals(COMBINED[0], GameTheme.displayColor(ORIGINAL[0]));
+        assertEquals("Red", GameTheme.colorIdentity(ACCESSIBLE[0]));
+        assertEquals(Color.BLACK, GameTheme.contrastColor(GameTheme.TEXT));
+        assertEquals(Color.BLACK, GameTheme.foregroundOn(ACCESSIBLE[3], Color.WHITE));
+        setModes(true, false);
+        assertEquals(ACCESSIBLE[0], GameTheme.displayColor(ORIGINAL[0]));
+        assertEquals(GameTheme.TEXT, GameTheme.contrastColor(GameTheme.TEXT));
+        setModes(false, true);
+        assertEquals(HIGH_CONTRAST[0], GameTheme.displayColor(ORIGINAL[0]));
+        assertEquals(Color.BLACK, GameTheme.contrastColor(GameTheme.TEXT));
+    }
+
+    @Test
+    public void highContrastRefreshesAndRestoresExistingSwingColors() throws Exception {
+        setModes(false, false);
+        javax.swing.JPanel panel = new javax.swing.JPanel();
+        javax.swing.JLabel label = new javax.swing.JLabel("Example");
+        panel.setBackground(GameTheme.BACKGROUND);
+        label.setForeground(GameTheme.MUTED);
+        panel.add(label);
+        setModes(false, true);
+        GameTheme.refreshColors(panel);
+        GameTheme.refreshColors(panel);
+        assertEquals(Color.WHITE, panel.getBackground());
+        assertEquals(Color.BLACK, label.getForeground());
+        setModes(false, false);
+        GameTheme.refreshColors(panel);
+        assertEquals(GameTheme.BACKGROUND, panel.getBackground());
+        assertEquals(GameTheme.MUTED, label.getForeground());
+    }
+
+    @Test
+    public void highContrastPreferenceRoundTripPreservesOtherOptions() throws Exception {
+        setModes(true, true);
+        AccessibilitySettings loaded = AccessibilitySettings.load();
+        assertTrue(loaded.isHighContrast());
+        assertTrue(loaded.isColorblindFriendly());
+        assertEquals(original.isReducedMotion(), loaded.isReducedMotion());
+        assertEquals(original.getTextSize(), loaded.getTextSize());
+        setModes(true, false);
+        assertFalse(AccessibilitySettings.load().isHighContrast());
+        assertTrue(AccessibilitySettings.load().isColorblindFriendly());
+    }
+
+    @Test
+    public void darkContrastRolesOnlyAffectIntendedSurfaces() throws Exception {
+        setModes(false, false);
+        assertEquals(GameTheme.SURFACE, GameTheme.darkSurface(GameTheme.SURFACE));
+        assertEquals(GameTheme.TEXT, GameTheme.darkText(GameTheme.TEXT));
+        assertEquals(GameTheme.GREEN, GameTheme.actionColor(GameTheme.GREEN));
+        setModes(false, true);
+        assertEquals(Color.BLACK, GameTheme.darkSurface(GameTheme.SURFACE));
+        assertEquals(Color.WHITE, GameTheme.darkText(GameTheme.TEXT));
+        assertEquals(Color.WHITE, GameTheme.darkBorder(GameTheme.BORDER));
+        assertEquals(Color.YELLOW, GameTheme.actionColor(GameTheme.GREEN));
+        assertEquals(Color.CYAN, GameTheme.focusColor(GameTheme.BLUE));
+        // Text on unchanged light input/data surfaces must remain dark.
+        assertEquals(Color.BLACK, GameTheme.contrastColor(GameTheme.TEXT));
+        assertEquals(Color.BLACK, GameTheme.foregroundOn(GameTheme.actionColor(GameTheme.GREEN), Color.WHITE));
+    }
+
+    @Test
+    public void darkRoleSwingBindingsRefreshAndRestore() throws Exception {
+        setModes(false, false);
+        javax.swing.JPanel panel = new javax.swing.JPanel();
+        javax.swing.JLabel label = new javax.swing.JLabel("Dark card");
+        javax.swing.JTextField field = new javax.swing.JTextField("Light input");
+        GameTheme.applyDarkBackground(panel, GameTheme.SURFACE);
+        GameTheme.applyDarkForeground(label, GameTheme.TEXT);
+        field.setBackground(Color.WHITE);
+        field.setForeground(GameTheme.TEXT);
+        panel.add(label);
+        panel.add(field);
+        setModes(false, true);
+        GameTheme.refreshColors(panel);
+        assertEquals(Color.BLACK, panel.getBackground());
+        assertEquals(Color.WHITE, label.getForeground());
+        assertEquals(Color.WHITE, field.getBackground());
+        assertEquals(Color.BLACK, field.getForeground());
+        setModes(false, false);
+        GameTheme.refreshColors(panel);
+        assertEquals(GameTheme.SURFACE, panel.getBackground());
+        assertEquals(GameTheme.TEXT, label.getForeground());
+        assertEquals(GameTheme.TEXT, field.getForeground());
+    }
+
+    @Test
+    public void darkContrastWithColorblindModePreservesPlayerIdentities() throws Exception {
+        setModes(true, true);
+        for (int i = 0; i < ORIGINAL.length; i++) {
+            assertEquals(COMBINED[i], GameTheme.displayColor(ORIGINAL[i]));
+            assertEquals(PLAYERS[i], GameTheme.colorIdentity(ACCESSIBLE[i]));
+        }
+        assertEquals(Color.YELLOW, GameTheme.actionColor(GameTheme.GREEN));
+        assertEquals(Color.BLACK, GameTheme.darkSurface(GameTheme.BACKGROUND));
+        setModes(true, false);
+        assertEquals(GameTheme.BACKGROUND, GameTheme.darkSurface(GameTheme.BACKGROUND));
+        assertEquals(ACCESSIBLE[0], GameTheme.displayColor(ORIGINAL[0]));
+    }
+
+    @Test
+    public void everyPalettePreservesIdentityAndSupportsSwitching() throws Exception {
+        Color[][] palettes = {ORIGINAL, ACCESSIBLE, HIGH_CONTRAST, COMBINED};
+        for (int mode = 0; mode < palettes.length; mode++) {
+            setModes((mode & 1) != 0, (mode & 2) != 0);
+            assertEquals(4, new HashSet<>(Arrays.asList(palettes[mode])).size());
+            for (Color[] previous : palettes) {
+                for (int i = 0; i < PLAYERS.length; i++) {
+                    assertEquals(PLAYERS[i], GameTheme.colorIdentity(previous[i]));
+                    assertEquals(palettes[mode][i], GameTheme.displayColor(previous[i]));
+                    assertEquals(ORIGINAL[i], GameTheme.playerColor(PLAYERS[i], Color.GRAY));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void highContrastPandasHaveBrightColorsAndDarkOutlines() throws Exception {
+        for (int i = 0; i < ORIGINAL.length; i++) {
+            setModes(false, false);
+            int[] normal = pixels(renderPanda(ORIGINAL[i]));
+            setModes(false, true);
+            int[] contrast = pixels(renderPanda(ORIGINAL[i]));
+            assertTrue(containsColor(contrast, HIGH_CONTRAST[i]));
+            assertTrue(containsColor(contrast, Color.BLACK));
+            assertTrue(containsColor(contrast, Color.WHITE));
+            setModes(true, true);
+            assertTrue(containsColor(pixels(renderPanda(ORIGINAL[i])), COMBINED[i]));
+            setModes(false, false);
+            assertArrayEquals(normal, pixels(renderPanda(ORIGINAL[i])));
+        }
+    }
+
+    @Test
+    public void visualMarkersAppearInEitherAccessibilityMode() throws Exception {
+        Icon icon = PlayerColorMarker.activePlayerIcon(() -> "Red");
+        for (int mode = 0; mode < 4; mode++) {
+            setModes((mode & 1) != 0, (mode & 2) != 0);
+            boolean enabled = mode != 0;
+            assertEquals(enabled, PlayerColorMarker.enabled());
+            assertEquals(enabled, icon.getIconWidth() > 0);
+            assertEquals(enabled, Arrays.stream(pixels(renderBadge("Red")))
+                    .anyMatch(pixel -> (pixel >>> 24) != 0));
+            assertEquals(enabled ? "E?" : "?", BoardPanel.questionSymbol(SquareType.QUESTION_EASY));
+            assertEquals(enabled ? "M?" : "?", BoardPanel.questionSymbol(SquareType.QUESTION_MEDIUM));
+            assertEquals(enabled ? "H?" : "?", BoardPanel.questionSymbol(SquareType.QUESTION_HARD));
+        }
+    }
+
+    private void setModes(boolean colorblind, boolean contrast) throws Exception {
+        new AccessibilitySettings(colorblind, contrast, original.isReducedMotion(),
+                original.getTextSize()).save();
     }
 
     private static BufferedImage renderBadge(String color) {

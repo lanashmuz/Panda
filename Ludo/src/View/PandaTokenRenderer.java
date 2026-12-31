@@ -41,7 +41,8 @@ final class PandaTokenRenderer {
             Color fur = new Color(0xFFFEFC);
             // Leave room for the colored border while keeping the token inside its hit area.
             panda.translate(50, 50);
-            panda.scale(.95, .95);
+            double outlineScale = GameTheme.highContrast() ? .90 : .95;
+            panda.scale(outlineScale, outlineScale);
             panda.translate(-50, -50);
             // A single connected silhouette follows the moving limbs and ears.
             Area outline = new Area();
@@ -53,6 +54,15 @@ final class PandaTokenRenderer {
             addPandaOutline(outline, 12, 4, 25, 25, sad ? -25 : 0);
             addPandaOutline(outline, 63, 4, 25, 25, sad ? 25 : 0);
             addPandaOutline(outline, 10, 10, 80, 53, 0);
+            if (GameTheme.highContrast()) {
+                // White outer edge for dark surfaces, black inner edge for light ones.
+                panda.setColor(Color.WHITE);
+                panda.setStroke(new BasicStroke(19.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                panda.draw(outline);
+                panda.setColor(Color.BLACK);
+                panda.setStroke(new BasicStroke(15.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                panda.draw(outline);
+            }
             panda.setColor(displayColor);
             panda.setStroke(new BasicStroke(11.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             panda.fill(outline);

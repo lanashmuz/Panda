@@ -65,8 +65,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 activePlayerLabel.setFont(
                                 new Font(Font.SANS_SERIF, Font.BOLD, 16));
 
-                activePlayerLabel.setForeground(
-                                GameTheme.NAVY);
+                GameTheme.applyDarkForeground(activePlayerLabel, GameTheme.NAVY);
                 activePlayerLabel.setIcon(PlayerColorMarker.activePlayerIcon(() -> activePlayerColor));
                 activePlayerLabel.setIconTextGap(0);
 
@@ -79,8 +78,7 @@ public class DicePanel extends JPanel implements GameObserver {
                         label.setFont(
                                         new Font(Font.SANS_SERIF, Font.BOLD, 19));
 
-                        label.setForeground(
-                                        GameTheme.TEXT);
+                        GameTheme.applyDarkForeground(label, GameTheme.TEXT);
                 }
 
                 boostCaptionLabel = new JLabel(
@@ -90,8 +88,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 boostCaptionLabel.setFont(
                                 new Font(Font.SANS_SERIF, Font.BOLD, 12));
 
-                boostCaptionLabel.setForeground(
-                                new Color(72, 111, 158));
+                GameTheme.applyDarkForeground(boostCaptionLabel, new Color(72, 111, 158));
 
                 boostBox = createDiceBox(
                                 boostCaptionLabel,
@@ -112,8 +109,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 stepsCaption.setFont(
                                 new Font(Font.SANS_SERIF, Font.BOLD, 12));
 
-                stepsCaption.setForeground(
-                                new Color(72, 111, 158));
+                GameTheme.applyDarkForeground(stepsCaption, new Color(72, 111, 158));
 
                 diceRow.add(createDiceBox(
                                 stepsCaption,
@@ -133,8 +129,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 movementLabel.setFont(
                                 new Font(Font.SANS_SERIF, Font.BOLD, 14));
 
-                movementLabel.setForeground(
-                                GameTheme.TEXT);
+                GameTheme.applyDarkForeground(movementLabel, GameTheme.TEXT);
 
                 rollButton = new BlueRollButton();
 
@@ -227,7 +222,7 @@ public class DicePanel extends JPanel implements GameObserver {
                 boostCaptionLabel.setText(
                                 ultra ? "ULTRABOOST" : "BOOST");
 
-                boostCaptionLabel.setForeground(
+                GameTheme.applyDarkForeground(boostCaptionLabel,
                                 ultra
                                                 ? new Color(142, 45, 185)
                                                 : new Color(72, 111, 158));
@@ -1051,7 +1046,7 @@ public class DicePanel extends JPanel implements GameObserver {
                                         getHeight() - 9,
                                         14, 14);
 
-                        g.setColor(Color.WHITE);
+                        g.setColor(GameTheme.darkSurface(Color.WHITE));
 
                         g.fillRoundRect(
                                         2, 2,
@@ -1059,7 +1054,7 @@ public class DicePanel extends JPanel implements GameObserver {
                                         getHeight() - 10,
                                         12, 12);
 
-                        g.setColor(GameTheme.BORDER);
+                        g.setColor(GameTheme.darkBorder(GameTheme.BORDER));
 
                         g.setStroke(new BasicStroke(2));
 
@@ -1098,17 +1093,17 @@ public class DicePanel extends JPanel implements GameObserver {
                         Graphics2D g = (Graphics2D) graphics.create();
                         GameTheme.configure(g);
                         int w = getWidth(), h = getHeight();
-                        Color base = isEnabled() ? GameTheme.displayColor(GameTheme.GREEN) : new Color(0xDCE3E9);
+                        Color base = isEnabled() ? GameTheme.actionColor(GameTheme.displayColor(GameTheme.GREEN)) : new Color(0xDCE3E9);
                         if (isEnabled() && getModel().isPressed())
                                 base = GameTheme.shade(base, .84);
                         else if (isEnabled() && getModel().isRollover())
                                 base = GameTheme.shade(base, 1.10);
                         g.setColor(GameTheme.shade(base, .78));
                         g.fillRoundRect(0, 3, w, h - 3, 12, 12);
-                        g.setColor(base);
+                        g.setColor(GameTheme.contrastColor(base));
                         g.fillRoundRect(0, 0, w, h - 4, 12, 12);
                         g.setFont(getFont());
-                        g.setColor(isEnabled() ? GameTheme.foregroundOn(base, Color.WHITE) : GameTheme.MUTED);
+                        g.setColor(GameTheme.contrastColor(isEnabled() ? GameTheme.foregroundOn(base, Color.WHITE) : GameTheme.MUTED));
                         FontMetrics fm = g.getFontMetrics();
                         String text = getText();
                         g.drawString(text, (w - fm.stringWidth(text)) / 2,

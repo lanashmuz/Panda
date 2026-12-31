@@ -242,7 +242,7 @@ public final class GameResultsDialog {
             try {
                 GameTheme.configure(g);
                 applyDesignTransform(g);
-                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, 600, H, GameTheme.shade(GameTheme.NAVY, .83)));
+                g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(GameTheme.NAVY), 600, H, GameTheme.contrastColor(GameTheme.shade(GameTheme.NAVY, .83))));
                 g.fillRect(0, 0, W, H);
                 g.setPaint(new RadialGradientPaint(new Point2D.Double(center(0), 260), 430,
                         new float[] {0f, 1f}, new Color[] {new Color(0x38577B), new Color(0x0038577B, true)}));
@@ -404,7 +404,7 @@ public final class GameResultsDialog {
         private static void centered(Graphics2D g, String text, int x, int y,
                 int size, int style, Color color) {
             g.setFont(GameTheme.font(style, size));
-            g.setColor(color);
+            g.setColor(GameTheme.contrastColor(color));
             FontMetrics fm = g.getFontMetrics();
             g.drawString(text, x - fm.stringWidth(text) / 2, y + (fm.getAscent() - fm.getDescent()) / 2);
         }
@@ -437,18 +437,18 @@ public final class GameResultsDialog {
                     Graphics2D g = (Graphics2D) graphics.create();
                     GameTheme.configure(g);
                     int w = getWidth(), h = getHeight();
-                    Color base = primary ? new Color(0xF3CE78) : new Color(0x234365);
+                    Color base = primary ? GameTheme.actionColor(new Color(0xF3CE78)) : GameTheme.darkSurface(new Color(0x234365));
                     if (getModel().isPressed()) base = GameTheme.shade(base, .84);
                     else if (getModel().isRollover()) base = GameTheme.shade(base, 1.12);
-                    g.setColor(base);
+                    g.setColor(GameTheme.contrastColor(base));
                     g.fillRoundRect(0, 0, w - 1, h - 1, 12, 12);
-                    g.setColor(primary ? GameTheme.NAVY : Color.WHITE);
+                    g.setColor(GameTheme.contrastColor(primary ? GameTheme.NAVY : Color.WHITE));
                     g.setFont(getFont());
                     FontMetrics fm = g.getFontMetrics();
                     g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
                             (h + fm.getAscent() - fm.getDescent()) / 2);
                     if (hasFocus()) {
-                        g.setColor(primary ? INK : Color.WHITE);
+                        g.setColor(GameTheme.contrastColor(primary ? INK : Color.WHITE));
                         g.drawRoundRect(3, 3, w - 7, h - 7, 9, 9);
                     }
                     g.dispose();

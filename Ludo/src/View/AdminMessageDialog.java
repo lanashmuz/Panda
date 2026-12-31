@@ -78,7 +78,7 @@ public final class AdminMessageDialog {
         JPanel questionPanel = new JPanel(new BorderLayout(0, 7));
         questionPanel.setBackground(FIELD);
         questionPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(GameTheme.BORDER, 1, true),
+                GameTheme.lineBorder(GameTheme.BORDER, 1, true),
                 BorderFactory.createEmptyBorder(12, 13, 11, 13)));
         questionPanel.add(label("QUESTION " + questionId, 12, Font.BOLD, GameTheme.NAVY),
                 BorderLayout.NORTH);
@@ -164,7 +164,7 @@ public final class AdminMessageDialog {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
                 int w = getWidth(), h = getHeight();
-                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(GameTheme.NAVY), w, h, GameTheme.contrastColor(GameTheme.NAVY_LIGHT)));
                 g.fillRoundRect(0, 0, w, h, 18, 18);
                 g.clip(new RoundRectangle2D.Double(0, 0, w, h, 18, 18));
                 g.setColor(GameTheme.displayColor(accent));
@@ -267,7 +267,7 @@ public final class AdminMessageDialog {
             g.fillRoundRect(2, 4, w - 4, h - 4, 18, 18);
             g.setColor(Color.WHITE);
             g.fillRoundRect(0, 0, w - 3, h - 4, 18, 18);
-            g.setColor(GameTheme.BORDER);
+            g.setColor(GameTheme.contrastColor(GameTheme.BORDER));
             g.drawRoundRect(0, 0, w - 4, h - 5, 18, 18);
             g.dispose();
         }
@@ -297,12 +297,12 @@ public final class AdminMessageDialog {
             Color fill = base == null ? FIELD : GameTheme.displayColor(base);
             if (getModel().isPressed()) fill = GameTheme.shade(fill, .85);
             else if (getModel().isRollover()) fill = GameTheme.shade(fill, .95);
-            g.setColor(base == null ? GameTheme.BORDER : GameTheme.shade(GameTheme.displayColor(base), .75));
+            g.setColor(GameTheme.contrastColor(base == null ? GameTheme.BORDER : GameTheme.shade(GameTheme.displayColor(base), .75)));
             g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
-            g.setColor(fill);
+            g.setColor(GameTheme.contrastColor(fill));
             g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
             if (base == null) {
-                g.setColor(GameTheme.BORDER);
+                g.setColor(GameTheme.contrastColor(GameTheme.BORDER));
                 g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
             }
             g.setFont(getFont());

@@ -446,7 +446,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             int boardSize = gridSize * cellSize;
             // The navy playing surface is visible between raised tiles.
             // Its extent is exactly the same grid used for mouse hit testing.
-            g2.setColor(new Color(0x10263F));
+            g2.setColor(GameTheme.contrastColor(new Color(0x10263F)));
             g2.fillRoundRect(0, 0, boardSize, boardSize, Math.max(6, cellSize / 2), Math.max(6, cellSize / 2));
             g2.setFont(new Font(
                     Font.DIALOG,
@@ -524,7 +524,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         float stroke = Math.max(1.5f, size * (target ? .09f : .055f));
         g.setStroke(new BasicStroke(stroke + Math.max(1f, size * .045f),
                 BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(GameTheme.NAVY);
+        g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
         g.drawRoundRect(x, y, width, width, radius, radius);
         g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.setColor(accent);
@@ -536,7 +536,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             Polygon diamond = new Polygon(
                     new int[] { cx, cx + r, cx, cx - r },
                     new int[] { cy - r, cy, cy + r, cy }, 4);
-            g.setColor(GameTheme.NAVY);
+            g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
             g.fillPolygon(diamond);
             g.setColor(PREVIEW_TARGET);
             g.setStroke(new BasicStroke(Math.max(1f, size / 26f)));
@@ -576,7 +576,9 @@ public class BoardPanel extends JPanel implements GameObserver {
         }
         g2.setFont(GameTheme.font(Font.BOLD, symbol.length() > 1
                 ? Math.max(8, size * .36f) : Math.max(11, size * .46f)));
-        g2.setColor(symbolColor);
+        if (AccessibilitySettings.isHighContrastModeEnabled() && square.getType() != SquareType.START)
+            symbolColor = GameTheme.foregroundOn(background, Color.BLACK);
+        g2.setColor(GameTheme.contrastColor(symbolColor));
         FontMetrics metrics = g2.getFontMetrics();
         int textX = x + (size - metrics.stringWidth(symbol)) / 2;
         int textY = y + (size - metrics.getHeight()) / 2
@@ -594,8 +596,18 @@ public class BoardPanel extends JPanel implements GameObserver {
      * cell's hit area.
      */
     private void drawTile(Graphics2D g, int x, int y, int size, Color color) {
+        if (AccessibilitySettings.isHighContrastModeEnabled() && size >= 9) {
+            g.setColor(GameTheme.contrastColor(color));
+            g.fillRect(x + 1, y + 1, size - 2, size - 2);
+            Graphics2D edge = (Graphics2D) g.create();
+            edge.setColor(Color.BLACK);
+            edge.setStroke(new BasicStroke(2f));
+            edge.drawRect(x + 1, y + 1, size - 3, size - 3);
+            edge.dispose();
+            return;
+        }
         if (size < 9) {
-            g.setColor(color);
+            g.setColor(GameTheme.contrastColor(color));
             g.fillRect(x, y, size, size);
             return;
         }
@@ -646,7 +658,8 @@ public class BoardPanel extends JPanel implements GameObserver {
 
     /** Identical symbols for question tiles and the board legend. */
     static String questionSymbol(SquareType type) {
-        if (!AccessibilitySettings.isColorblindModeEnabled()) return "?";
+        if (!AccessibilitySettings.isColorblindModeEnabled()
+                && !AccessibilitySettings.isHighContrastModeEnabled()) return "?";
         return switch (type) {
             case QUESTION_EASY -> "E?";
             case QUESTION_MEDIUM -> "M?";
@@ -685,8 +698,8 @@ public class BoardPanel extends JPanel implements GameObserver {
                     x + size, y + size, GameTheme.shade(colorBase, .84)));
             g2.fillRoundRect(x + pad, y + pad, size - 2 * pad, size - 3 * pad, radius, radius);
             // Colored name strip, then four independent recessed sockets.
-            g2.setColor(GameTheme.playerLabelColor(color,
-                    "Yellow".equals(color) ? GameTheme.NAVY : Color.WHITE));
+            g2.setColor(GameTheme.contrastColor(GameTheme.playerLabelColor(color,
+                    "Yellow".equals(color) ? GameTheme.NAVY : Color.WHITE)));
             boolean symbols = PlayerColorMarker.enabled();
             fitCastleLabel(g2, castleName(color), x + size / 2 + (symbols ? cellSize / 3 : 0),
                     y + (int) (cellSize * .82), size - cellSize - (symbols ? cellSize : 0),
@@ -788,7 +801,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         g2.setPaint(new GradientPaint(low, low, mix(color, Color.WHITE, .10),
                 high, high, GameTheme.shade(color, .82)));
         g2.fillPolygon(triangle);
-        g2.setColor(new Color(0x10263F));
+        g2.setColor(GameTheme.contrastColor(new Color(0x10263F)));
         g2.setStroke(new BasicStroke(Math.max(1f, cellSize / 20f)));
         g2.drawPolygon(triangle);
         g2.setStroke(new BasicStroke(1f));

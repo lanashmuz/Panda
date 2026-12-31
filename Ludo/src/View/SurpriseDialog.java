@@ -94,7 +94,7 @@ public final class SurpriseDialog extends JDialog {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
                 int w = getWidth(), h = getHeight();
-                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(GameTheme.NAVY), w, h, GameTheme.contrastColor(GameTheme.NAVY_LIGHT)));
                 g.fillRoundRect(0, 0, w, h, 16, 16);
                 g.clip(new RoundRectangle2D.Double(0, 0, w, h, 16, 16));
                 for (int i = 0; i < GameTheme.PLAYER_COLORS.size(); i++) {
@@ -287,7 +287,7 @@ public final class SurpriseDialog extends JDialog {
             GameTheme.configure(g);
             g.translate(offsetX(), offsetY());
             g.scale(scale(), scale());
-            g.setPaint(new GradientPaint(0, 0, NAVY, W, H, MIDNIGHT));
+            g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(NAVY), W, H, MIDNIGHT));
             g.fillRoundRect(0, 0, W, H, 24, 24);
             g.setColor(new Color(0x506786));
             g.drawRoundRect(0, 0, W-1, H-1, 24, 24);

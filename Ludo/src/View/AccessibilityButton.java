@@ -36,8 +36,8 @@ final class AccessibilityButton extends JButton {
         }
         g.translate((getWidth() - size) / 2.0, (getHeight() - size) / 2.0);
         g.scale(size / 36.0, size / 36.0);
-        g.setColor(getModel().isPressed() || getModel().isRollover()
-                ? GameTheme.NAVY_LIGHT : GameTheme.NAVY);
+        g.setColor(GameTheme.contrastColor(getModel().isPressed() || getModel().isRollover()
+                ? GameTheme.NAVY_LIGHT : GameTheme.NAVY));
         g.fillOval(2, 2, 32, 32);
         g.setColor(GameTheme.GOLD);
         g.setStroke(new BasicStroke(hasFocus() ? 3f : 1.8f));

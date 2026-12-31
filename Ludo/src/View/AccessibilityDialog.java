@@ -28,7 +28,7 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 
-/** Edits saved preferences; gameplay rendering is connected in a later step. */
+/** Edits saved accessibility preferences and previews text size. */
 public final class AccessibilityDialog extends JDialog {
     private static final long serialVersionUID = 1L;
     private static final Color CARD = new Color(0x1F395B);
@@ -105,15 +105,15 @@ public final class AccessibilityDialog extends JDialog {
         previewLabel.setForeground(MUTED);
         previewLabel.setFont(GameTheme.font(Font.BOLD, 12));
         previewCard.add(previewLabel, BorderLayout.NORTH);
-        preview.setForeground(GameTheme.GOLD);
+        preview.setForeground(GameTheme.actionColor(GameTheme.GOLD));
         preview.setPreferredSize(new Dimension(400, 34));
         previewCard.add(preview, BorderLayout.CENTER);
         updatePreview();
         options.add(previewCard);
 
-        // Temporary status: preferences are stored, but gameplay effects are not connected.
+        // Explain which settings currently affect gameplay.
         options.add(Box.createVerticalStrut(9));
-        JLabel note = new JLabel("Colorblind mode applies after Done. Other game effects are pending.");
+        JLabel note = new JLabel("Colorblind and high contrast apply after Done. Text size and motion effects are pending.");
         note.setFont(GameTheme.font(Font.PLAIN, 11));
         note.setForeground(MUTED);
         note.setAlignmentX(LEFT_ALIGNMENT);
@@ -184,7 +184,7 @@ public final class AccessibilityDialog extends JDialog {
     }
 
     private static void drawButtonBorder(Graphics2D g, AbstractButton button, int w, int h) {
-        g.setColor(button.hasFocus() ? GameTheme.GOLD : OUTLINE);
+        g.setColor(button.hasFocus() ? GameTheme.focusColor(GameTheme.GOLD) : GameTheme.darkBorder(OUTLINE));
         g.setStroke(new BasicStroke(button.hasFocus() ? 2f : 1f));
         g.drawRoundRect(1, 1, w - 3, h - 3, 12, 12);
     }
@@ -209,7 +209,7 @@ public final class AccessibilityDialog extends JDialog {
             int w = getWidth();
             int h = getHeight();
 
-            g.setColor(getModel().isPressed() || getModel().isRollover() ? HOVER : CARD);
+            g.setColor(GameTheme.darkSurface(getModel().isPressed() || getModel().isRollover() ? HOVER : CARD));
             g.fillRoundRect(1, 1, w - 2, h - 2, 12, 12);
             drawButtonBorder(g, this, w, h);
             g.setFont(getFont());
@@ -222,11 +222,12 @@ public final class AccessibilityDialog extends JDialog {
             int x = w - pillW - 13;
             int y = (h - pillH) / 2;
             boolean on = isSelected();
-            g.setColor(on ? new Color(0x1871D1) : new Color(0x344A64));
+            Color pill = on ? GameTheme.focusColor(new Color(0x1871D1)) : GameTheme.darkSurface(new Color(0x344A64));
+            g.setColor(pill);
             g.fillRoundRect(x, y, pillW, pillH, pillH, pillH);
-            g.setColor(on ? new Color(0x65B1FF) : OUTLINE);
+            g.setColor(on ? GameTheme.focusColor(new Color(0x65B1FF)) : GameTheme.darkBorder(OUTLINE));
             g.drawRoundRect(x, y, pillW - 1, pillH - 1, pillH, pillH);
-            g.setColor(Color.WHITE);
+            g.setColor(GameTheme.highContrast() ? GameTheme.foregroundOn(pill, Color.WHITE) : Color.WHITE);
             g.fillOval(on ? x + pillW - 24 : x + 4, y + 4, 20, 20);
             g.setFont(GameTheme.font(Font.BOLD, 11));
             FontMetrics labelMetrics = g.getFontMetrics();
@@ -254,18 +255,18 @@ public final class AccessibilityDialog extends JDialog {
             GameTheme.configure(g);
             int w = getWidth();
             int h = getHeight();
-            g.setColor(isSelected() ? GameTheme.GOLD
-                    : getModel().isRollover() ? HOVER : CARD);
+            g.setColor(isSelected() ? GameTheme.actionColor(GameTheme.GOLD)
+                    : GameTheme.darkSurface(getModel().isRollover() ? HOVER : CARD));
             g.fillRoundRect(1, 1, w - 2, h - 2, 12, 12);
-            g.setColor(isSelected() ? GameTheme.GOLD : OUTLINE);
+            g.setColor(isSelected() ? GameTheme.actionColor(GameTheme.GOLD) : GameTheme.darkBorder(OUTLINE));
             g.drawRoundRect(1, 1, w - 3, h - 3, 12, 12);
             if (hasFocus()) {
-                g.setColor(isSelected() ? GameTheme.NAVY : Color.WHITE);
+                g.setColor(GameTheme.contrastColor(isSelected() ? GameTheme.NAVY : Color.WHITE));
                 g.setStroke(new BasicStroke(2f));
                 g.drawRoundRect(4, 4, w - 9, h - 9, 8, 8);
             }
             g.setFont(getFont());
-            g.setColor(isSelected() ? GameTheme.NAVY : Color.WHITE);
+            g.setColor(GameTheme.contrastColor(isSelected() ? GameTheme.NAVY : Color.WHITE));
             FontMetrics fm = g.getFontMetrics();
             g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
                     (h + fm.getAscent() - fm.getDescent()) / 2);
@@ -291,16 +292,16 @@ public final class AccessibilityDialog extends JDialog {
             GameTheme.configure(g);
             int w = getWidth();
             int h = getHeight();
-            Color background = primary ? new Color(0x206BC4) : CARD;
+            Color background = primary ? GameTheme.actionColor(new Color(0x206BC4)) : GameTheme.darkSurface(CARD);
             if (getModel().isPressed()) {
                 background = background.darker();
             } else if (getModel().isRollover()) {
                 background = background.brighter();
             }
-            g.setColor(background);
+            g.setColor(GameTheme.contrastColor(background));
             g.fillRoundRect(1, 1, w - 2, h - 2, 12, 12);
             drawButtonBorder(g, this, w, h);
-            g.setColor(Color.WHITE);
+            g.setColor(GameTheme.highContrast() ? GameTheme.foregroundOn(background, Color.WHITE) : Color.WHITE);
             g.setFont(getFont());
             FontMetrics fm = g.getFontMetrics();
             g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
@@ -321,9 +322,9 @@ public final class AccessibilityDialog extends JDialog {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
-            g.setColor(new Color(0x10243E));
+            g.setColor(GameTheme.darkSurface(new Color(0x10243E)));
             g.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-            g.setColor(OUTLINE);
+            g.setColor(GameTheme.darkBorder(OUTLINE));
             g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
             g.dispose();
         }

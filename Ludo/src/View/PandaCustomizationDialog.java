@@ -247,7 +247,7 @@ public final class PandaCustomizationDialog {
 
     private static void drawCentered(Graphics2D g, String text, int x, int y, int size, Color color) {
         g.setFont(GameTheme.font(Font.BOLD, size));
-        g.setColor(color);
+        g.setColor(GameTheme.contrastColor(color));
         g.drawString(text, x-g.getFontMetrics().stringWidth(text)/2, y);
     }
 }

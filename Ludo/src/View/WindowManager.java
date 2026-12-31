@@ -20,6 +20,7 @@ public final class WindowManager {
 
     public static void showMaximized(JFrame frame) {
         prepare(frame);
+        GameTheme.refreshColors(frame.getRootPane());
         frame.setVisible(true);
     
         javax.swing.Timer check = new javax.swing.Timer(500, event -> {
@@ -42,6 +43,7 @@ public final class WindowManager {
     
         next.setExtendedState(JFrame.NORMAL);
         next.setBounds(bounds);
+        GameTheme.refreshColors(next.getRootPane());
         next.setVisible(true);
     
         javax.swing.SwingUtilities.invokeLater(() -> {

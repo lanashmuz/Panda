@@ -75,13 +75,13 @@ public final class HowToPlayDialog {
                     @Override protected void paintComponent(Graphics graphics) {
                         Graphics2D g = (Graphics2D) graphics.create();
                         GameTheme.configure(g);
-                        g.setColor(isSelected() ? GOLD : getModel().isRollover() ? new Color(0x34516F) : new Color(0x203955));
+                        g.setColor(isSelected() ? GameTheme.actionColor(GOLD) : GameTheme.darkSurface(getModel().isRollover() ? new Color(0x34516F) : new Color(0x203955)));
                         g.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                        g.setColor(isSelected() ? DARK : WHITE);
+                        g.setColor(GameTheme.contrastColor(isSelected() ? DARK : WHITE));
                         g.setFont(GameTheme.font(Font.BOLD, 14));
                         g.drawString(getText(), 13, (getHeight()+g.getFontMetrics().getAscent()-g.getFontMetrics().getDescent())/2);
                         if (hasFocus()) {
-                            g.setColor(isSelected() ? NAVY : GOLD);
+                            g.setColor(GameTheme.contrastColor(isSelected() ? NAVY : GOLD));
                             g.drawRoundRect(1, 1, getWidth()-3, getHeight()-3, 12, 12);
                         }
                         g.dispose();
@@ -200,7 +200,7 @@ public final class HowToPlayDialog {
                 int left=castleEnd+30+i*(w-castleEnd-104)/5;
                 g.setColor(i==4 ? GOLD : new Color(0xDCE9F5));
                 g.fillRoundRect(left,h/2-22,38,44,9,9);
-                g.setColor(NAVY);
+                g.setColor(GameTheme.contrastColor(NAVY));
                 centered(g, i==4 ? "HOME" : Integer.toString(i+1), left+19,h/2+4, i==4?9:12,NAVY);
             }
             arrow(g,castleEnd+5,h/2,castleEnd+28,h/2);
@@ -518,7 +518,7 @@ public final class HowToPlayDialog {
                 Color fill=i==3&&scenario==Scenario.SAFE?GOLD
                         :i==3&&attempted&&scenario==Scenario.BLOCK?GameTheme.displayColor(new Color(0xF4B7BE))
                         :attempted&&i>0&&i<=3?new Color(0xB7E5F4):new Color(0xDCE5EF);
-                g.setColor(fill);g.fillRoundRect(x+i*cell,y,cell-5,cell-5,8,8);
+                g.setColor(GameTheme.contrastColor(fill));g.fillRoundRect(x+i*cell,y,cell-5,cell-5,8,8);
                 if(i==3&&scenario==Scenario.SAFE)centered(g,"★",x+i*cell+cell/2,y+cell-8,15,NAVY);
             }
             // The castle occupies a separate, fixed area, never a path square.
@@ -798,7 +798,7 @@ public final class HowToPlayDialog {
         JPanel p=new JPanel(){
             @Override protected void paintComponent(Graphics graphics){
                 Graphics2D g=(Graphics2D)graphics.create();GameTheme.configure(g);
-                g.setColor(NAVY);g.fillRoundRect(0,0,getWidth(),getHeight(),18,18);
+                g.setColor(GameTheme.contrastColor(NAVY));g.fillRoundRect(0,0,getWidth(),getHeight(),18,18);
                 painter.paint(g,getWidth(),getHeight());g.dispose();
             }
         };
@@ -806,7 +806,7 @@ public final class HowToPlayDialog {
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));p.setAlignmentX(Component.LEFT_ALIGNMENT);return p;
     }
     private static void centered(Graphics2D g,String s,int x,int y,int size,Color color){
-        g.setFont(GameTheme.font(Font.BOLD,size));g.setColor(color);
+        g.setFont(GameTheme.font(Font.BOLD,size));g.setColor(GameTheme.contrastColor(color));
         g.drawString(s,x-g.getFontMetrics().stringWidth(s)/2,y);
     }
     private static void arrow(Graphics2D g,int x,int y,int x2,int y2){
@@ -870,14 +870,16 @@ public final class HowToPlayDialog {
                 g.setColor(GameTheme.displayColor(base));g.fillRoundRect(0,0,getWidth(),getHeight(),10,10);
                 g.setColor(GameTheme.displayColor(outline));g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,10,10);
                 String displayText = getText();
-                if (AccessibilitySettings.isColorblindModeEnabled()) {
+                boolean showFeedbackMarkers = AccessibilitySettings.isColorblindModeEnabled()
+                        || AccessibilitySettings.isHighContrastModeEnabled();
+                if (showFeedbackMarkers) {
                     if ("correct".equals(result)) displayText = "✓ " + displayText;
                     else if ("incorrect".equals(result)) displayText = "× " + displayText;
                     else if (isSelected() && isEnabled()) displayText = "✓ " + displayText;
                 }
                 int textSize = 13;
                 g.setFont(GameTheme.font(Font.BOLD, textSize));
-                while (AccessibilitySettings.isColorblindModeEnabled() && g.getFontMetrics().stringWidth(displayText) > getWidth()-10 && textSize > 10) {
+                while (showFeedbackMarkers && g.getFontMetrics().stringWidth(displayText) > getWidth()-10 && textSize > 10) {
                     g.setFont(GameTheme.font(Font.BOLD, --textSize));
                 }
                 FontMetrics metrics = g.getFontMetrics();

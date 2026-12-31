@@ -1,6 +1,10 @@
 package View;
 
 import java.awt.Window;
+import java.awt.GraphicsEnvironment;
+import java.awt.Toolkit;
+import java.awt.AWTEvent;
+import java.awt.event.WindowEvent;
 import java.util.Objects;
 import java.util.prefs.Preferences;
 import javax.swing.RootPaneContainer;
@@ -19,6 +23,21 @@ public final class AccessibilitySettings {
     private static final Preferences PREFS =
             Preferences.userNodeForPackage(AccessibilitySettings.class).node("accessibility");
     private static volatile boolean colorblindMode = PREFS.getBoolean("colorblindFriendly", false);
+    private static volatile boolean highContrastMode = PREFS.getBoolean("highContrast", false);
+
+    static {
+        // Apply persisted preferences to windows created after a mode change.
+        if (!GraphicsEnvironment.isHeadless()) {
+            Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
+                if (event instanceof WindowEvent e && e.getID() == WindowEvent.WINDOW_OPENED
+                        && e.getWindow() instanceof RootPaneContainer root
+                        && highContrastMode) {
+                    GameTheme.refreshColors(root.getRootPane());
+                    root.getRootPane().repaint();
+                }
+            }, AWTEvent.WINDOW_EVENT_MASK);
+        }
+    }
 
     private final boolean colorblindFriendly;
     private final boolean highContrast;
@@ -36,6 +55,7 @@ public final class AccessibilitySettings {
     public boolean isColorblindFriendly() { return colorblindFriendly; }
     public static boolean isColorblindModeEnabled() { return colorblindMode; }
     public boolean isHighContrast() { return highContrast; }
+    public static boolean isHighContrastModeEnabled() { return highContrastMode; }
     public boolean isReducedMotion() { return reducedMotion; }
     public TextSize getTextSize() { return textSize; }
 
@@ -58,14 +78,16 @@ public final class AccessibilitySettings {
         PREFS.putBoolean("reducedMotion", reducedMotion);
         PREFS.put("textSize", textSize.name());
         PREFS.flush();
-        boolean changed = colorblindMode != colorblindFriendly;
+        boolean changed = colorblindMode != colorblindFriendly || highContrastMode != highContrast;
         colorblindMode = colorblindFriendly;
+        highContrastMode = highContrast;
         if (changed) {
             SwingUtilities.invokeLater(() -> {
                 for (Window window : Window.getWindows()) {
                     if (window.isDisplayable() && window instanceof RootPaneContainer root) {
                         GameTheme.refreshColors(root.getRootPane());
-                        root.getRootPane().putClientProperty(GameTheme.PALETTE_PROPERTY, colorblindMode);
+                        root.getRootPane().putClientProperty(GameTheme.PALETTE_PROPERTY,
+                                (colorblindMode ? 1 : 0) | (highContrastMode ? 2 : 0));
                         root.getRootPane().revalidate();
                         root.getRootPane().repaint();
                     }

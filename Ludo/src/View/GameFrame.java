@@ -111,7 +111,7 @@ public class GameFrame extends JFrame {
                     JPanel legendCard = new JPanel(new BorderLayout(0, 5));
                     legendCard.setBackground(Color.WHITE);
                     legendCard.setBorder(BorderFactory.createCompoundBorder(
-                            BorderFactory.createLineBorder(GameTheme.BORDER),
+                            GameTheme.lineBorder(GameTheme.BORDER),
                             BorderFactory.createEmptyBorder(7, 10, 7, 10)));
                     JLabel title = new JLabel("BOARD LEGEND");
                     title.setFont(GameTheme.font(Font.BOLD, 14));
@@ -201,13 +201,13 @@ public class GameFrame extends JFrame {
             GameTheme.configure(g);
 
             g.setPaint(new GradientPaint(
-                    0, 0, environment.backgroundTop,
-                    getWidth(), getHeight(), environment.backgroundBottom));
+                    0, 0, GameTheme.darkSurface(environment.backgroundTop),
+                    getWidth(), getHeight(), GameTheme.darkSurface(environment.backgroundBottom)));
 
             g.fillRect(0, 0, getWidth(), getHeight());
 
-            EnvironmentBackground.draw(
-                    g, environment, getWidth(), getHeight());
+            if (!GameTheme.highContrast())
+                EnvironmentBackground.draw(g, environment, getWidth(), getHeight());
 
             g.dispose();
         }
@@ -247,12 +247,12 @@ public class GameFrame extends JFrame {
                     GameTheme.configure(g);
                     g.setColor(GameTheme.displayColor(tint));
                     g.fillRoundRect(x, y, 21, 21, 5, 5);
-                    g.setColor(GameTheme.BORDER);
+                    g.setColor(GameTheme.contrastColor(GameTheme.BORDER));
                     g.drawRoundRect(x, y, 20, 20, 5, 5);
                     String symbol = squareType.isQuestionSquare()
                             ? BoardPanel.questionSymbol(squareType) : normalSymbol;
                     g.setFont(GameTheme.font(Font.BOLD, symbol.length() > 1 ? 10 : 13));
-                    g.setColor(GameTheme.TEXT);
+                    g.setColor(GameTheme.contrastColor(GameTheme.TEXT));
                     FontMetrics fm = g.getFontMetrics();
                     g.drawString(symbol, x + (21 - fm.stringWidth(symbol)) / 2,
                             y + (21 + fm.getAscent() - fm.getDescent()) / 2);
@@ -386,7 +386,7 @@ public class GameFrame extends JFrame {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             int w = getWidth();
-            g.setColor(GameTheme.NAVY);
+            g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
             g.fillRoundRect(0, 0, w, 56, 16, 16);
             g.fillRect(0, 30, w, 26);
             g.setColor(Color.WHITE);

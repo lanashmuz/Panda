@@ -31,6 +31,12 @@ public final class GameTheme {
     private static final java.util.List<Color> ACCESSIBLE_PLAYER_COLORS = java.util.List.of(
             new Color(0xD55E00), new Color(0x0072B2),
             new Color(0x009E73), new Color(0xF0E442));
+    private static final java.util.List<Color> HIGH_CONTRAST_PLAYER_COLORS = java.util.List.of(
+            new Color(0xFF7180), new Color(0x68B5FF),
+            new Color(0x52E38B), new Color(0xFFE85B));
+    private static final java.util.List<Color> COMBINED_PLAYER_COLORS = java.util.List.of(
+            new Color(0xFF9D45), new Color(0x68B5FF),
+            new Color(0x4EE9BC), new Color(0xFFF176));
     private static final java.util.List<String> PLAYER_NAMES =
             java.util.List.of("Red", "Blue", "Green", "Yellow");
 
@@ -75,16 +81,109 @@ public final class GameTheme {
             Map.entry(new Color(0xE89BA6), new Color(0xD55E00)),
             Map.entry(new Color(0xE4EEFD), new Color(0xE1EFF8)));
 
-    static final String PALETTE_PROPERTY = "panda.theme.colorblind";
+    // Neutral colors only: preserve all player identities, question and status accents.
+    private static final Map<Color, Color> CONTRAST_NEUTRALS = Map.ofEntries(
+            Map.entry(NAVY, Color.BLACK),
+            Map.entry(NAVY_LIGHT, new Color(0x162436)),
+            Map.entry(PRIMARY, new Color(0x102033)),
+            Map.entry(BACKGROUND, Color.WHITE),
+            Map.entry(TEXT, Color.BLACK),
+            Map.entry(MUTED, Color.BLACK),
+            Map.entry(BORDER, new Color(0x252525)),
+            Map.entry(new Color(0xE9EFF6), Color.WHITE),
+            Map.entry(new Color(0xF7F9FC), Color.WHITE),
+            Map.entry(new Color(0xF4F7FB), Color.WHITE),
+            Map.entry(new Color(0xF5F8FC), Color.WHITE),
+            Map.entry(new Color(0xF1F5FA), Color.WHITE),
+            Map.entry(new Color(0xECF1F7), Color.WHITE),
+            Map.entry(new Color(0x10294F), Color.BLACK),
+            Map.entry(new Color(0x10263D), Color.BLACK),
+            Map.entry(new Color(0x10263F), Color.BLACK),
+            Map.entry(new Color(0x101F37), Color.BLACK),
+            Map.entry(new Color(0xBCD0E4), Color.WHITE),
+            Map.entry(new Color(0xDFEAF7), Color.WHITE),
+            Map.entry(new Color(0x7599BC), Color.WHITE),
+            Map.entry(new Color(0x1C3859), new Color(0x162436)));
+
+    static final String PALETTE_PROPERTY = "panda.theme.palette";
     private static final String ORIGINAL_FOREGROUND = "panda.theme.foreground";
     private static final String ORIGINAL_BACKGROUND = "panda.theme.background";
 
+    private static final String CONTRAST_FOREGROUND = "panda.contrast.originalForeground";
+    private static final String CONTRAST_BACKGROUND = "panda.contrast.originalBackground";
+    private static final String APPLIED_SUFFIX = ".applied";
+
+    private static final String DARK_FOREGROUND = "panda.theme.darkForeground";
+    private static final String DARK_BACKGROUND = "panda.theme.darkBackground";
+    private static final Color CONTRAST_ACTION = Color.YELLOW;
+    private static final Color CONTRAST_FOCUS = Color.CYAN;
+
     private GameTheme() { }
+
+    static boolean highContrast() {
+        return AccessibilitySettings.isHighContrastModeEnabled();
+    }
+
+    /** Explicit roles keep text on dark cards distinct from text on white input fields. */
+    static Color darkSurface(Color original) {
+        return highContrast() ? Color.BLACK : original;
+    }
+
+    static Color darkText(Color original) {
+        return highContrast() ? Color.WHITE : accentText(original);
+    }
+
+    static Color darkBorder(Color original) {
+        return highContrast() ? Color.WHITE : original;
+    }
+
+    static Color actionColor(Color original) {
+        return highContrast() ? CONTRAST_ACTION : original;
+    }
+
+    static Color focusColor(Color original) {
+        return highContrast() ? CONTRAST_FOCUS : original;
+    }
+
+    static void applyDarkForeground(JComponent component, Color original) {
+        component.putClientProperty(DARK_FOREGROUND, original);
+        component.setForeground(darkText(original));
+    }
+
+    static void applyDarkBackground(JComponent component, Color original) {
+        component.putClientProperty(DARK_BACKGROUND, original);
+        component.setBackground(darkSurface(original));
+    }
+
+    /** Stronger neutral colors without altering player colors or gameplay artwork. */
+    public static Color contrastColor(Color original) {
+        if (original == null || !AccessibilitySettings.isHighContrastModeEnabled()) return original;
+        return CONTRAST_NEUTRALS.getOrDefault(original, original);
+    }
+
+    /** Contrast-aware borders retain their original insets and layout. */
+    static javax.swing.border.Border lineBorder(Color color) {
+        return lineBorder(color, 1, false);
+    }
+
+    static javax.swing.border.Border lineBorder(Color color, int thickness, boolean rounded) {
+        return new javax.swing.border.LineBorder(color, thickness, rounded) {
+            @Override
+            public void paintBorder(Component c, java.awt.Graphics g, int x, int y, int w, int h) {
+                // Keep the reported border insets unchanged across mode switches.
+                new javax.swing.border.LineBorder(contrastColor(color), thickness, rounded)
+                        .paintBorder(c, g, x, y, w, h);
+            }
+        };
+    }
 
     private static int playerColorIndex(Color color) {
         if (color == null) return -1;
         int index = PLAYER_COLORS.indexOf(color);
-        return index >= 0 ? index : ACCESSIBLE_PLAYER_COLORS.indexOf(color);
+        if (index < 0) index = ACCESSIBLE_PLAYER_COLORS.indexOf(color);
+        if (index < 0) index = HIGH_CONTRAST_PLAYER_COLORS.indexOf(color);
+        if (index < 0) index = COMBINED_PLAYER_COLORS.indexOf(color);
+        return index;
     }
 
     /** Canonical color for a player name; independent of accessibility mode. */
@@ -110,21 +209,25 @@ public final class GameTheme {
         boolean accessible = AccessibilitySettings.isColorblindModeEnabled();
         int index = playerColorIndex(original);
         if (index >= 0) {
+            if (highContrast()) {
+                return (accessible ? COMBINED_PLAYER_COLORS : HIGH_CONTRAST_PLAYER_COLORS).get(index);
+            }
             return (accessible ? ACCESSIBLE_PLAYER_COLORS : PLAYER_COLORS).get(index);
         }
-        return accessible ? ACCESSIBLE_SHADES.getOrDefault(original, original) : original;
+        return contrastColor(accessible ? ACCESSIBLE_SHADES.getOrDefault(original, original) : original);
     }
 
     /** Darker accent text on light surfaces; original appearance in normal mode. */
     static Color accentText(Color original) {
         Color color = displayColor(original);
-        return AccessibilitySettings.isColorblindModeEnabled() && playerColorIndex(original) >= 0
-                ? shade(color, .65) : color;
+        return (AccessibilitySettings.isColorblindModeEnabled() || AccessibilitySettings.isHighContrastModeEnabled())
+                && playerColorIndex(original) >= 0
+                ? shade(color, highContrast() ? .48 : .65) : color;
     }
 
     /** Readable text on a colored surface, including hovered and pressed buttons. */
     static Color foregroundOn(Color background, Color normal) {
-        if (!AccessibilitySettings.isColorblindModeEnabled()) return normal;
+        if (!AccessibilitySettings.isColorblindModeEnabled() && !AccessibilitySettings.isHighContrastModeEnabled()) return normal;
         double luminance = .2126 * linear(background.getRed())
                 + .7152 * linear(background.getGreen()) + .0722 * linear(background.getBlue());
         return luminance > .179 ? Color.BLACK : Color.WHITE;
@@ -153,13 +256,42 @@ public final class GameTheme {
 
     static void refreshColors(Component component) {
         if (component instanceof JComponent c) {
-            if (c.getClientProperty(ORIGINAL_FOREGROUND) instanceof Color original)
+            if (c.getClientProperty(DARK_FOREGROUND) instanceof Color original)
+                c.setForeground(darkText(original));
+            else if (c.getClientProperty(ORIGINAL_FOREGROUND) instanceof Color original)
                 c.setForeground(accentText(original));
-            if (c.getClientProperty(ORIGINAL_BACKGROUND) instanceof Color original)
+            else refreshNeutral(c, true);
+            if (c.getClientProperty(DARK_BACKGROUND) instanceof Color original)
+                c.setBackground(darkSurface(original));
+            else if (c.getClientProperty(ORIGINAL_BACKGROUND) instanceof Color original)
                 c.setBackground(displayColor(original));
+            else refreshNeutral(c, false);
         }
         if (component instanceof Container container)
             for (Component child : container.getComponents()) refreshColors(child);
+    }
+
+    // Ordinary Swing components may not use the explicit color bindings above.
+    // Remember only colors that actually change, so disabling the mode restores them.
+    private static void refreshNeutral(JComponent c, boolean foreground) {
+        String key = foreground ? CONTRAST_FOREGROUND : CONTRAST_BACKGROUND;
+        Color current = foreground ? c.getForeground() : c.getBackground();
+        // A component may have changed its own color between refreshes.
+        Color original = c.getClientProperty(key) instanceof Color saved
+                && java.util.Objects.equals(current, c.getClientProperty(key + APPLIED_SUFFIX))
+                ? saved : current;
+        Color resolved = contrastColor(original);
+        if (AccessibilitySettings.isHighContrastModeEnabled() && !java.util.Objects.equals(original, resolved)) {
+            c.putClientProperty(key, original);
+            c.putClientProperty(key + APPLIED_SUFFIX, resolved);
+        } else {
+            c.putClientProperty(key, null);
+            c.putClientProperty(key + APPLIED_SUFFIX, null);
+        }
+        if (!java.util.Objects.equals(current, resolved)) {
+            if (foreground) c.setForeground(resolved);
+            else c.setBackground(resolved);
+        }
     }
 
     public static Font font(int style, float size) {
