@@ -8,6 +8,7 @@ import Model.Question;
 import Model.QuestionService;
 import View.QuestionDialog;
 import Model.Square;
+import View.RiskChoiceDialog;
 
 /**
  * Coordinates question presentation, answer validation, and movement feedback.
@@ -52,7 +53,20 @@ public class QuestionController {
 
 		Question question = questionService.getRandomQuestion(difficulty);
 
-		QuestionDialog dialog = new QuestionDialog(owner, question, playerName);
+		// Let the player choose the risk multiplier
+		// before revealing the question.
+		int multiplier = RiskChoiceDialog.choose(
+		        owner,
+		        playerName,
+		        question.getDifficulty(),
+		        questionService.baseSteps(question));
+
+		// Display the question with the selected risk multiplier.
+		QuestionDialog dialog = new QuestionDialog(
+		        owner,
+		        question,
+		        playerName,
+		        multiplier);
 
 		dialog.setOnAnswerSelected(index -> dialog.showAnswerFeedback(
 				question.isCorrectAnswer(index),
@@ -68,8 +82,11 @@ public class QuestionController {
 						"Question closed without an answer.");
 			}
 
+			// Apply the selected multiplier to the answer movement.
 			return questionService.calculateMovementSteps(
-					question, selectedIndex);
+			        question,
+			        selectedIndex,
+			        multiplier);
 
 		} finally {
 			dialog.dispose();
