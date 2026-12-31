@@ -196,7 +196,7 @@ public final class QuestionFormDialog {
                 if (correctAnswerBox.getSelectedIndex() == -1
                         || difficultyBox.getSelectedIndex() == -1) {
                     errorLabel.setText("Please select a correct answer and difficulty.");
-                    errorLabel.setBackground(ERROR_FILL);
+                    GameTheme.applyBackground(errorLabel, ERROR_FILL);
                     errorLabel.setOpaque(true);
                     errorLabel.setVisible(true);
                     errorLabel.repaint();
@@ -229,9 +229,9 @@ public final class QuestionFormDialog {
             int selected = correctAnswerBox.getSelectedIndex();
             for (int i = 0; i < optionFields.length; i++) {
                 boolean correct = i == selected;
-                optionFields[i].setBackground(correct ? CORRECT_FILL : FIELD);
+                GameTheme.applyBackground(optionFields[i], correct ? CORRECT_FILL : FIELD);
                 optionFields[i].setBorder(fieldBorder(correct ? CORRECT : GameTheme.BORDER));
-                optionLabels[i].setBackground(correct ? CORRECT : SELECTED);
+                GameTheme.applyBackground(optionLabels[i], correct ? CORRECT : SELECTED);
                 optionLabels[i].setForeground(correct ? Color.WHITE : GameTheme.NAVY);
             }
         }
@@ -256,7 +256,7 @@ public final class QuestionFormDialog {
                 g.fillRoundRect(0, 0, w, h, 20, 20);
                 g.clip(new RoundRectangle2D.Double(0, 0, w, h, 20, 20));
                 for (int i = 0; i < 4; i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                     int start = i * w / 4;
                     g.fillRect(start, h - 5, (i + 1) * w / 4 - start, 5);
                 }
@@ -289,7 +289,7 @@ public final class QuestionFormDialog {
     private static JLabel label(String text, int size, int style, Color color) {
         JLabel label = new JLabel(text);
         label.setFont(GameTheme.font(style, size));
-        label.setForeground(color);
+        GameTheme.applyForeground(label, color);
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
         label.putClientProperty("html.disable", Boolean.TRUE);
         return label;
@@ -470,7 +470,7 @@ public final class QuestionFormDialog {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
-            Color fill = primary ? GameTheme.BLUE : Color.WHITE;
+            Color fill = primary ? GameTheme.displayColor(GameTheme.BLUE) : Color.WHITE;
             if (getModel().isPressed()) fill = GameTheme.shade(fill, .86);
             else if (getModel().isRollover()) fill = GameTheme.shade(fill, .95);
             g.setColor(primary ? GameTheme.PRIMARY : GameTheme.BORDER);
@@ -482,7 +482,7 @@ public final class QuestionFormDialog {
                 g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
             }
             if (isFocusOwner()) {
-                g.setColor(primary ? Color.WHITE : GameTheme.BLUE);
+                g.setColor(primary ? Color.WHITE : GameTheme.displayColor(GameTheme.BLUE));
                 g.drawRoundRect(5, 5, w - 11, h - 13, 8, 8);
             }
             g.setFont(getFont());

@@ -90,7 +90,7 @@ public final class AdminMessageDialog {
         JLabel warning = label("This action cannot be undone.", 13, Font.BOLD,
                 new Color(0xA72D3B));
         warning.setOpaque(true);
-        warning.setBackground(new Color(0xFDECEF));
+        GameTheme.applyBackground(warning, new Color(0xFDECEF));
         warning.setBorder(BorderFactory.createEmptyBorder(9, 10, 9, 10));
         footer.add(warning, BorderLayout.NORTH);
 
@@ -167,7 +167,7 @@ public final class AdminMessageDialog {
                 g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, GameTheme.NAVY_LIGHT));
                 g.fillRoundRect(0, 0, w, h, 18, 18);
                 g.clip(new RoundRectangle2D.Double(0, 0, w, h, 18, 18));
-                g.setColor(accent);
+                g.setColor(GameTheme.displayColor(accent));
                 g.fillRect(0, h - 5, w, 5);
                 g.dispose();
             }
@@ -182,7 +182,7 @@ public final class AdminMessageDialog {
     private static JLabel label(String text, int size, int style, Color color) {
         JLabel result = new JLabel(text);
         result.setFont(GameTheme.font(style, size));
-        result.setForeground(color);
+        GameTheme.applyForeground(result, color);
         result.putClientProperty("html.disable", Boolean.TRUE);
         return result;
     }
@@ -230,10 +230,10 @@ public final class AdminMessageDialog {
             GameTheme.configure(g);
             int d = 39;
             int x = (getWidth() - d) / 2, y = (getHeight() - d) / 2;
-            g.setColor(accent);
+            g.setColor(GameTheme.displayColor(accent));
             g.fillOval(x, y, d, d);
             g.setStroke(new BasicStroke(3.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.setColor(Color.WHITE);
+            g.setColor(GameTheme.foregroundOn(GameTheme.displayColor(accent), Color.WHITE));
             int cx = x + d / 2, cy = y + d / 2;
             switch (mark) {
                 case SUCCESS -> {
@@ -294,10 +294,10 @@ public final class AdminMessageDialog {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
-            Color fill = base == null ? FIELD : base;
+            Color fill = base == null ? FIELD : GameTheme.displayColor(base);
             if (getModel().isPressed()) fill = GameTheme.shade(fill, .85);
             else if (getModel().isRollover()) fill = GameTheme.shade(fill, .95);
-            g.setColor(base == null ? GameTheme.BORDER : GameTheme.shade(base, .75));
+            g.setColor(base == null ? GameTheme.BORDER : GameTheme.shade(GameTheme.displayColor(base), .75));
             g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
             g.setColor(fill);
             g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
@@ -306,7 +306,7 @@ public final class AdminMessageDialog {
                 g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
             }
             g.setFont(getFont());
-            g.setColor(getForeground());
+            g.setColor(base == null ? getForeground() : GameTheme.foregroundOn(fill, Color.WHITE));
             FontMetrics fm = g.getFontMetrics();
             g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
                     (h - 4 - fm.getHeight()) / 2 + fm.getAscent());

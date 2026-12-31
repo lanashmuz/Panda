@@ -90,7 +90,7 @@ public final class AdminLoginDialog {
             card.add(fields, BorderLayout.NORTH);
 
             errorLabel.setFont(GameTheme.font(Font.PLAIN, 13));
-            errorLabel.setForeground(ERROR_TEXT);
+            GameTheme.applyForeground(errorLabel, ERROR_TEXT);
             feedback.setOpaque(false);
             feedback.setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 10));
             feedback.add(errorLabel, BorderLayout.CENTER);
@@ -125,7 +125,7 @@ public final class AdminLoginDialog {
                     close.run();
                 } else {
                     errorLabel.setText("Invalid username or password.");
-                    feedback.setBackground(ERROR_BG);
+                    GameTheme.applyBackground(feedback, ERROR_BG);
                     feedback.setOpaque(true);
                     feedback.repaint();
                     passwordField.requestFocusInWindow();
@@ -162,7 +162,7 @@ public final class AdminLoginDialog {
                     g.drawOval(w - 125 - i * 33, -10 - i * 18, 140 + i * 65, 140 + i * 65);
                 }
                 for (int i = 0; i < 4; i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                     int start = i * w / 4;
                     g.fillRect(start, h - 5, (i + 1) * w / 4 - start, 5);
                 }
@@ -219,7 +219,7 @@ public final class AdminLoginDialog {
 
     private static javax.swing.border.Border fieldBorder(boolean focused) {
         return BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(focused ? GameTheme.BLUE : GameTheme.BORDER, 1, true),
+                BorderFactory.createLineBorder(focused ? GameTheme.displayColor(GameTheme.BLUE) : GameTheme.BORDER, 1, true),
                 BorderFactory.createEmptyBorder(8, 12, 8, 12));
     }
 
@@ -282,7 +282,7 @@ public final class AdminLoginDialog {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
-            Color fill = primary ? GameTheme.BLUE : new Color(0xF4F7FB);
+            Color fill = primary ? GameTheme.displayColor(GameTheme.BLUE) : new Color(0xF4F7FB);
             if (!isEnabled()) fill = GameTheme.BORDER;
             else if (getModel().isPressed()) fill = GameTheme.shade(fill, 0.88);
             else if (getModel().isRollover()) fill = GameTheme.shade(fill, 0.95);
@@ -295,7 +295,7 @@ public final class AdminLoginDialog {
                 g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
             }
             if (isFocusOwner()) {
-                g.setColor(primary ? Color.WHITE : GameTheme.BLUE);
+                g.setColor(primary ? Color.WHITE : GameTheme.displayColor(GameTheme.BLUE));
                 g.drawRoundRect(5, 5, w - 11, h - 13, 8, 8);
             }
             g.setColor(isEnabled() ? getForeground() : GameTheme.MUTED);

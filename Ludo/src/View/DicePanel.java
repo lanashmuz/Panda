@@ -24,6 +24,7 @@ public class DicePanel extends JPanel implements GameObserver {
 
         private final JButton rollButton;
         private final JLabel activePlayerLabel;
+        private String activePlayerColor;
         private final JLabel diceResultLabel;
         private final JLabel boostResultLabel;
         private final JLabel boostCaptionLabel;
@@ -66,6 +67,8 @@ public class DicePanel extends JPanel implements GameObserver {
 
                 activePlayerLabel.setForeground(
                                 GameTheme.NAVY);
+                activePlayerLabel.setIcon(PlayerColorMarker.activePlayerIcon(() -> activePlayerColor));
+                activePlayerLabel.setIconTextGap(0);
 
                 diceResultLabel = new JLabel("-", SwingConstants.CENTER);
                 boostResultLabel = new JLabel("-", SwingConstants.CENTER);
@@ -342,9 +345,18 @@ public class DicePanel extends JPanel implements GameObserver {
 
         public void updateActivePlayerDisplay(String playerName) {
 
+                activePlayerColor = null;
+                if (gameController != null && gameController.getTurnManager() != null) {
+                        Player player = gameController.getTurnManager().getActivePlayer();
+                        if (player != null && player.getName().equals(playerName)) {
+                                activePlayerColor = player.getColor();
+                        }
+                }
                 activePlayerLabel.setText(
                                 "Active Player: " + playerName);
                 activePlayerLabel.setToolTipText(playerName);
+                activePlayerLabel.revalidate();
+                activePlayerLabel.repaint();
         }
 
         // Updates the dice panel according to game events.
@@ -355,6 +367,9 @@ public class DicePanel extends JPanel implements GameObserver {
 
                         updateActivePlayerDisplay(
                                         event.getPlayer().getName());
+                        activePlayerColor = event.getPlayer().getColor();
+                        activePlayerLabel.revalidate();
+                        activePlayerLabel.repaint();
 
                 } else if (event.getType() == GameEvent.Type.GAME_ENDED) {
 
@@ -1083,7 +1098,7 @@ public class DicePanel extends JPanel implements GameObserver {
                         Graphics2D g = (Graphics2D) graphics.create();
                         GameTheme.configure(g);
                         int w = getWidth(), h = getHeight();
-                        Color base = isEnabled() ? GameTheme.GREEN : new Color(0xDCE3E9);
+                        Color base = isEnabled() ? GameTheme.displayColor(GameTheme.GREEN) : new Color(0xDCE3E9);
                         if (isEnabled() && getModel().isPressed())
                                 base = GameTheme.shade(base, .84);
                         else if (isEnabled() && getModel().isRollover())
@@ -1093,7 +1108,7 @@ public class DicePanel extends JPanel implements GameObserver {
                         g.setColor(base);
                         g.fillRoundRect(0, 0, w, h - 4, 12, 12);
                         g.setFont(getFont());
-                        g.setColor(isEnabled() ? Color.WHITE : GameTheme.MUTED);
+                        g.setColor(isEnabled() ? GameTheme.foregroundOn(base, Color.WHITE) : GameTheme.MUTED);
                         FontMetrics fm = g.getFontMetrics();
                         String text = getText();
                         g.drawString(text, (w - fm.stringWidth(text)) / 2,

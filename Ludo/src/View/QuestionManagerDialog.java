@@ -145,7 +145,7 @@ public final class QuestionManagerDialog {
                 g.fillRoundRect(0, 0, w, h, 20, 20);
                 g.clip(new RoundRectangle2D.Double(0, 0, w, h, 20, 20));
                 for (int i = 0; i < 4; i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                     int start = i * w / 4;
                     g.fillRect(start, h - 5, (i + 1) * w / 4 - start, 5);
                 }
@@ -198,10 +198,13 @@ public final class QuestionManagerDialog {
         heading.add(identity, BorderLayout.CENTER);
 
         JPanel addArea = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 0, 8));
+                new FlowLayout(FlowLayout.RIGHT, 10, 8));
 
         addArea.setOpaque(false);
         addArea.add(addButton);
+        JButton accessibility = new AccessibilityButton();
+        accessibility.setPreferredSize(new Dimension(36, 36));
+        addArea.add(accessibility);
 
         heading.add(addArea, BorderLayout.EAST);
 
@@ -426,6 +429,17 @@ public final class QuestionManagerDialog {
         });
 
         // ============================
+        // The details pane contains HTML colors, so rebuild it when the palette changes.
+        if (owner instanceof javax.swing.RootPaneContainer window) {
+            window.getRootPane().addPropertyChangeListener(GameTheme.PALETTE_PROPERTY, e -> {
+                Question selected = questionList.getSelectedValue();
+                if (selected != null) {
+                    details.setText(formatQuestion(selected));
+                    details.setCaretPosition(0);
+                }
+            });
+        }
+
         // Search and filtering logic
         // ============================
 
@@ -657,7 +671,7 @@ public final class QuestionManagerDialog {
         JLabel label = new JLabel(text);
 
         label.setFont(font);
-        label.setForeground(color);
+        GameTheme.applyForeground(label, color);
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         label.putClientProperty(
@@ -684,7 +698,7 @@ public final class QuestionManagerDialog {
                 super.paintComponent(graphics);
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
-                g.setColor(accent);
+                g.setColor(GameTheme.displayColor(accent));
                 g.fillRoundRect(12, 13, 5, Math.max(1, getHeight() - 26), 5, 5);
                 g.dispose();
             }
@@ -770,11 +784,11 @@ public final class QuestionManagerDialog {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
-            Color fill = base == null ? Color.WHITE : base;
+            Color fill = base == null ? Color.WHITE : GameTheme.displayColor(base);
             if (!isEnabled()) fill = new Color(0xE1E7EF);
             else if (getModel().isPressed()) fill = GameTheme.shade(fill, .85);
             else if (getModel().isRollover()) fill = GameTheme.shade(fill, .95);
-            g.setColor(isEnabled() && base != null ? GameTheme.shade(base, .78) : BORDER);
+            g.setColor(isEnabled() && base != null ? GameTheme.shade(GameTheme.displayColor(base), .78) : BORDER);
             g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
             g.setColor(fill);
             g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
@@ -783,10 +797,10 @@ public final class QuestionManagerDialog {
                 g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
             }
             if (isFocusOwner()) {
-                g.setColor(base == null ? GameTheme.BLUE : Color.WHITE);
+                g.setColor(base == null ? GameTheme.displayColor(GameTheme.BLUE) : GameTheme.foregroundOn(fill, Color.WHITE));
                 g.drawRoundRect(5, 5, w - 11, h - 13, 8, 8);
             }
-            g.setColor(isEnabled() ? getForeground() : MUTED);
+            g.setColor(isEnabled() ? (base == null ? getForeground() : GameTheme.foregroundOn(fill, Color.WHITE)) : MUTED);
             g.setFont(getFont());
             FontMetrics fm = g.getFontMetrics();
             g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
@@ -828,10 +842,10 @@ public final class QuestionManagerDialog {
             g.fillRect(0, 0, w, h);
             g.setColor(selected ? SELECTED : FIELD);
             g.fillRoundRect(2, 3, w - 5, h - 7, 12, 12);
-            g.setColor(selected || focused ? GameTheme.BLUE : BORDER);
+            g.setColor(selected || focused ? GameTheme.displayColor(GameTheme.BLUE) : BORDER);
             g.drawRoundRect(2, 3, w - 6, h - 8, 12, 12);
             if (selected) {
-                g.setColor(GameTheme.BLUE);
+                g.setColor(GameTheme.displayColor(GameTheme.BLUE));
                 g.fillRoundRect(3, 9, 4, h - 19, 4, 4);
             }
 
@@ -841,9 +855,9 @@ public final class QuestionManagerDialog {
             int badgeWidth = Math.min(Math.max(1, w - 65),
                     badgeMetrics.stringWidth(level) + 18);
             int badgeX = w - badgeWidth - 13;
-            g.setColor(levelFill(level));
+            g.setColor(GameTheme.displayColor(levelFill(level)));
             g.fillRoundRect(badgeX, 11, badgeWidth, 21, 8, 8);
-            g.setColor(levelColor(level));
+            g.setColor(GameTheme.displayColor(levelColor(level)));
             drawClipped(g, level, badgeX + 8, 25, badgeWidth - 14);
 
             g.setFont(GameTheme.font(Font.BOLD, 14));
@@ -954,6 +968,7 @@ public final class QuestionManagerDialog {
     }
 
     private static String hex(Color color) {
+        color = GameTheme.displayColor(color);
 
         return String.format(
                 "#%06X",

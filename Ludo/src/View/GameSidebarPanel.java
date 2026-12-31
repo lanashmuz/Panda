@@ -118,7 +118,7 @@ public class GameSidebarPanel extends JPanel
                 statusHeading.setFont(
                                 GameTheme.font(Font.BOLD, 15));
 
-                statusHeading.setForeground(WARNING_TITLE);
+                GameTheme.applyForeground(statusHeading, WARNING_TITLE);
 
                 statusHeading.setVisible(false);
 
@@ -135,7 +135,7 @@ public class GameSidebarPanel extends JPanel
                 statusLabel.setOpaque(false);
                 statusLabel.setFocusable(false);
 
-                statusLabel.setForeground(STATUS_NAVY);
+                GameTheme.applyForeground(statusLabel, STATUS_NAVY);
 
                 statusLabel.setFont(
                                 GameTheme.font(Font.BOLD, 15));
@@ -200,14 +200,14 @@ public class GameSidebarPanel extends JPanel
 
                 statusHeading.setVisible(highlighted);
 
-                statusHeading.setForeground(
+                GameTheme.applyForeground(statusHeading,
                                 tone == StatusTone.SUCCESS
                                                 ? SUCCESS_TITLE
                                                 : WARNING_TITLE);
 
                 statusContent.setTone(tone);
 
-                statusLabel.setForeground(switch (tone) {
+                GameTheme.applyForeground(statusLabel, switch (tone) {
                         case WARNING -> WARNING_TEXT;
                         case SUCCESS -> SUCCESS_TEXT;
                         case NORMAL -> STATUS_NAVY;
@@ -287,7 +287,7 @@ public class GameSidebarPanel extends JPanel
                                         RenderingHints.VALUE_ANTIALIAS_ON);
 
                         g.setColor(tone == StatusTone.SUCCESS
-                                        ? new Color(235, 250, 240)
+                                        ? GameTheme.displayColor(new Color(235, 250, 240))
                                         : new Color(255, 247, 232));
 
                         g.fillRoundRect(
@@ -297,7 +297,7 @@ public class GameSidebarPanel extends JPanel
                                         15, 15);
 
                         g.setColor(tone == StatusTone.SUCCESS
-                                        ? new Color(150, 210, 169)
+                                        ? GameTheme.displayColor(new Color(150, 210, 169))
                                         : new Color(225, 182, 110));
 
                         g.setStroke(new BasicStroke(1.3f));
@@ -376,16 +376,7 @@ public class GameSidebarPanel extends JPanel
                 }
         }
 
-        private static Color playerColor(String color) {
 
-                return switch (color) {
-                        case "Red" -> GameTheme.RED;
-                        case "Green" -> GameTheme.GREEN;
-                        case "Blue" -> GameTheme.BLUE;
-                        case "Yellow" -> GameTheme.YELLOW;
-                        default -> GameTheme.MUTED;
-                };
-        }
 
         private static final class Section extends JPanel {
 
@@ -495,10 +486,22 @@ public class GameSidebarPanel extends JPanel
 
                         setToolTipText(player.getName());
 
-                        JLabel coloredDot = new JLabel("\u25cf");
+                        JLabel coloredDot = new JLabel("\u25cf") {
+                                @Override
+                                protected void paintComponent(Graphics graphics) {
+                                        if (!PlayerColorMarker.enabled()) {
+                                                super.paintComponent(graphics);
+                                                return;
+                                        }
+                                        int size = Math.min(17, Math.min(getWidth(), getHeight()));
+                                        PlayerColorMarker.drawBadge((Graphics2D) graphics, player.getColor(),
+                                                (getWidth() - size) / 2.0, (getHeight() - size) / 2.0, size);
+                                }
+                        };
+                        coloredDot.getAccessibleContext().setAccessibleName(player.getColor() + " player");
 
                         coloredDot.setForeground(
-                                        playerColor(player.getColor()));
+                                        GameTheme.playerColor(player.getColor(), GameTheme.MUTED));
 
                         coloredDot.setFont(
                                         GameTheme.font(Font.BOLD, 19));
@@ -532,7 +535,7 @@ public class GameSidebarPanel extends JPanel
                                         RenderingHints.KEY_ANTIALIASING,
                                         RenderingHints.VALUE_ANTIALIAS_ON);
 
-                        Color tint = playerColor(player.getColor());
+                        Color tint = GameTheme.displayColor(GameTheme.playerColor(player.getColor(), GameTheme.MUTED));
 
                         g.setColor(active
                                         ? new Color(

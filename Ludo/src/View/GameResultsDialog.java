@@ -134,6 +134,11 @@ public final class GameResultsDialog {
                 names[i] = label((i + 1) + ". " + player.getName(), 17, Font.BOLD,
                         i == 3 ? Color.WHITE : INK);
                 names[i].setToolTipText(player.getName() + " (" + player.getColor() + ")");
+                // Keep the rank and name; add the same color-independent player marker.
+                names[i].setIcon(PlayerColorMarker.activePlayerIcon(player::getColor));
+                names[i].setIconTextGap(0);
+                names[i].getAccessibleContext().setAccessibleDescription(
+                        "Rank " + (i + 1) + ", " + player.getName() + ", " + player.getColor() + " player");
                 add(names[i]);
             }
             boardButton = button("View Final Board", false);
@@ -252,7 +257,7 @@ public final class GameResultsDialog {
                 g.setColor(new Color(255, 255, 255, 32));
                 g.drawLine(68, 103, 872, 103);
                 for (int i = 0; i < 4; i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                     g.fillRoundRect(W / 2 - 46 + i * 24, 18, 20, 4, 4, 4);
                 }
 
@@ -313,7 +318,7 @@ public final class GameResultsDialog {
             Graphics2D panda = (Graphics2D) g.create();
             try {
                 panda.setComposite(AlphaComposite.SrcOver.derive((float) Math.min(1, progress * 3)));
-                PandaTokenRenderer.draw(panda, playerColor(ranking.get(index).getColor()),
+                PandaTokenRenderer.draw(panda, GameTheme.playerColor(ranking.get(index).getColor(), Color.GRAY),
                         x, y, size, Math.sin(progress * Math.PI) * .65,
                         Math.sin(progress * Math.PI * 2) * 1.2, false, ranking.get(index).getAppearance());
             } finally {
@@ -365,7 +370,7 @@ public final class GameResultsDialog {
                                 (.9 * Math.min(1, (CONFETTI_MS / 1000.0 - elapsed) / .7))));
                         piece.translate(x, y);
                         piece.rotate(p.angle + t * p.spin);
-                        piece.setColor(p.color);
+                        piece.setColor(GameTheme.displayColor(p.color));
                         piece.fill(new RoundRectangle2D.Double(-p.size / 2, -p.size / 3,
                                 p.size, p.size * .62, 2, 2));
                     } finally { piece.dispose(); }
@@ -404,15 +409,7 @@ public final class GameResultsDialog {
             g.drawString(text, x - fm.stringWidth(text) / 2, y + (fm.getAscent() - fm.getDescent()) / 2);
         }
 
-        private static Color playerColor(String color) {
-            return switch (color) {
-                case "Red" -> GameTheme.RED;
-                case "Blue" -> GameTheme.BLUE;
-                case "Green" -> GameTheme.GREEN;
-                case "Yellow" -> GameTheme.YELLOW;
-                default -> Color.GRAY;
-            };
-        }
+
 
         private static JLabel label(String text, int size, int style, Color color) {
             JLabel label = new JLabel() {

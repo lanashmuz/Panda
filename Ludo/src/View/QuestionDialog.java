@@ -430,7 +430,7 @@ public class QuestionDialog extends JDialog {
                 answerButtons[i].showResult(i == correctIndex, i == selectedAnswerIndex);
             }
             feedback.setText(correct ? "Correct answer!" : "Incorrect answer");
-            feedback.setForeground(correct ? CORRECT_ACCENT : INCORRECT_ACCENT);
+            GameTheme.applyForeground(feedback, correct ? CORRECT_ACCENT : INCORRECT_ACCENT);
             detail.setText("Correct answer: " + (char) ('A' + correctIndex));
             explanationCard.setVisible(true);
             continueButton.setEnabled(true);
@@ -467,7 +467,7 @@ public class QuestionDialog extends JDialog {
             int w = getWidth();
             // The same four-color accent as the game results screen.
             for (int i = 0; i < 4; i++) {
-                g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                 g.fillRoundRect(w / 2 - 66 + i * 34, 2, 30, 5, 5, 5);
             }
 
@@ -479,9 +479,10 @@ public class QuestionDialog extends JDialog {
             g.setColor(LIGHT_TEXT);
             drawCentered(g, "QUESTION TIME", new Rectangle(startX, 8, titleW, 28), titleFont);
             int badgeX = startX + titleW + 16;
-            g.setColor(difficultyColor);
+            Color badge = GameTheme.difficultyAccent(difficulty, difficultyColor);
+            g.setColor(badge);
             g.fillRoundRect(badgeX, 9, badgeW, 26, 10, 10);
-            g.setColor("MEDIUM".equals(difficulty) ? GameTheme.NAVY : Color.WHITE);
+            g.setColor(GameTheme.foregroundOn(badge, "MEDIUM".equals(difficulty) ? GameTheme.NAVY : Color.WHITE));
             drawCentered(g, difficulty, new Rectangle(badgeX, 9, badgeW, 26), badgeFont);
             if (playerName != null && !playerName.isBlank()) {
                 Font nameFont = GameTheme.font(Font.PLAIN, 14);
@@ -674,10 +675,10 @@ public class QuestionDialog extends JDialog {
 
             g.setColor(new Color(20, 44, 76, 16));
             g.fillRoundRect(1, 3, w - 2, h - 3, 14, 14);
-            g.setColor(fill);
+            g.setColor(GameTheme.displayColor(fill));
             g.fillRoundRect(0, 0, w - 1, h - 4, 14, 14);
             g.setStroke(new BasicStroke(result != 0 || hover || pending ? 2f : 1f));
-            g.setColor(accent);
+            g.setColor(GameTheme.displayColor(accent));
             g.drawRoundRect(0, 0, w - 1, h - 4, 14, 14);
 
             int cy = (h - 4) / 2;
@@ -685,7 +686,7 @@ public class QuestionDialog extends JDialog {
                 g.fillRoundRect(1, 6, 5, h - 16, 5, 5);
             }
             Color letterColor = result == 1 ? CORRECT_ACCENT : result == -1 ? INCORRECT_ACCENT : QUIZ_GOLD;
-            g.setColor(letterColor);
+            g.setColor(GameTheme.displayColor(letterColor));
             g.fillOval(16, cy - 18, 36, 36);
             g.setColor(GameTheme.NAVY);
             drawCentered(g, String.valueOf((char) ('A' + index)), new Rectangle(16, cy - 18, 36, 36),
@@ -698,7 +699,7 @@ public class QuestionDialog extends JDialog {
 
             int cx = w - 24;
             if (result != 0) {
-                g.setColor(letterColor);
+                g.setColor(GameTheme.displayColor(letterColor));
                 g.fillOval(cx - 9, cy - 9, 18, 18);
                 g.setColor(GameTheme.NAVY);
                 g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));

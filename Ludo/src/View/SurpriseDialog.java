@@ -98,7 +98,7 @@ public final class SurpriseDialog extends JDialog {
                 g.fillRoundRect(0, 0, w, h, 16, 16);
                 g.clip(new RoundRectangle2D.Double(0, 0, w, h, 16, 16));
                 for (int i = 0; i < GameTheme.PLAYER_COLORS.size(); i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                     int x = i * w / GameTheme.PLAYER_COLORS.size();
                     g.fillRect(x, h - 4, (i + 1) * w / GameTheme.PLAYER_COLORS.size() - x, 4);
                 }
@@ -333,7 +333,7 @@ public final class SurpriseDialog extends JDialog {
                 drawGift(gift, GIFT_COLORS[selectedGift], open, true);
                 gift.dispose();
                 if (open > 0) {
-                    Color effectColor = reaction < 0 ? new Color(0xFF989C) : GOLD;
+                    Color effectColor = reaction < 0 ? GameTheme.displayColor(new Color(0xFF989C)) : GOLD;
                     for (int i = 0; i < 8; i++) {
                         double angle = Math.PI * (1.05 + .9 * i / 7.0);
                         double distance = 14 + open * (35 + 12 * (i % 3));
@@ -478,7 +478,7 @@ public final class SurpriseDialog extends JDialog {
     /** Icons are drawn in Java2D, so no emoji fonts or new assets are needed. */
     private static void drawSurpriseIcon(Graphics2D g, String title) {
         String key = title.toLowerCase(Locale.ROOT);
-        g.setColor(surpriseReaction(title) < 0 ? new Color(0xB94E59) : new Color(0x147F83));
+        g.setColor(GameTheme.displayColor(surpriseReaction(title) < 0 ? new Color(0xB94E59) : new Color(0x147F83)));
         g.setStroke(new BasicStroke(3.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         if (key.contains("back")) {
             Path2D arrow = new Path2D.Double();

@@ -225,7 +225,8 @@ public class GameFrame extends JFrame {
             if (!board.hasSquareType(types[i]))
                 continue;
             final Color tint = BoardPanel.squareBackground(types[i]);
-            final String symbol = symbols[i];
+            final SquareType squareType = types[i];
+            final String normalSymbol = symbols[i];
             JLabel label = new JLabel(labels[i], SwingConstants.LEFT);
             label.setFont(GameTheme.font(Font.BOLD, 12));
             label.setForeground(GameTheme.TEXT);
@@ -244,11 +245,13 @@ public class GameFrame extends JFrame {
                 public void paintIcon(java.awt.Component c, Graphics graphics, int x, int y) {
                     Graphics2D g = (Graphics2D) graphics.create();
                     GameTheme.configure(g);
-                    g.setColor(tint);
+                    g.setColor(GameTheme.displayColor(tint));
                     g.fillRoundRect(x, y, 21, 21, 5, 5);
                     g.setColor(GameTheme.BORDER);
                     g.drawRoundRect(x, y, 20, 20, 5, 5);
-                    g.setFont(GameTheme.font(Font.BOLD, 13));
+                    String symbol = squareType.isQuestionSquare()
+                            ? BoardPanel.questionSymbol(squareType) : normalSymbol;
+                    g.setFont(GameTheme.font(Font.BOLD, symbol.length() > 1 ? 10 : 13));
                     g.setColor(GameTheme.TEXT);
                     FontMetrics fm = g.getFontMetrics();
                     g.drawString(symbol, x + (21 - fm.stringWidth(symbol)) / 2,
@@ -341,6 +344,7 @@ public class GameFrame extends JFrame {
         private static final long serialVersionUID = 1L;
         private final Image icon;
         private final JButton backButton = new BackButton();
+        private final JButton accessibilityButton = new AccessibilityButton();
         private String modeText = "EASY MODE";
         private Color modeColor = GameTheme.GREEN;
         private long elapsedSeconds;
@@ -352,6 +356,7 @@ public class GameFrame extends JFrame {
             setPreferredSize(new Dimension(200, 56));
             backButton.addActionListener(e -> back.run());
             add(backButton);
+            add(accessibilityButton);
         }
 
         void setDifficulty(String difficulty) {
@@ -372,6 +377,7 @@ public class GameFrame extends JFrame {
         @Override
         public void doLayout() {
             backButton.setBounds(13, 8, 204, 36);
+            accessibilityButton.setBounds(Math.max(0, getWidth() - 49), 8, 36, 36);
         }
 
         @Override
@@ -392,7 +398,7 @@ public class GameFrame extends JFrame {
                 g.drawImage(icon, brandX, 10, 34, 34, this);
             g.drawString(brand, brandX + iconSpace, 35);
             for (int i = 0; i < 4; i++) {
-                g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                 int start = w * i / 4, end = w * (i + 1) / 4;
                 g.fillRect(start, 51, end - start, 5);
             }
@@ -408,10 +414,10 @@ public class GameFrame extends JFrame {
             int modeW = fm.stringWidth(modeText) + 26;
             int timerW = fm.stringWidth(timerText) + 24;
             int groupW = modeW + 8 + timerW;
-            int left = w - groupW - 15;
-            g.setColor(modeColor);
+            int left = w - groupW - 59;
+            g.setColor(GameTheme.displayColor(modeColor));
             g.fillRoundRect(left, 12, modeW, 28, 9, 9);
-            g.setColor(Color.WHITE);
+            g.setColor(GameTheme.foregroundOn(GameTheme.displayColor(modeColor), Color.WHITE));
             g.drawString(modeText, left + 13, 12 + (28 + fm.getAscent() - fm.getDescent()) / 2);
             int tx = left + modeW + 8;
             g.setColor(new Color(0x294867));
