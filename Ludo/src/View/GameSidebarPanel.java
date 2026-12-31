@@ -32,555 +32,544 @@ import Model.GameObserver;
 
 /** Rounded sidebar cards. No gameplay logic lives here. */
 public class GameSidebarPanel extends JPanel
-        implements GameObserver, Scrollable {
+                implements GameObserver, Scrollable {
 
-    private static final long serialVersionUID = 1L;
+        private static final long serialVersionUID = 1L;
 
-    private static final Color STATUS_NAVY =
-            GameTheme.TEXT;
+        private static final Color STATUS_NAVY = GameTheme.TEXT;
 
-    private static final Color WARNING_TEXT =
-            new Color(0x79510F);
+        private static final Color WARNING_TEXT = new Color(0x79510F);
 
-    private static final Color WARNING_TITLE =
-            new Color(0x84530A);
+        private static final Color WARNING_TITLE = new Color(0x84530A);
 
-    private static final Color SUCCESS_TEXT =
-            new Color(0x12683A);
+        private static final Color SUCCESS_TEXT = new Color(0x12683A);
 
-    private static final Color SUCCESS_TITLE =
-            GameTheme.GREEN;
+        private static final Color SUCCESS_TITLE = GameTheme.GREEN;
 
-    private enum StatusTone {
-        NORMAL, WARNING, SUCCESS
-    }
-
-    private final JTextArea statusLabel;
-    private final JLabel statusHeading;
-    private final StatusCard statusContent;
-
-    private final Map<Player, PlayerRow> playerRows =
-            new LinkedHashMap<>();
-
-    public GameSidebarPanel(
-            List<Player> players,
-            DicePanel dicePanel) {
-
-        setOpaque(false);
-
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-
-        setBorder(
-                BorderFactory.createEmptyBorder(0, 0, 3, 2));
-
-        // Current turn and dice section.
-        Section diceSection =
-                new Section("CURRENT TURN & DICE", "");
-
-        diceSection.addContent(dicePanel);
-
-        add(diceSection);
-        add(Box.createVerticalStrut(7));
-
-        // Players section.
-        Section playerSection =
-                new Section("PLAYERS", "");
-
-        JPanel list = new JPanel();
-
-        list.setOpaque(false);
-
-        boolean compactPlayers = players.size() == 4;
-
-        list.setLayout(compactPlayers
-                ? new GridLayout(2, 2, 4, 3)
-                : new BoxLayout(list, BoxLayout.Y_AXIS));
-
-        for (Player player : players) {
-
-            PlayerRow row =
-                    new PlayerRow(player, compactPlayers);
-
-            playerRows.put(player, row);
-
-            list.add(row);
-
-            if (!compactPlayers) {
-                list.add(Box.createVerticalStrut(2));
-            }
+        private enum StatusTone {
+                NORMAL, WARNING, SUCCESS
         }
 
-        playerSection.addContent(list);
+        private final DicePanel dicePanel;
+        private final JTextArea statusLabel;
+        private final JLabel statusHeading;
+        private final StatusCard statusContent;
 
-        add(playerSection);
-        add(Box.createVerticalStrut(7));
+        private final Map<Player, PlayerRow> playerRows = new LinkedHashMap<>();
 
-        // Game status section.
-        Section statusSection =
-                new Section("GAME STATUS", "");
+        public GameSidebarPanel(
+                        List<Player> players,
+                        DicePanel dicePanel) {
 
-        statusContent = new StatusCard();
+                this.dicePanel = dicePanel;
+                setOpaque(false);
 
-        statusHeading = new JLabel();
+                setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 
-        statusHeading.setFont(
-                GameTheme.font(Font.BOLD, 15));
+                setBorder(
+                                BorderFactory.createEmptyBorder(0, 0, 3, 2));
 
-        statusHeading.setForeground(WARNING_TITLE);
+                // Current turn and dice section.
+                Section diceSection = new Section("CURRENT TURN & DICE", "");
 
-        statusHeading.setVisible(false);
+                diceSection.addContent(dicePanel);
 
-        statusContent.add(
-                statusHeading,
-                BorderLayout.NORTH);
+                add(diceSection);
+                add(Box.createVerticalStrut(7));
 
-        statusLabel = new JTextArea(
-                "Game ready. Roll the dice!");
+                // Players section.
+                Section playerSection = new Section("PLAYERS", "");
 
-        statusLabel.setEditable(false);
-        statusLabel.setLineWrap(true);
-        statusLabel.setWrapStyleWord(true);
-        statusLabel.setOpaque(false);
-        statusLabel.setFocusable(false);
+                JPanel list = new JPanel();
 
-        statusLabel.setForeground(STATUS_NAVY);
+                list.setOpaque(false);
 
-        statusLabel.setFont(
-                GameTheme.font(Font.BOLD, 15));
+                boolean compactPlayers = players.size() == 4;
 
-        statusContent.add(
-                statusLabel,
-                BorderLayout.CENTER);
+                list.setLayout(compactPlayers
+                                ? new GridLayout(2, 2, 4, 3)
+                                : new BoxLayout(list, BoxLayout.Y_AXIS));
 
-        statusSection.addContent(statusContent);
+                for (Player player : players) {
 
-        add(statusSection);
+                        PlayerRow row = new PlayerRow(player, compactPlayers);
 
-        add(Box.createVerticalGlue());
-    }
+                        playerRows.put(player, row);
 
-    /**
-     * Ordinary instructions restore the normal blue appearance.
-     */
-    public void updateStatus(String message) {
-        showStatus(null, message, StatusTone.NORMAL);
-    }
+                        list.add(row);
 
-    public void showInvalidMove(String message) {
-
-        showStatus(
-                "Invalid Move",
-                message,
-                StatusTone.WARNING);
-    }
-
-    public void showNoLegalMove(String message) {
-
-        showStatus(
-                "No Legal Move",
-                message,
-                StatusTone.WARNING);
-    }
-
-    public void showSuccess(
-            String heading,
-            String message) {
-
-        showStatus(
-                heading,
-                message,
-                StatusTone.SUCCESS);
-    }
-
-    private void showStatus(
-            String heading,
-            String message,
-            StatusTone tone) {
-
-        boolean highlighted =
-                tone != StatusTone.NORMAL;
-
-        statusHeading.setText(
-                highlighted ? heading : "");
-
-        statusHeading.setVisible(highlighted);
-
-        statusHeading.setForeground(
-                tone == StatusTone.SUCCESS
-                        ? SUCCESS_TITLE
-                        : WARNING_TITLE);
-
-        statusContent.setTone(tone);
-
-        statusLabel.setForeground(switch (tone) {
-            case WARNING -> WARNING_TEXT;
-            case SUCCESS -> SUCCESS_TEXT;
-            case NORMAL -> STATUS_NAVY;
-        });
-
-        statusLabel.setFont(new Font(
-                Font.SANS_SERIF,
-                highlighted ? Font.PLAIN : Font.BOLD,
-                15));
-
-        statusLabel.setText(message);
-
-        revalidate();
-        repaint();
-
-        // Reveal warnings when necessary, without stealing focus.
-        if (tone == StatusTone.WARNING) {
-
-            SwingUtilities.invokeLater(() -> {
-
-                if (statusContent.tone == StatusTone.WARNING
-                        && statusContent.isShowing()) {
-
-                    statusContent.scrollRectToVisible(
-                            new Rectangle(
-                                    0,
-                                    0,
-                                    statusContent.getWidth(),
-                                    statusContent.getHeight()));
+                        if (!compactPlayers) {
+                                list.add(Box.createVerticalStrut(2));
+                        }
                 }
-            });
+
+                playerSection.addContent(list);
+
+                add(playerSection);
+                add(Box.createVerticalStrut(7));
+
+                // Game status section.
+                Section statusSection = new Section("GAME STATUS", "");
+
+                statusContent = new StatusCard();
+
+                statusHeading = new JLabel();
+
+                statusHeading.setFont(
+                                GameTheme.font(Font.BOLD, 15));
+
+                statusHeading.setForeground(WARNING_TITLE);
+
+                statusHeading.setVisible(false);
+
+                statusContent.add(
+                                statusHeading,
+                                BorderLayout.NORTH);
+
+                statusLabel = new JTextArea(
+                                "Game ready. Roll the dice!");
+
+                statusLabel.setEditable(false);
+                statusLabel.setLineWrap(true);
+                statusLabel.setWrapStyleWord(true);
+                statusLabel.setOpaque(false);
+                statusLabel.setFocusable(false);
+
+                statusLabel.setForeground(STATUS_NAVY);
+
+                statusLabel.setFont(
+                                GameTheme.font(Font.BOLD, 15));
+
+                statusContent.add(
+                                statusLabel,
+                                BorderLayout.CENTER);
+
+                statusSection.addContent(statusContent);
+
+                add(statusSection);
+
+                add(Box.createVerticalGlue());
         }
-    }
 
-    /**
-     * Keeps contextual feedback inside the existing sidebar.
-     */
-    private static final class StatusCard extends JPanel {
-
-        private static final long serialVersionUID = 1L;
-
-        private StatusTone tone = StatusTone.NORMAL;
-
-        StatusCard() {
-
-            super(new BorderLayout(0, 3));
-
-            setOpaque(false);
-
-            setBorder(
-                    BorderFactory.createEmptyBorder(
-                            5, 8, 5, 8));
-        }
-
-        void setTone(StatusTone tone) {
-
-            this.tone = tone;
-
-            repaint();
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-
-            super.paintComponent(graphics);
-
-            if (tone == StatusTone.NORMAL
-                    || getWidth() < 3
-                    || getHeight() < 3) {
-                return;
+        public void setEnvironment(GameEnvironment environment) {
+                dicePanel.setEnvironment(environment);
             }
 
-            Graphics2D g =
-                    (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            g.setColor(tone == StatusTone.SUCCESS
-                    ? new Color(235, 250, 240)
-                    : new Color(255, 247, 232));
-
-            g.fillRoundRect(
-                    1, 1,
-                    getWidth() - 3,
-                    getHeight() - 3,
-                    15, 15);
-
-            g.setColor(tone == StatusTone.SUCCESS
-                    ? new Color(150, 210, 169)
-                    : new Color(225, 182, 110));
-
-            g.setStroke(new BasicStroke(1.3f));
-
-            g.drawRoundRect(
-                    1, 1,
-                    getWidth() - 3,
-                    getHeight() - 3,
-                    15, 15);
-
-            g.dispose();
-        }
-    }
-
-    @Override
-    public Dimension getPreferredScrollableViewportSize() {
-        return getPreferredSize();
-    }
-
-    @Override
-    public int getScrollableUnitIncrement(
-            Rectangle visibleRect,
-            int orientation,
-            int direction) {
-
-        return 16;
-    }
-
-    @Override
-    public int getScrollableBlockIncrement(
-            Rectangle visibleRect,
-            int orientation,
-            int direction) {
-
-        int size = orientation == SwingConstants.VERTICAL
-                ? visibleRect.height
-                : visibleRect.width;
-
-        return Math.max(16, size - 16);
-    }
-
-    @Override
-    public boolean getScrollableTracksViewportWidth() {
-        return true;
-    }
-
-    @Override
-    public boolean getScrollableTracksViewportHeight() {
-        return false;
-    }
-
-    public void updateActivePlayer(Player activePlayer) {
-
-        for (Map.Entry<Player, PlayerRow> entry
-                : playerRows.entrySet()) {
-
-            entry.getValue().setActive(
-                    entry.getKey() == activePlayer);
+        /**
+         * Ordinary instructions restore the normal blue appearance.
+         */
+        public void updateStatus(String message) {
+                showStatus(null, message, StatusTone.NORMAL);
         }
 
-        repaint();
-    }
+        public void showInvalidMove(String message) {
 
-    // Updates the sidebar according to game events.
-    @Override
-    public void update(GameEvent event) {
-
-        if (event.getType() == GameEvent.Type.TURN_CHANGED) {
-
-            updateActivePlayer(event.getPlayer());
-
-        } else if (event.getType() == GameEvent.Type.GAME_ENDED) {
-
-            updateStatus(
-                    "Game Over! Winner: "
-                            + event.getPlayer().getName());
-        }
-    }
-
-    private static Color playerColor(String color) {
-
-        return switch (color) {
-            case "Red" -> GameTheme.RED;
-            case "Green" -> GameTheme.GREEN;
-            case "Blue" -> GameTheme.BLUE;
-            case "Yellow" -> GameTheme.YELLOW;
-            default -> GameTheme.MUTED;
-        };
-    }
-
-    private static final class Section extends JPanel {
-
-        private static final long serialVersionUID = 1L;
-
-        private final JPanel body;
-
-        Section(String name, String symbol) {
-
-            setOpaque(false);
-
-            setLayout(new BorderLayout());
-
-            setBorder(
-                    BorderFactory.createEmptyBorder(
-                            6, 10, 7, 10));
-
-            JLabel heading = new JLabel(name);
-
-            heading.setForeground(GameTheme.TEXT);
-
-            heading.setFont(
-                    GameTheme.font(Font.BOLD, 15));
-
-            heading.setHorizontalAlignment(
-                    SwingConstants.LEFT);
-
-            heading.setBorder(
-                    BorderFactory.createEmptyBorder(
-                            1, 3, 4, 3));
-
-            add(heading, BorderLayout.NORTH);
-
-            body = new JPanel(new BorderLayout());
-
-            body.setOpaque(false);
-
-            body.setBorder(
-                    BorderFactory.createEmptyBorder(
-                            3, 0, 0, 0));
-
-            add(body, BorderLayout.CENTER);
+                showStatus(
+                                "Invalid Move",
+                                message,
+                                StatusTone.WARNING);
         }
 
-        @Override
-        public Dimension getMaximumSize() {
+        public void showNoLegalMove(String message) {
 
-            return new Dimension(
-                    Integer.MAX_VALUE,
-                    getPreferredSize().height);
+                showStatus(
+                                "No Legal Move",
+                                message,
+                                StatusTone.WARNING);
         }
 
-        void addContent(JPanel panel) {
-            body.add(panel, BorderLayout.CENTER);
+        public void showSuccess(
+                        String heading,
+                        String message) {
+
+                showStatus(
+                                heading,
+                                message,
+                                StatusTone.SUCCESS);
+        }
+
+        private void showStatus(
+                        String heading,
+                        String message,
+                        StatusTone tone) {
+
+                boolean highlighted = tone != StatusTone.NORMAL;
+
+                statusHeading.setText(
+                                highlighted ? heading : "");
+
+                statusHeading.setVisible(highlighted);
+
+                statusHeading.setForeground(
+                                tone == StatusTone.SUCCESS
+                                                ? SUCCESS_TITLE
+                                                : WARNING_TITLE);
+
+                statusContent.setTone(tone);
+
+                statusLabel.setForeground(switch (tone) {
+                        case WARNING -> WARNING_TEXT;
+                        case SUCCESS -> SUCCESS_TEXT;
+                        case NORMAL -> STATUS_NAVY;
+                });
+
+                statusLabel.setFont(new Font(
+                                Font.SANS_SERIF,
+                                highlighted ? Font.PLAIN : Font.BOLD,
+                                15));
+
+                statusLabel.setText(message);
+
+                revalidate();
+                repaint();
+
+                // Reveal warnings when necessary, without stealing focus.
+                if (tone == StatusTone.WARNING) {
+
+                        SwingUtilities.invokeLater(() -> {
+
+                                if (statusContent.tone == StatusTone.WARNING
+                                                && statusContent.isShowing()) {
+
+                                        statusContent.scrollRectToVisible(
+                                                        new Rectangle(
+                                                                        0,
+                                                                        0,
+                                                                        statusContent.getWidth(),
+                                                                        statusContent.getHeight()));
+                                }
+                        });
+                }
+        }
+
+        /**
+         * Keeps contextual feedback inside the existing sidebar.
+         */
+        private static final class StatusCard extends JPanel {
+
+                private static final long serialVersionUID = 1L;
+
+                private StatusTone tone = StatusTone.NORMAL;
+
+                StatusCard() {
+
+                        super(new BorderLayout(0, 3));
+
+                        setOpaque(false);
+
+                        setBorder(
+                                        BorderFactory.createEmptyBorder(
+                                                        5, 8, 5, 8));
+                }
+
+                void setTone(StatusTone tone) {
+
+                        this.tone = tone;
+
+                        repaint();
+                }
+
+                @Override
+                protected void paintComponent(Graphics graphics) {
+
+                        super.paintComponent(graphics);
+
+                        if (tone == StatusTone.NORMAL
+                                        || getWidth() < 3
+                                        || getHeight() < 3) {
+                                return;
+                        }
+
+                        Graphics2D g = (Graphics2D) graphics.create();
+
+                        g.setRenderingHint(
+                                        RenderingHints.KEY_ANTIALIASING,
+                                        RenderingHints.VALUE_ANTIALIAS_ON);
+
+                        g.setColor(tone == StatusTone.SUCCESS
+                                        ? new Color(235, 250, 240)
+                                        : new Color(255, 247, 232));
+
+                        g.fillRoundRect(
+                                        1, 1,
+                                        getWidth() - 3,
+                                        getHeight() - 3,
+                                        15, 15);
+
+                        g.setColor(tone == StatusTone.SUCCESS
+                                        ? new Color(150, 210, 169)
+                                        : new Color(225, 182, 110));
+
+                        g.setStroke(new BasicStroke(1.3f));
+
+                        g.drawRoundRect(
+                                        1, 1,
+                                        getWidth() - 3,
+                                        getHeight() - 3,
+                                        15, 15);
+
+                        g.dispose();
+                }
         }
 
         @Override
-        protected void paintComponent(Graphics graphics) {
-            super.paintComponent(graphics);
-            Graphics2D g = (Graphics2D) graphics.create();
-            GameTheme.configure(g);
-            int w = getWidth(), h = getHeight();
-            g.setColor(new Color(20, 44, 76, 19));
-            g.fillRoundRect(1, 3, w - 2, h - 3, 20, 20);
-            g.setColor(GameTheme.SURFACE);
-            g.fillRoundRect(0, 0, w - 1, h - 4, 20, 20);
-            g.setColor(GameTheme.BORDER);
-            g.drawRoundRect(0, 0, w - 1, h - 4, 20, 20);
-            g.dispose();
-        }
-    }
-
-    private static final class PlayerRow extends JPanel {
-
-        private static final long serialVersionUID = 1L;
-
-        private final Player player;
-
-        private boolean active;
-
-        PlayerRow(Player player, boolean compact) {
-
-            this.player = player;
-
-            setOpaque(false);
-
-            setLayout(
-                    new BorderLayout(compact ? 6 : 11, 0));
-
-            setPreferredSize(
-                    new Dimension(
-                            compact ? 130 : 260,
-                            33));
-
-            setMinimumSize(
-                    new Dimension(0, 33));
-
-            setMaximumSize(
-                    new Dimension(Integer.MAX_VALUE, 33));
-
-            setBorder(
-                    BorderFactory.createEmptyBorder(
-                            2,
-                            compact ? 9 : 14,
-                            2,
-                            compact ? 7 : 12));
-
-            setToolTipText(player.getName());
-
-            JLabel coloredDot =
-                    new JLabel("\u25cf");
-
-            coloredDot.setForeground(
-                    playerColor(player.getColor()));
-
-            coloredDot.setFont(
-                    GameTheme.font(Font.BOLD, 19));
-
-            add(coloredDot, BorderLayout.WEST);
-
-            JLabel name =
-                    new JLabel(player.getName());
-
-            name.setForeground(
-                    GameTheme.TEXT);
-
-            name.setFont(
-                    GameTheme.font(Font.BOLD, 15));
-
-            add(name, BorderLayout.CENTER);
-        }
-
-        void setActive(boolean current) {
-
-            active = current;
-            setToolTipText(player.getName() + (current ? " (current turn)" : ""));
-            repaint();
+        public Dimension getPreferredScrollableViewportSize() {
+                return getPreferredSize();
         }
 
         @Override
-        protected void paintComponent(Graphics graphics) {
+        public int getScrollableUnitIncrement(
+                        Rectangle visibleRect,
+                        int orientation,
+                        int direction) {
 
-            Graphics2D g =
-                    (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-
-            Color tint =
-                    playerColor(player.getColor());
-
-            g.setColor(active
-                    ? new Color(
-                            tint.getRed(),
-                            tint.getGreen(),
-                            tint.getBlue(),
-                            40)
-                    : new Color(0xF4F7FB));
-
-            g.fillRoundRect(
-                    2, 1,
-                    getWidth() - 4,
-                    getHeight() - 3,
-                    12, 12);
-
-            g.setColor(new Color(
-                    tint.getRed(),
-                    tint.getGreen(),
-                    tint.getBlue(),
-                    active ? 205 : 45));
-
-            g.setStroke(new BasicStroke(
-                    active ? 2.0f : 1.0f));
-
-            g.drawRoundRect(
-                    2, 1,
-                    getWidth() - 4,
-                    getHeight() - 3,
-                    12, 12);
-
-            if (active) {
-                g.setColor(tint);
-                g.fillRoundRect(3, 5, 4, getHeight() - 10, 4, 4);
-            }
-            g.dispose();
-
-            super.paintComponent(graphics);
+                return 16;
         }
-    }
+
+        @Override
+        public int getScrollableBlockIncrement(
+                        Rectangle visibleRect,
+                        int orientation,
+                        int direction) {
+
+                int size = orientation == SwingConstants.VERTICAL
+                                ? visibleRect.height
+                                : visibleRect.width;
+
+                return Math.max(16, size - 16);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+                return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+                return false;
+        }
+
+        public void updateActivePlayer(Player activePlayer) {
+
+                for (Map.Entry<Player, PlayerRow> entry : playerRows.entrySet()) {
+
+                        entry.getValue().setActive(
+                                        entry.getKey() == activePlayer);
+                }
+
+                repaint();
+        }
+
+        // Updates the sidebar according to game events.
+        @Override
+        public void update(GameEvent event) {
+
+                if (event.getType() == GameEvent.Type.TURN_CHANGED) {
+
+                        updateActivePlayer(event.getPlayer());
+
+                } else if (event.getType() == GameEvent.Type.GAME_ENDED) {
+
+                        updateStatus(
+                                        "Game Over! Winner: "
+                                                        + event.getPlayer().getName());
+                }
+        }
+
+        private static Color playerColor(String color) {
+
+                return switch (color) {
+                        case "Red" -> GameTheme.RED;
+                        case "Green" -> GameTheme.GREEN;
+                        case "Blue" -> GameTheme.BLUE;
+                        case "Yellow" -> GameTheme.YELLOW;
+                        default -> GameTheme.MUTED;
+                };
+        }
+
+        private static final class Section extends JPanel {
+
+                private static final long serialVersionUID = 1L;
+
+                private final JPanel body;
+
+                Section(String name, String symbol) {
+
+                        setOpaque(false);
+
+                        setLayout(new BorderLayout());
+
+                        setBorder(
+                                        BorderFactory.createEmptyBorder(
+                                                        6, 10, 7, 10));
+
+                        JLabel heading = new JLabel(name);
+
+                        heading.setForeground(GameTheme.TEXT);
+
+                        heading.setFont(
+                                        GameTheme.font(Font.BOLD, 15));
+
+                        heading.setHorizontalAlignment(
+                                        SwingConstants.LEFT);
+
+                        heading.setBorder(
+                                        BorderFactory.createEmptyBorder(
+                                                        1, 3, 4, 3));
+
+                        add(heading, BorderLayout.NORTH);
+
+                        body = new JPanel(new BorderLayout());
+
+                        body.setOpaque(false);
+
+                        body.setBorder(
+                                        BorderFactory.createEmptyBorder(
+                                                        3, 0, 0, 0));
+
+                        add(body, BorderLayout.CENTER);
+                }
+
+                @Override
+                public Dimension getMaximumSize() {
+
+                        return new Dimension(
+                                        Integer.MAX_VALUE,
+                                        getPreferredSize().height);
+                }
+
+                void addContent(JPanel panel) {
+                        body.add(panel, BorderLayout.CENTER);
+                }
+
+                @Override
+                protected void paintComponent(Graphics graphics) {
+                        super.paintComponent(graphics);
+                        Graphics2D g = (Graphics2D) graphics.create();
+                        GameTheme.configure(g);
+                        int w = getWidth(), h = getHeight();
+                        g.setColor(new Color(20, 44, 76, 19));
+                        g.fillRoundRect(1, 3, w - 2, h - 3, 20, 20);
+                        g.setColor(GameTheme.SURFACE);
+                        g.fillRoundRect(0, 0, w - 1, h - 4, 20, 20);
+                        g.setColor(GameTheme.BORDER);
+                        g.drawRoundRect(0, 0, w - 1, h - 4, 20, 20);
+                        g.dispose();
+                }
+        }
+
+        private static final class PlayerRow extends JPanel {
+
+                private static final long serialVersionUID = 1L;
+
+                private final Player player;
+
+                private boolean active;
+
+                PlayerRow(Player player, boolean compact) {
+
+                        this.player = player;
+
+                        setOpaque(false);
+
+                        setLayout(
+                                        new BorderLayout(compact ? 6 : 11, 0));
+
+                        setPreferredSize(
+                                        new Dimension(
+                                                        compact ? 130 : 260,
+                                                        33));
+
+                        setMinimumSize(
+                                        new Dimension(0, 33));
+
+                        setMaximumSize(
+                                        new Dimension(Integer.MAX_VALUE, 33));
+
+                        setBorder(
+                                        BorderFactory.createEmptyBorder(
+                                                        2,
+                                                        compact ? 9 : 14,
+                                                        2,
+                                                        compact ? 7 : 12));
+
+                        setToolTipText(player.getName());
+
+                        JLabel coloredDot = new JLabel("\u25cf");
+
+                        coloredDot.setForeground(
+                                        playerColor(player.getColor()));
+
+                        coloredDot.setFont(
+                                        GameTheme.font(Font.BOLD, 19));
+
+                        add(coloredDot, BorderLayout.WEST);
+
+                        JLabel name = new JLabel(player.getName());
+
+                        name.setForeground(
+                                        GameTheme.TEXT);
+
+                        name.setFont(
+                                        GameTheme.font(Font.BOLD, 15));
+
+                        add(name, BorderLayout.CENTER);
+                }
+
+                void setActive(boolean current) {
+
+                        active = current;
+                        setToolTipText(player.getName() + (current ? " (current turn)" : ""));
+                        repaint();
+                }
+
+                @Override
+                protected void paintComponent(Graphics graphics) {
+
+                        Graphics2D g = (Graphics2D) graphics.create();
+
+                        g.setRenderingHint(
+                                        RenderingHints.KEY_ANTIALIASING,
+                                        RenderingHints.VALUE_ANTIALIAS_ON);
+
+                        Color tint = playerColor(player.getColor());
+
+                        g.setColor(active
+                                        ? new Color(
+                                                        tint.getRed(),
+                                                        tint.getGreen(),
+                                                        tint.getBlue(),
+                                                        40)
+                                        : new Color(0xF4F7FB));
+
+                        g.fillRoundRect(
+                                        2, 1,
+                                        getWidth() - 4,
+                                        getHeight() - 3,
+                                        12, 12);
+
+                        g.setColor(new Color(
+                                        tint.getRed(),
+                                        tint.getGreen(),
+                                        tint.getBlue(),
+                                        active ? 205 : 45));
+
+                        g.setStroke(new BasicStroke(
+                                        active ? 2.0f : 1.0f));
+
+                        g.drawRoundRect(
+                                        2, 1,
+                                        getWidth() - 4,
+                                        getHeight() - 3,
+                                        12, 12);
+
+                        if (active) {
+                                g.setColor(tint);
+                                g.fillRoundRect(3, 5, 4, getHeight() - 10, 4, 4);
+                        }
+                        g.dispose();
+
+                        super.paintComponent(graphics);
+                }
+        }
 }

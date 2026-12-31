@@ -45,6 +45,10 @@ public final class SurpriseDialog extends JDialog {
                     getRootPane().setDefaultButton(revealPanelButton());
                 });
         root.add(revealPanel, BorderLayout.CENTER);
+        JPanel soundControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        soundControls.setOpaque(false);
+        soundControls.add(GameSoundEffects.createMuteButton());
+        root.add(soundControls, BorderLayout.SOUTH);
         setContentPane(root);
         getRootPane().registerKeyboardAction(e -> {
                     if (revealPanel.isRevealed()) dispose();
@@ -223,6 +227,7 @@ public final class SurpriseDialog extends JDialog {
             // The controller has already selected the outcome. The gift is only its reveal.
             if (selectedGift >= 0 || index < 0 || index >= giftButtons.length) return;
             selectedGift = index;
+            GameSoundEffects.play(GameSoundEffects.Effect.SURPRISE);
             if (hoverTimer != null) hoverTimer.stop();
             for (JButton button : giftButtons) {
                 button.setEnabled(false);
