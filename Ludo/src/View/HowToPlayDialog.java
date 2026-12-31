@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Random;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicComboBoxUI;
 import Model.*;
 
 /** Optional, isolated guide. It never connects to the active game or the question repository. */
@@ -26,13 +27,20 @@ public final class HowToPlayDialog {
         JDialog dialog = new JDialog(owner, "Panda Ludo - How to Play", Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         GuidePanel guide = new GuidePanel(dialog::dispose);
-        dialog.setContentPane(TextSizeSupport.content(guide));
+        // Each topic already has its own scroll pane. Keep navigation and footer fixed.
+        TextSizeSupport.refresh(guide);
+        dialog.setContentPane(guide);
         dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke("ESCAPE"),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
         Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         dialog.setSize(Math.min(dialog.getWidth(), usable.width-30), Math.min(dialog.getHeight(), usable.height-45));
         dialog.setLocationRelativeTo(parent);
+        dialog.addWindowListener(new WindowAdapter() {
+            @Override public void windowOpened(WindowEvent e) {
+                guide.resetPageScroll();
+            }
+        });
         dialog.setVisible(true);
     }
 
@@ -54,6 +62,7 @@ public final class HowToPlayDialog {
         private final JLabel pageNumber = new JLabel("", SwingConstants.CENTER);
         private Topic activeTopic;
         private JPanel activePage;
+        private JScrollPane pageScroll;
 
         GuidePanel(Runnable close) {
             setLayout(new BorderLayout());
@@ -62,7 +71,8 @@ public final class HowToPlayDialog {
             JPanel sidebar = new JPanel(new BorderLayout(0, 16));
             sidebar.setBackground(NAVY);
             sidebar.setBorder(new EmptyBorder(22, 16, 18, 16));
-            sidebar.setPreferredSize(new Dimension(232, 680));
+            // Leave room for enlarged navigation labels while retaining the original layout.
+            sidebar.setPreferredSize(new Dimension(260, 680));
             JLabel brand = new JLabel("PANDA LUDO");
             brand.setForeground(GOLD);
             brand.setFont(GameTheme.font(Font.BOLD, 21));
@@ -77,8 +87,9 @@ public final class HowToPlayDialog {
                         GameTheme.configure(g);
                         g.setColor(isSelected() ? GameTheme.actionColor(GOLD) : GameTheme.darkSurface(getModel().isRollover() ? new Color(0x34516F) : new Color(0x203955)));
                         g.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                        g.setColor(GameTheme.contrastColor(isSelected() ? DARK : WHITE));
-                        g.setFont(GameTheme.font(Font.BOLD, 14));
+                        g.setColor(isSelected() ? DARK : GameTheme.darkText(WHITE));
+                        g.setFont(TextSizeSupport.fitFont(g, GameTheme.font(Font.BOLD, 14),
+                                getText(), getWidth()-26, getHeight()-8));
                         g.drawString(getText(), 13, (getHeight()+g.getFontMetrics().getAscent()-g.getFontMetrics().getDescent())/2);
                         if (hasFocus()) {
                             g.setColor(GameTheme.contrastColor(isSelected() ? NAVY : GOLD));
@@ -136,6 +147,7 @@ public final class HowToPlayDialog {
             right.add(footer, BorderLayout.SOUTH);
             add(right, BorderLayout.CENTER);
             showTopic(Topic.OBJECTIVE);
+            GameTheme.refreshColors(this);
         }
 
         void showTopic(Topic topic) {
@@ -154,6 +166,7 @@ public final class HowToPlayDialog {
                 case WINNING -> winningPage();
             };
             TextSizeSupport.refresh(activePage);
+            GameTheme.refreshColors(activePage);
             JScrollPane scroll = new JScrollPane(activePage);
             scroll.setBorder(null);
             scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -161,11 +174,25 @@ public final class HowToPlayDialog {
             scroll.getVerticalScrollBar().setUnitIncrement(18);
             main.removeAll();
             main.add(scroll, BorderLayout.CENTER);
+            pageScroll = scroll;
+            resetPageScroll();
             main.revalidate();
             main.repaint();
             previous.setEnabled(topic.ordinal() > 0);
             next.setEnabled(topic.ordinal() < Topic.values().length-1);
             pageNumber.setText((topic.ordinal()+1) + " / " + Topic.values().length);
+        }
+
+        /** Start each newly opened topic at its beginning, after Swing finishes layout. */
+        void resetPageScroll() {
+            JScrollPane current = pageScroll;
+            if (current == null) return;
+            current.getViewport().setViewPosition(new Point(0, 0));
+            SwingUtilities.invokeLater(() -> {
+                if (pageScroll == current) {
+                    current.getViewport().setViewPosition(new Point(0, 0));
+                }
+            });
         }
 
         Topic activeTopic() { return activeTopic; }
@@ -209,9 +236,61 @@ public final class HowToPlayDialog {
             centered(g,"SHARED PATH  →  HOME PATH",castleEnd+(w-castleEnd)/2,h-25,13,GOLD);
         }));
         add(p, rule("Set up", "Enter player names, choose unique colors, and select Easy, Medium or Hard."));
-        add(p, rule("Take turns", "Roll the dice and select one legal panda. If there is no legal move, the turn passes."));
+        add(p, rule("Take turns", "Roll the dice and select one legal panda. If no panda can move, the game advances automatically unless an extra roll is due."));
         add(p, rule("Finish", "Move clockwise along the shared paths, follow your colored arrows inward and reach your exact finishing square."));
+        add(p, rule("Environment", "Choose a board design in Game Setup to preview its scenery. You can also switch environments during gameplay. The environment never changes the game rules."));
+        add(p, environmentGallery());
+        add(p, rule("Game controls", "Use Board Legend to check board symbols, Sound to turn audio on or off, and the accessibility button to adjust text size, enable colorblind-friendly or high contrast mode, or reduce animations."));
         return p;
+    }
+
+    /** Previews use the same scenery assets as Game Setup, without changing its selection. */
+    static JPanel environmentGallery() {
+        JPanel gallery = transparent(new GridLayout(2, 2, 8, 8));
+        for (GameEnvironment environment : GameEnvironment.values()) {
+            JPanel tile = new JPanel(new BorderLayout(0, 5));
+            GameTheme.applyDarkBackground(tile, WHITE);
+            tile.setBorder(BorderFactory.createCompoundBorder(
+                    GameTheme.lineBorder(GameTheme.BORDER, 1, true), new EmptyBorder(6, 6, 6, 6)));
+            JLabel label = heading(environment.toString(), 14);
+            GameTheme.applyDarkForeground(label, INK);
+            label.setHorizontalAlignment(SwingConstants.CENTER);
+            JPanel thumbnail = new JPanel() {
+                @Override protected void paintComponent(Graphics graphics) {
+                    Graphics2D g = (Graphics2D) graphics.create();
+                    GameTheme.configure(g);
+                    int w = getWidth(), h = getHeight();
+                    if (w > 0 && h > 0) {
+                        g.clip(new java.awt.geom.RoundRectangle2D.Double(0, 0, w, h, 10, 10));
+                        g.setPaint(new GradientPaint(0, 0, environment.backgroundTop,
+                                w, h, environment.backgroundBottom));
+                        g.fillRect(0, 0, w, h);
+                        if (environment == GameEnvironment.CLASSIC) {
+                            int size = Math.min(w, h) - 12;
+                            int x = (w-size)/2, y = (h-size)/2;
+                            g.setColor(NAVY);
+                            g.fillRoundRect(x, y, size, size, 8, 8);
+                            Color[] colors = {GameTheme.GREEN, GameTheme.YELLOW, GameTheme.RED, GameTheme.BLUE};
+                            for (int i = 0; i < colors.length; i++) {
+                                g.setColor(GameTheme.displayColor(colors[i]));
+                                g.fillRect(x+3+i%2*(size/2), y+3+i/2*(size/2),
+                                        Math.max(1,size/2-6), Math.max(1,size/2-6));
+                            }
+                        } else {
+                            EnvironmentBackground.draw(g, environment, w, h);
+                        }
+                    }
+                    g.dispose();
+                }
+            };
+            thumbnail.setOpaque(false);
+            thumbnail.setPreferredSize(new Dimension(280, 92));
+            thumbnail.getAccessibleContext().setAccessibleName(environment + " preview");
+            tile.add(thumbnail, BorderLayout.CENTER);
+            tile.add(label, BorderLayout.SOUTH);
+            gallery.add(tile);
+        }
+        return gallery;
     }
 
     enum Level {
@@ -239,13 +318,14 @@ public final class HowToPlayDialog {
         JPanel p = page();
         add(p, paragraph("At the start of your turn, roll the dice. A Steps Die result of 6 lets you bring a panda out of its castle to #, or move a panda already on the board."));
         add(p, new DicePractice());
-        add(p, rule("Extra turn", "A Steps Die roll of 6 gives an extra roll. A third consecutive 6 is cancelled and the turn ends."));
+        add(p, rule("Extra turn", "A Steps Die roll of 6 gives an extra roll, even when no legal move is available, unless a game effect cancels it. A third consecutive 6 cancels that roll without undoing earlier moves."));
+        add(p, rule("Move preview", "After rolling, hover over a panda that has a legal move to preview its route and destination. Click the panda to confirm the move."));
         add(p, rule("Home path", "Only the Steps Die is used once a panda is already in its home path. You must roll the exact number needed to finish; an overshoot is not a legal move."));
         return p;
     }
 
     static final class DicePractice extends JPanel {
-        final JComboBox<Level> level = new JComboBox<>(Level.values());
+        final JComboBox<Level> level = guideSelector(Level.values());
         final JButton roll = makeButton("Roll demo dice", true);
         final DiceTrack track = new DiceTrack();
         final DiceDisplay dice = new DiceDisplay();
@@ -261,6 +341,7 @@ public final class HowToPlayDialog {
             setBorder(new EmptyBorder(9, 10, 9, 10));
             JPanel controls = transparent(new FlowLayout(FlowLayout.LEFT, 8, 0));
             level.setFont(GameTheme.font(Font.BOLD, 14));
+            level.getAccessibleContext().setAccessibleName("Practice level");
             controls.add(new JLabel("Practice level:")); controls.add(level); controls.add(roll);
             add(controls, BorderLayout.NORTH);
             JPanel demo = transparent(new BorderLayout(0, 3));
@@ -453,7 +534,7 @@ public final class HowToPlayDialog {
     }
 
     static final class SquarePractice extends JPanel {
-        final JComboBox<Scenario> scenarios = new JComboBox<>(Scenario.values());
+        final JComboBox<Scenario> scenarios = guideSelector(Scenario.values());
         final JButton tryMove = makeButton("Try the move", true);
         final JButton reset = makeButton("Reset", false);
         final JLabel feedback = new JLabel("Choose a scenario, then try the same 3-step move.");
@@ -466,6 +547,7 @@ public final class HowToPlayDialog {
             setBackground(WHITE);
             setBorder(new EmptyBorder(10,12,10,12));
             JPanel controls=transparent(new FlowLayout(FlowLayout.LEFT,8,0));
+            scenarios.getAccessibleContext().setAccessibleName("Practice scenario");
             controls.add(scenarios); controls.add(tryMove); controls.add(reset);
             add(controls,BorderLayout.NORTH);
             art=illustration(157,this::paintScenario);
@@ -607,6 +689,7 @@ public final class HowToPlayDialog {
         add(p,legend);
         add(p,paragraph("Home-path squares are protected too. Question squares are not protected. Two pandas of the same color on one square form a double block and prevent opponents from landing on or crossing it."));
         add(p,new SquarePractice());
+        add(p,rule("Partial movement","If no panda can complete a full legal move, a panda blocked by opponents may stop on the last available square before the block. A full legal move always takes priority."));
         add(p,rule("Break a block","Move one of its two pandas away to release the blocked square."));
         return p;
     }
@@ -698,7 +781,7 @@ public final class HowToPlayDialog {
 
     private static JPanel questionPage(){
         JPanel p=page();
-        add(p,paragraph("In Medium and Hard games, landing on a question square opens a multiple-choice question from that square's difficulty. Your answer moves the panda forward or backward."));
+        add(p,paragraph("In Medium and Hard games, landing on a question square opens a multiple-choice question from that square's difficulty. Select one of the four answers and click Submit Answer. A correct or incorrect answer moves the panda forward or backward."));
         JPanel levels=transparent(new GridLayout(1,3,8,8));
         levels.add(tile("Easy","+1 correct  /  −1 incorrect",new Color(0xBCE8CB)));
         levels.add(tile("Medium","+2 correct  /  −2 incorrect",new Color(0xFFD985)));
@@ -810,7 +893,7 @@ public final class HowToPlayDialog {
                 centered(g,Integer.toString(ranks[i]),x+(step-7)/2,base-14,22,NAVY);
             }
         }));
-        add(p,rule("Exact finish","If the roll is greater than the remaining distance, choose another legal panda. If none can move, pass the turn."));
+        add(p,rule("Exact finish","If the roll is greater than the remaining distance, choose another legal panda. If none can move, the game advances automatically unless an extra roll is due."));
         add(p,rule("Results","The victory ceremony reveals the rankings, followed by the winner and confetti. Completed games are available in Game History."));
         return p;
     }
@@ -852,31 +935,120 @@ public final class HowToPlayDialog {
     }
     private static JPanel transparent(LayoutManager manager){JPanel p=new JPanel(manager);p.setOpaque(false);return p;}
     private static void add(JPanel p,JComponent c){
-        c.setAlignmentX(Component.LEFT_ALIGNMENT);
-        c.setMaximumSize(new Dimension(Integer.MAX_VALUE,c.getPreferredSize().height));
-        p.add(c);p.add(Box.createVerticalStrut(8));
+        // A section must grow when text size changes while the guide is open.
+        JPanel section = new JPanel(new BorderLayout()) {
+            @Override public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        section.setOpaque(false);
+        section.setAlignmentX(Component.LEFT_ALIGNMENT);
+        section.add(c, BorderLayout.CENTER);
+        p.add(section);p.add(Box.createVerticalStrut(8));
     }
     private static JLabel heading(String text,int size){
         JLabel l=new JLabel(text);l.setForeground(INK);l.setFont(GameTheme.font(Font.BOLD,size));return l;
     }
     private static JTextArea paragraph(String text){return paragraph(text, 640);}
     private static JTextArea paragraph(String text,int width){
-        JTextArea a=new JTextArea(text);a.setLineWrap(true);a.setWrapStyleWord(true);a.setEditable(false);
+        JTextArea a=new JTextArea(text) {
+            @Override public void scrollRectToVisible(Rectangle rect) {
+                // Static guide text must not scroll the whole page when its caret/layout updates.
+                // The surrounding scroll pane still handles mouse-wheel and scrollbar navigation.
+            }
+        };
+        a.setLineWrap(true);a.setWrapStyleWord(true);a.setEditable(false);
+        if (a.getCaret() instanceof javax.swing.text.DefaultCaret caret) {
+            caret.setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE);
+        }
+        a.setCaretPosition(0);
         a.setFocusable(false);a.setOpaque(false);a.setForeground(INK);a.setFont(GameTheme.font(Font.PLAIN,14));
         a.setBorder(new EmptyBorder(1,0,1,0));
         // Reserve the wrapped height at the minimum supported page width.
+        sizeParagraph(a, width);
+        a.addPropertyChangeListener("font", e -> sizeParagraph(a, width));
+        return a;
+    }
+    private static void sizeParagraph(JTextArea a, int width) {
+        a.setPreferredSize(null);
+        a.setMinimumSize(null);
+        a.setMaximumSize(null);
         a.setSize(width, Short.MAX_VALUE);
         Dimension natural=a.getPreferredSize();
         a.setPreferredSize(new Dimension(width,natural.height));
         a.setMinimumSize(new Dimension(20,natural.height));
         a.setMaximumSize(new Dimension(Integer.MAX_VALUE,natural.height));
-        return a;
+        a.revalidate();
     }
     private static JPanel rule(String name,String text){
         JPanel p=new JPanel(new BorderLayout(0,4));p.setBackground(WHITE);p.setBorder(new EmptyBorder(9,12,9,12));
         p.add(heading(name,15),BorderLayout.NORTH);p.add(paragraph(text),BorderLayout.CENTER);return p;
     }
     private static JPanel buttonRow(JButton b){JPanel p=transparent(new FlowLayout(FlowLayout.LEFT,0,1));p.add(b);return p;}
+    /** Same visual language as the environment selector; standard Swing keyboard navigation. */
+    private static <T> JComboBox<T> guideSelector(T[] values) {
+        JComboBox<T> combo = new JComboBox<>(values) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                GameTheme.configure(g);
+                g.setColor(GameTheme.darkSurface(WHITE));
+                g.fillRoundRect(1, 1, getWidth()-2, getHeight()-2, 12, 12);
+                boolean focused = hasFocus() || isPopupVisible();
+                g.setColor(focused ? GameTheme.focusColor(GameTheme.BLUE) : GameTheme.darkBorder(GameTheme.BORDER));
+                g.setStroke(new BasicStroke(focused ? 2f : 1.2f));
+                g.drawRoundRect(1, 1, getWidth()-3, getHeight()-3, 12, 12);
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        combo.setUI(new BasicComboBoxUI() {
+            @Override protected JButton createArrowButton() {
+                JButton arrow = new JButton() {
+                    @Override protected void paintComponent(Graphics graphics) {
+                        Graphics2D g = (Graphics2D) graphics.create();
+                        GameTheme.configure(g);
+                        int x=getWidth()/2, y=getHeight()/2;
+                        g.setColor(GameTheme.darkBorder(GameTheme.BORDER));
+                        g.drawLine(0, 5, 0, getHeight()-6);
+                        g.setColor(GameTheme.darkText(NAVY));
+                        g.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                        int direction = combo.isPopupVisible() ? -1 : 1;
+                        g.drawPolyline(new int[]{x-4,x,x+4}, new int[]{y-2*direction,y+2*direction,y-2*direction},3);
+                        g.dispose();
+                    }
+                };
+                arrow.setContentAreaFilled(false);
+                arrow.setBorderPainted(false);
+                arrow.setFocusable(false);
+                return arrow;
+            }
+            @Override public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean focus) { }
+            @Override public void paintCurrentValue(Graphics g, Rectangle bounds, boolean focus) {
+                Component cell = comboBox.getRenderer().getListCellRendererComponent(
+                        listBox, combo.getSelectedItem(), -1, false, false);
+                currentValuePane.paintComponent(g, cell, combo, bounds.x, bounds.y, bounds.width, bounds.height, true);
+            }
+        });
+        combo.setOpaque(false);
+        combo.setBorder(new EmptyBorder(3, 7, 3, 4));
+        combo.setFont(GameTheme.font(Font.BOLD, 14));
+        combo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        combo.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focused) {
+                super.getListCellRendererComponent(list, value, index, selected, focused);
+                setFont(combo.getFont());
+                setOpaque(index >= 0);
+                setBorder(new EmptyBorder(index >= 0 ? 6 : 0, 5, index >= 0 ? 6 : 0, 5));
+                setBackground(selected ? GameTheme.actionColor(NAVY) : GameTheme.darkSurface(WHITE));
+                setForeground(selected && GameTheme.highContrast() ? Color.BLACK
+                        : GameTheme.darkText(selected ? WHITE : INK));
+                return this;
+            }
+        });
+        return combo;
+    }
+
     private static JButton makeButton(String name,boolean primary){
         JButton b=new JButton(name){
             @Override protected void paintComponent(Graphics graphics){
@@ -899,11 +1071,8 @@ public final class HowToPlayDialog {
                     else if ("incorrect".equals(result)) displayText = "× " + displayText;
                     else if (isSelected() && isEnabled()) displayText = "✓ " + displayText;
                 }
-                int textSize = 13;
-                g.setFont(GameTheme.font(Font.BOLD, textSize));
-                while (showFeedbackMarkers && g.getFontMetrics().stringWidth(displayText) > getWidth()-10 && textSize > 10) {
-                    g.setFont(GameTheme.font(Font.BOLD, --textSize));
-                }
+                g.setFont(TextSizeSupport.fitFont(g, GameTheme.font(Font.BOLD, 13),
+                        displayText, getWidth()-12, getHeight()-8));
                 FontMetrics metrics = g.getFontMetrics();
                 g.setColor(GameTheme.contrastColor(primary&&isEnabled()?WHITE:INK));
                 g.drawString(displayText,(getWidth()-metrics.stringWidth(displayText))/2,
