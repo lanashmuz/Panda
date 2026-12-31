@@ -44,12 +44,12 @@ public final class SurpriseDialog extends JDialog {
                     setDefaultCloseOperation(DISPOSE_ON_CLOSE);
                     getRootPane().setDefaultButton(revealPanelButton());
                 });
-        root.add(revealPanel, BorderLayout.CENTER);
+        root.add(TextSizeSupport.designContent(revealPanel), BorderLayout.CENTER);
         JPanel soundControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         soundControls.setOpaque(false);
         soundControls.add(GameSoundEffects.createMuteButton());
         root.add(soundControls, BorderLayout.SOUTH);
-        setContentPane(root);
+        setContentPane(TextSizeSupport.content(root));
         getRootPane().registerKeyboardAction(e -> {
                     if (revealPanel.isRevealed()) dispose();
                 }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
@@ -94,11 +94,11 @@ public final class SurpriseDialog extends JDialog {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
                 int w = getWidth(), h = getHeight();
-                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(GameTheme.NAVY), w, h, GameTheme.contrastColor(GameTheme.NAVY_LIGHT)));
                 g.fillRoundRect(0, 0, w, h, 16, 16);
                 g.clip(new RoundRectangle2D.Double(0, 0, w, h, 16, 16));
                 for (int i = 0; i < GameTheme.PLAYER_COLORS.size(); i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                     int x = i * w / GameTheme.PLAYER_COLORS.size();
                     g.fillRect(x, h - 4, (i + 1) * w / GameTheme.PLAYER_COLORS.size() - x, 4);
                 }
@@ -132,7 +132,8 @@ public final class SurpriseDialog extends JDialog {
         header.add(brand, BorderLayout.CENTER);
         return header;
     }
-    private static final class RevealPanel extends JPanel {
+    // Package-private for headless interaction tests.
+    static final class RevealPanel extends JPanel {
         private static final long serialVersionUID = 1L;
         private static final int W = 620, H = 350;
         private static final double NOTE_X = 220, NOTE_Y = 62, NOTE_W = 380, NOTE_H = 216;
@@ -159,10 +160,10 @@ public final class SurpriseDialog extends JDialog {
             setLayout(null);
             setPreferredSize(new Dimension(W, H));
             heading.setForeground(GOLD);
-            heading.setFont(GameTheme.font(Font.BOLD, 30));
+            heading.setFont(GameTheme.designFont(Font.BOLD, 30));
             add(heading);
             hint.setForeground(new Color(0xC5D4E8));
-            hint.setFont(GameTheme.font(Font.PLAIN, 15));
+            hint.setFont(GameTheme.designFont(Font.PLAIN, 15));
             add(hint);
 
             for (int i = 0; i < giftButtons.length; i++) {
@@ -208,7 +209,7 @@ public final class SurpriseDialog extends JDialog {
         }
 
         private void startHoverAnimation() {
-            if (selectedGift >= 0) return;
+            if (selectedGift >= 0 || AccessibilitySettings.isReducedMotionEnabled()) return;
             hoverStart = System.nanoTime();
             if (hoverTimer == null) {
                 hoverTimer = new Timer(16, e -> {
@@ -216,7 +217,7 @@ public final class SurpriseDialog extends JDialog {
                     for (JButton button : giftButtons) {
                         hovering |= button.getModel().isRollover();
                     }
-                    if (!hovering || selectedGift >= 0) hoverTimer.stop();
+                    if (!hovering || selectedGift >= 0 || AccessibilitySettings.isReducedMotionEnabled()) hoverTimer.stop();
                     repaint();
                 });
             }
@@ -235,25 +236,41 @@ public final class SurpriseDialog extends JDialog {
             }
             hint.setVisible(false);
             heading.setText("Surprise!");
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                finishReveal();
+                return;
+            }
             long begin = System.nanoTime();
             timer = new Timer(16, e -> {
+                if (timer != e.getSource()) return;
                 double elapsed = (System.nanoTime() - begin) / 1_000_000.0;
-                progress = Math.min(1.0, elapsed / 1050.0);
+                progress = AccessibilitySettings.isReducedMotionEnabled()
+                        ? 1.0 : Math.min(1.0, elapsed / 1050.0);
                 if (progress >= 1.0) {
-                    timer.stop();
-                    timer = null;
-                    revealed = true;
-                    heading.setText("Your Surprise");
-                    note.setVisible(true);
-                    continueButton.setVisible(true);
-                    doLayout();
-                    note.doLayout();
-                    onRevealed.run();
-                    SwingUtilities.invokeLater(() -> continueButton.requestFocusInWindow());
+                    finishReveal();
+                } else {
+                    repaint();
                 }
-                repaint();
             });
             timer.start();
+            repaint();
+        }
+
+        private void finishReveal() {
+            if (revealed) return;
+            if (timer != null) {
+                timer.stop();
+                timer = null;
+            }
+            progress = 1.0;
+            revealed = true;
+            heading.setText("Your Surprise");
+            note.setVisible(true);
+            continueButton.setVisible(true);
+            doLayout();
+            note.doLayout();
+            onRevealed.run();
+            SwingUtilities.invokeLater(() -> continueButton.requestFocusInWindow());
             repaint();
         }
 
@@ -276,9 +293,9 @@ public final class SurpriseDialog extends JDialog {
             }
             note.setBounds(bounds(NOTE_X, NOTE_Y, NOTE_W, NOTE_H));
             continueButton.setBounds(bounds(NOTE_X + 49, 292, NOTE_W - 98, 43));
-            continueButton.setFont(GameTheme.font(Font.BOLD, (float)(16 * Math.min(1.2, scale()))));
-            heading.setFont(GameTheme.font(Font.BOLD, (float)(30 * Math.min(1.2, scale()))));
-            hint.setFont(GameTheme.font(Font.PLAIN, (float)(15 * Math.min(1.2, scale()))));
+            continueButton.setFont(GameTheme.designFont(Font.BOLD, (float)(16 * Math.min(1.2, scale()))));
+            heading.setFont(GameTheme.designFont(Font.BOLD, (float)(30 * Math.min(1.2, scale()))));
+            hint.setFont(GameTheme.designFont(Font.PLAIN, (float)(15 * Math.min(1.2, scale()))));
         }
 
         @Override protected void paintComponent(Graphics graphics) {
@@ -287,7 +304,7 @@ public final class SurpriseDialog extends JDialog {
             GameTheme.configure(g);
             g.translate(offsetX(), offsetY());
             g.scale(scale(), scale());
-            g.setPaint(new GradientPaint(0, 0, NAVY, W, H, MIDNIGHT));
+            g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(NAVY), W, H, MIDNIGHT));
             g.fillRoundRect(0, 0, W, H, 24, 24);
             g.setColor(new Color(0x506786));
             g.drawRoundRect(0, 0, W-1, H-1, 24, 24);
@@ -316,7 +333,7 @@ public final class SurpriseDialog extends JDialog {
                 gift.translate(GIFT_X[i], GIFT_Y);
                 boolean hover = selectedGift == -1 && giftButtons[i].getModel().isRollover();
                 boolean focus = selectedGift == -1 && giftButtons[i].hasFocus();
-                if (hover) {
+                if (hover && !AccessibilitySettings.isReducedMotionEnabled()) {
                     double wave = (System.nanoTime() - hoverStart) / 1_000_000.0 / 160;
                     gift.translate(0, -5);
                     gift.rotate(Math.sin(wave) * .035, 64, 92);
@@ -333,7 +350,7 @@ public final class SurpriseDialog extends JDialog {
                 drawGift(gift, GIFT_COLORS[selectedGift], open, true);
                 gift.dispose();
                 if (open > 0) {
-                    Color effectColor = reaction < 0 ? new Color(0xFF989C) : GOLD;
+                    Color effectColor = reaction < 0 ? GameTheme.displayColor(new Color(0xFF989C)) : GOLD;
                     for (int i = 0; i < 8; i++) {
                         double angle = Math.PI * (1.05 + .9 * i / 7.0);
                         double distance = 14 + open * (35 + 12 * (i % 3));
@@ -402,10 +419,10 @@ public final class SurpriseDialog extends JDialog {
             int bottom = (int) Math.round(16 * scale);
             scroll.setBounds(side, top, Math.max(1, getWidth() - side * 2),
                     Math.max(1, getHeight() - top - bottom));
-            int titleSize = Math.max(1, (int) Math.round(23 * scale));
+            int titleSize = Math.max(1, (int) Math.round(23 * scale * TextSizeSupport.factor()));
             if (lastFontSize != titleSize) {
                 lastFontSize = titleSize;
-                applyTextStyles(titleSize, Math.max(1, (int) Math.round(17 * scale)));
+                applyTextStyles(titleSize, Math.max(1, (int) Math.round(17 * scale * TextSizeSupport.factor())));
             }
         }
         private void applyTextStyles(int titleSize, int messageSize) {
@@ -478,7 +495,7 @@ public final class SurpriseDialog extends JDialog {
     /** Icons are drawn in Java2D, so no emoji fonts or new assets are needed. */
     private static void drawSurpriseIcon(Graphics2D g, String title) {
         String key = title.toLowerCase(Locale.ROOT);
-        g.setColor(surpriseReaction(title) < 0 ? new Color(0xB94E59) : new Color(0x147F83));
+        g.setColor(GameTheme.displayColor(surpriseReaction(title) < 0 ? new Color(0xB94E59) : new Color(0x147F83)));
         g.setStroke(new BasicStroke(3.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         if (key.contains("back")) {
             Path2D arrow = new Path2D.Double();
@@ -527,7 +544,7 @@ public final class SurpriseDialog extends JDialog {
         private static final long serialVersionUID = 1L;
         ContinueButton(String text) {
             super(text);
-            setFont(GameTheme.font(Font.BOLD, 15));
+            setFont(GameTheme.designFont(Font.BOLD, 15));
             setForeground(MIDNIGHT);
             setContentAreaFilled(false);
             setBorderPainted(false);
@@ -665,7 +682,7 @@ public final class SurpriseDialog extends JDialog {
         lid.dispose();
 
         if (open < .9) {
-            g.setFont(GameTheme.font(Font.BOLD, 39));
+            g.setFont(GameTheme.designFont(Font.BOLD, 39));
             FontMetrics fm = g.getFontMetrics();
             int x = 64 - fm.stringWidth("?") / 2;
             g.setColor(new Color(0x81561B));

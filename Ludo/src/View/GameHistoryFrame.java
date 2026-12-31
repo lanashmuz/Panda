@@ -80,12 +80,12 @@ public class GameHistoryFrame extends JFrame {
         };
         statusLabel = new JLabel("No access to the history file.", SwingConstants.LEFT);
         statusLabel.setFont(GameTheme.font(Font.BOLD, 14));
-        statusLabel.setForeground(new Color(176, 32, 32));
-        setContentPane(createContent(icon, tableModel, statusLabel, () -> {
+        GameTheme.applyForeground(statusLabel, new Color(176, 32, 32));
+        setContentPane(TextSizeSupport.frameContent(createContent(icon, tableModel, statusLabel, () -> {
             if (onBackToMainMenu != null) {
                 onBackToMainMenu.run();
             }
-        }, this::refreshHistory));
+        }, this::refreshHistory)));
     }
     // Keep the history UI separate from CSV loading and navigation.
     private static JPanel createContent(URL icon, DefaultTableModel model,
@@ -112,12 +112,12 @@ public class GameHistoryFrame extends JFrame {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
                 int w = getWidth(), h = getHeight();
-                g.setPaint(new GradientPaint(0, 0, NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(NAVY), w, h, GameTheme.contrastColor(GameTheme.NAVY_LIGHT)));
                 g.fillRoundRect(0, 0, w, h, 20, 20);
                 java.awt.Shape clip = new RoundRectangle2D.Double(0, 0, w, h, 20, 20);
                 g.clip(clip);
                 for (int i = 0; i < 4; i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                     int start = i * w / 4;
                     g.fillRect(start, h - 5, (i + 1) * w / 4 - start, 5);
                 }
@@ -126,10 +126,10 @@ public class GameHistoryFrame extends JFrame {
         };
         header.setOpaque(false);
         header.setBorder(BorderFactory.createEmptyBorder(8, 12, 13, 12));
-        header.add(createHeaderActions(java.awt.FlowLayout.LEFT, backButton, refreshButton),
+        header.add(createHeaderActions(java.awt.FlowLayout.LEFT, backButton, refreshButton, false),
                 BorderLayout.WEST);
         header.add(title, BorderLayout.CENTER);
-        header.add(createHeaderActions(java.awt.FlowLayout.RIGHT, refreshButton, backButton),
+        header.add(createHeaderActions(java.awt.FlowLayout.RIGHT, refreshButton, backButton, true),
                 BorderLayout.EAST);
         JPanel top = new JPanel(new BorderLayout(0, 15));
         top.setOpaque(false);
@@ -172,12 +172,12 @@ public class GameHistoryFrame extends JFrame {
         JLabel[] values = new JLabel[labels.length];
         for (int i = 0; i < labels.length; i++) {
             final Color accent = colors[i];
-            JPanel metric = new RoundedCard() {
+            JPanel metric = new RoundedCard(true) {
                 @Override protected void paintComponent(Graphics graphics) {
                     super.paintComponent(graphics);
                     Graphics2D g = (Graphics2D) graphics.create();
                     GameTheme.configure(g);
-                    g.setColor(accent);
+                    g.setColor(GameTheme.displayColor(accent));
                     g.fillRoundRect(12, 16, 5, Math.max(1, getHeight() - 33), 5, 5);
                     g.dispose();
                 }
@@ -185,11 +185,11 @@ public class GameHistoryFrame extends JFrame {
             metric.setLayout(new BorderLayout(0, 3));
             metric.setBorder(BorderFactory.createEmptyBorder(13, 28, 15, 12));
             JLabel caption = new JLabel(labels[i]);
-            caption.setForeground(MUTED);
+            GameTheme.applyDarkForeground(caption, MUTED);
             caption.setFont(GameTheme.font(Font.BOLD, 13));
             values[i] = new JLabel("0");
             values[i].setFont(GameTheme.font(Font.BOLD, 28));
-            values[i].setForeground(NAVY);
+            GameTheme.applyDarkForeground(values[i], NAVY);
             metric.add(caption, BorderLayout.NORTH);
             metric.add(values[i], BorderLayout.CENTER);
             summary.add(metric);
@@ -224,20 +224,28 @@ public class GameHistoryFrame extends JFrame {
     }
     // Equal side widths are recalculated during layout. Do not cache their widths:
     // font metrics can change when a frame is first shown on a scaled display.
-    private static JPanel createHeaderActions(int alignment, JButton button, JButton otherButton) {
+    private static JPanel createHeaderActions(int alignment, JButton button,
+            JButton otherButton, boolean includeAccessibility) {
         JPanel actions = new JPanel(new java.awt.FlowLayout(alignment, 4, 6)) {
             private static final long serialVersionUID = 1L;
             @Override
             public Dimension getPreferredSize() {
                 Dimension first = button.getPreferredSize();
                 Dimension second = otherButton.getPreferredSize();
+                int backWidth = includeAccessibility ? second.width : first.width;
+                int refreshWidth = includeAccessibility ? first.width : second.width;
                 return new Dimension(
-                        Math.max(first.width, second.width) + 8,
+                        Math.max(backWidth, refreshWidth + 40) + 8,
                         Math.max(56, Math.max(first.height, second.height) + 12));
             }
         };
         actions.setOpaque(false);
         actions.add(button);
+        if (includeAccessibility) {
+            JButton accessibility = new AccessibilityButton();
+            accessibility.setPreferredSize(new Dimension(36, 36));
+            actions.add(accessibility);
+        }
         return actions;
     }
     private static void styleTable(JTable table) {
@@ -354,13 +362,13 @@ public class GameHistoryFrame extends JFrame {
             if (!selected && column == 1) {
                 if ("Easy".equals(value)) {
                     pillFill = new Color(0xE3F4EB);
-                    setForeground(new Color(0x176B43));
+                    setForeground(GameTheme.displayColor(new Color(0x176B43)));
                 } else if ("Medium".equals(value)) {
                     pillFill = new Color(0xFFF0CE);
-                    setForeground(new Color(0x815916));
+                    setForeground(GameTheme.displayColor(new Color(0x815916)));
                 } else if ("Hard".equals(value)) {
                     pillFill = new Color(0xFBE6E8);
-                    setForeground(new Color(0xAD3342));
+                    setForeground(GameTheme.displayColor(new Color(0xAD3342)));
                 }
                 if (pillFill != null) setOpaque(false);
             }
@@ -371,12 +379,12 @@ public class GameHistoryFrame extends JFrame {
             if (pillFill != null) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
-                g.setColor(getBackground());
+                g.setColor(GameTheme.contrastColor(getBackground()));
                 g.fillRect(0, 0, getWidth(), getHeight());
                 int width = Math.min(getWidth() - 12, Math.max(66,
                         g.getFontMetrics(getFont()).stringWidth(getText()) + 24));
                 int height = Math.min(28, getHeight() - 6);
-                g.setColor(pillFill);
+                g.setColor(GameTheme.displayColor(pillFill));
                 g.fillRoundRect((getWidth() - width) / 2, (getHeight() - height) / 2,
                         width, height, 12, 12);
                 g.dispose();
@@ -393,18 +401,23 @@ public class GameHistoryFrame extends JFrame {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth();
             int h = Math.max(1, getHeight());
-            g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6),
-                    w, h, GameTheme.BACKGROUND));
+            g.setPaint(new GradientPaint(0, 0, GameTheme.darkSurface(new Color(0xE9EFF6)),
+                    w, h, GameTheme.darkSurface(GameTheme.BACKGROUND)));
             g.fillRect(0, 0, w, h);
-            g.setColor(new Color(255, 255, 255, 80));
-            g.fill(new Ellipse2D.Double(-120, h * .18, 360, 275));
-            g.fill(new Ellipse2D.Double(w - 230, h * .60, 460, 290));
+            if (!GameTheme.highContrast()) {
+                g.setColor(new Color(255, 255, 255, 80));
+                g.fill(new Ellipse2D.Double(-120, h * .18, 360, 275));
+                g.fill(new Ellipse2D.Double(w - 230, h * .60, 460, 290));
+            }
             g.dispose();
         }
     }
     private static class RoundedCard extends JPanel {
         private static final long serialVersionUID = 1L;
-        RoundedCard() {
+        private final boolean dark;
+        RoundedCard() { this(false); }
+        RoundedCard(boolean dark) {
+            this.dark = dark;
             setOpaque(false);
         }
         @Override
@@ -416,9 +429,9 @@ public class GameHistoryFrame extends JFrame {
             double h = Math.max(1, getHeight() - 6);
             g.setColor(new Color(20, 44, 76, 28));
             g.fill(new RoundRectangle2D.Double(3, 5, w, h, 20, 20));
-            g.setColor(Color.WHITE);
+            g.setColor(dark ? GameTheme.darkSurface(Color.WHITE) : Color.WHITE);
             g.fill(new RoundRectangle2D.Double(0, 0, w, h, 20, 20));
-            g.setColor(GRID);
+            g.setColor(dark ? GameTheme.darkBorder(GRID) : GameTheme.contrastColor(GRID));
             g.draw(new RoundRectangle2D.Double(0.5, 0.5, w - 1, h - 1, 20, 20));
             g.dispose();
         }
@@ -429,7 +442,7 @@ public class GameHistoryFrame extends JFrame {
         HistoryButton(String text, boolean primary) {
             super(text);
             this.primary = primary;
-            setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+            setFont(GameTheme.font(Font.BOLD, 15));
             setForeground(Color.WHITE);
             setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
             setBorderPainted(false);
@@ -454,8 +467,8 @@ public class GameHistoryFrame extends JFrame {
             int h = getHeight();
             boolean pressed = getModel().isPressed();
             if (primary) {
-                Color top = primary ? GameTheme.BLUE : Color.WHITE;
-                Color bottom = primary ? new Color(0x1C54A8) : new Color(0xF1F5FA);
+                Color top = primary ? GameTheme.actionColor(GameTheme.displayColor(GameTheme.BLUE)) : Color.WHITE;
+                Color bottom = primary ? GameTheme.actionColor(GameTheme.displayColor(new Color(0x1C54A8))) : new Color(0xF1F5FA);
                 if (pressed) {
                     top = top.darker();
                     bottom = bottom.darker();
@@ -464,11 +477,11 @@ public class GameHistoryFrame extends JFrame {
                 }
                 g.setPaint(new GradientPaint(0, 0, top, 0, Math.max(1, h), bottom));
                 g.fillRoundRect(1, 1, w - 2, h - 2, 13, 13);
-                g.setColor(primary ? new Color(0x6497DE) : GRID);
+                g.setColor(GameTheme.contrastColor(primary ? GameTheme.displayColor(new Color(0x6497DE)) : GRID));
                 g.setStroke(new BasicStroke(1.2f));
                 g.drawRoundRect(1, 1, w - 3, h - 3, 13, 13);
                 if (isFocusOwner()) {
-                    g.setColor(primary ? Color.WHITE : NAVY);
+                    g.setColor(GameTheme.highContrast() && primary ? Color.BLACK : GameTheme.contrastColor(primary ? Color.WHITE : NAVY));
                     g.drawRoundRect(4, 4, w - 9, h - 9, 9, 9);
                 }
             }
@@ -481,7 +494,7 @@ public class GameHistoryFrame extends JFrame {
             String text = getText();
             int textX = (w - metrics.stringWidth(text)) / 2;
             int textY = (h - metrics.getHeight()) / 2 + metrics.getAscent();
-            g.setColor(!isEnabled() ? MUTED : !primary && (getModel().isRollover() || isFocusOwner()) ? new Color(0xBBD8FF) : getForeground());
+            g.setColor(GameTheme.highContrast() ? (primary ? Color.BLACK : Color.WHITE) : GameTheme.contrastColor(!isEnabled() ? MUTED : !primary && (getModel().isRollover() || isFocusOwner()) ? new Color(0xBBD8FF) : getForeground()));
             g.drawString(text, textX, textY);
             g.dispose();
         }
@@ -489,14 +502,14 @@ public class GameHistoryFrame extends JFrame {
     public void refreshHistory() {
         tableModel.setRowCount(0);
         if (Files.notExists(historyPath) || !Files.isReadable(historyPath)) {
-            statusLabel.setForeground(new Color(176, 32, 32));
+            GameTheme.applyForeground(statusLabel, new Color(176, 32, 32));
             statusLabel.setText("No access to the history file.");
             return;
         }
         try {
             List<GameResult> results = new GameResultCsvReader(historyPath).readAll();
             if (results.isEmpty()) {
-                statusLabel.setForeground(new Color(31, 61, 107));
+                GameTheme.applyForeground(statusLabel, new Color(31, 61, 107));
                 statusLabel.setText("No completed games found in history.");
                 return;
             }
@@ -515,10 +528,10 @@ public class GameHistoryFrame extends JFrame {
                     formatDuration(r.getDurationSeconds())
                 });
             }
-            statusLabel.setForeground(new Color(31, 61, 107));
+            GameTheme.applyForeground(statusLabel, new Color(31, 61, 107));
             statusLabel.setText("Loaded " + results.size() + " completed game(s).");
         } catch (IOException e) {
-            statusLabel.setForeground(new Color(176, 32, 32));
+            GameTheme.applyForeground(statusLabel, new Color(176, 32, 32));
             statusLabel.setText("No access to the history file.");
         }
     }

@@ -28,11 +28,12 @@ public final class PandaCustomizationDialog {
         PandaAppearance[] result = {initial};
         CustomizationPanel panel = new CustomizationPanel(name, color, initial,
                 selected -> { result[0] = selected; dialog.dispose(); }, dialog::dispose);
-        dialog.setContentPane(panel);
+        dialog.setContentPane(TextSizeSupport.content(panel));
         dialog.getRootPane().setDefaultButton(panel.applyButton);
         dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
                 KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
+        TextSizeSupport.limitToScreen(dialog);
         dialog.setResizable(false);
         dialog.setLocationRelativeTo(parent);
         dialog.setVisible(true);
@@ -234,7 +235,7 @@ public final class PandaCustomizationDialog {
             g.setStroke(new BasicStroke(isSelected() ? 2f : 1f));
             g.setColor(isSelected() ? GOLD : hasFocus() ? LIGHT : new Color(0x3A5270));
             g.drawRoundRect(1, 1, getWidth()-3, getHeight()-3, 12, 12);
-            int size = Math.max(1, Math.min(65, getHeight()-22));
+            int size = Math.max(1, Math.min(65, getHeight()-(22)));
             PandaTokenRenderer.draw(g, playerColor, (getWidth()-size)/2.0, 2, size,
                     0, 0, false, appearance);
             drawCentered(g, getText(), getWidth()/2, getHeight()-6, 12, isSelected() ? GOLD : LIGHT);
@@ -247,7 +248,7 @@ public final class PandaCustomizationDialog {
 
     private static void drawCentered(Graphics2D g, String text, int x, int y, int size, Color color) {
         g.setFont(GameTheme.font(Font.BOLD, size));
-        g.setColor(color);
+        g.setColor(GameTheme.contrastColor(color));
         g.drawString(text, x-g.getFontMetrics().stringWidth(text)/2, y);
     }
 }

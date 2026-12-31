@@ -2,6 +2,8 @@ package View;
 
 import Model.SurpriseManager;
 import org.junit.Test;
+import org.junit.Before;
+import org.junit.After;
 import javax.swing.*;
 import java.awt.Component;
 import java.awt.Container;
@@ -12,6 +14,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.Assert.*;
 
 public class HowToPlayTest {
+    private AccessibilitySettings previous;
+
+    @Before public void useAnimatedMode() throws Exception {
+        previous = AccessibilitySettings.load();
+        new AccessibilitySettings(previous.isColorblindFriendly(), previous.isHighContrast(),
+                false, previous.getTextSize()).save();
+    }
+
+    @After public void restorePreferences() throws Exception {
+        if (previous != null) previous.save();
+    }
+
     private static <T extends Component> T find(Container root, Class<T> type) {
         for (Component c : root.getComponents()) {
             if (type.isInstance(c)) return type.cast(c);

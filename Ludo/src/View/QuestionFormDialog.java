@@ -47,7 +47,7 @@ public final class QuestionFormDialog {
         boolean[] saved = {false};
         FormContent form = new FormContent(questionId, existingQuestion, onSave,
                 saved, dialog::dispose);
-        dialog.setContentPane(form);
+        dialog.setContentPane(TextSizeSupport.content(form));
         dialog.getRootPane().setDefaultButton(form.saveButton);
         dialog.getRootPane().registerKeyboardAction(
                 e -> dialog.dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
@@ -196,7 +196,7 @@ public final class QuestionFormDialog {
                 if (correctAnswerBox.getSelectedIndex() == -1
                         || difficultyBox.getSelectedIndex() == -1) {
                     errorLabel.setText("Please select a correct answer and difficulty.");
-                    errorLabel.setBackground(ERROR_FILL);
+                    GameTheme.applyBackground(errorLabel, ERROR_FILL);
                     errorLabel.setOpaque(true);
                     errorLabel.setVisible(true);
                     errorLabel.repaint();
@@ -229,9 +229,9 @@ public final class QuestionFormDialog {
             int selected = correctAnswerBox.getSelectedIndex();
             for (int i = 0; i < optionFields.length; i++) {
                 boolean correct = i == selected;
-                optionFields[i].setBackground(correct ? CORRECT_FILL : FIELD);
+                GameTheme.applyBackground(optionFields[i], correct ? CORRECT_FILL : FIELD);
                 optionFields[i].setBorder(fieldBorder(correct ? CORRECT : GameTheme.BORDER));
-                optionLabels[i].setBackground(correct ? CORRECT : SELECTED);
+                GameTheme.applyBackground(optionLabels[i], correct ? CORRECT : SELECTED);
                 optionLabels[i].setForeground(correct ? Color.WHITE : GameTheme.NAVY);
             }
         }
@@ -239,8 +239,8 @@ public final class QuestionFormDialog {
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
-            g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6),
-                    getWidth(), getHeight(), GameTheme.BACKGROUND));
+            g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(new Color(0xE9EFF6)),
+                    getWidth(), getHeight(), GameTheme.contrastColor(GameTheme.BACKGROUND)));
             g.fillRect(0, 0, getWidth(), getHeight());
             g.dispose();
         }
@@ -252,11 +252,11 @@ public final class QuestionFormDialog {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
                 int w = getWidth(), h = getHeight();
-                g.setPaint(new GradientPaint(0, 0, GameTheme.NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(GameTheme.NAVY), w, h, GameTheme.contrastColor(GameTheme.NAVY_LIGHT)));
                 g.fillRoundRect(0, 0, w, h, 20, 20);
                 g.clip(new RoundRectangle2D.Double(0, 0, w, h, 20, 20));
                 for (int i = 0; i < 4; i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                     int start = i * w / 4;
                     g.fillRect(start, h - 5, (i + 1) * w / 4 - start, 5);
                 }
@@ -289,7 +289,7 @@ public final class QuestionFormDialog {
     private static JLabel label(String text, int size, int style, Color color) {
         JLabel label = new JLabel(text);
         label.setFont(GameTheme.font(style, size));
-        label.setForeground(color);
+        GameTheme.applyForeground(label, color);
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
         label.putClientProperty("html.disable", Boolean.TRUE);
         return label;
@@ -322,7 +322,7 @@ public final class QuestionFormDialog {
 
     private static javax.swing.border.Border fieldBorder(Color color) {
         return BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(color, 1, true),
+                GameTheme.lineBorder(color, 1, true),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10));
     }
 
@@ -390,7 +390,7 @@ public final class QuestionFormDialog {
             int w = getWidth(), h = getHeight();
             g.setColor(Color.WHITE);
             g.fillRoundRect(0, 0, w - 1, h - 1, 18, 18);
-            g.setColor(GameTheme.BORDER);
+            g.setColor(GameTheme.contrastColor(GameTheme.BORDER));
             g.drawRoundRect(0, 0, w - 1, h - 1, 18, 18);
             g.dispose();
         }
@@ -470,23 +470,25 @@ public final class QuestionFormDialog {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
-            Color fill = primary ? GameTheme.BLUE : Color.WHITE;
+            Color fill = primary ? GameTheme.displayColor(GameTheme.BLUE) : Color.WHITE;
             if (getModel().isPressed()) fill = GameTheme.shade(fill, .86);
             else if (getModel().isRollover()) fill = GameTheme.shade(fill, .95);
-            g.setColor(primary ? GameTheme.PRIMARY : GameTheme.BORDER);
+            g.setColor(GameTheme.contrastColor(primary ? GameTheme.PRIMARY : GameTheme.BORDER));
             g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
-            g.setColor(fill);
+            g.setColor(GameTheme.contrastColor(fill));
             g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
             if (!primary) {
-                g.setColor(GameTheme.BORDER);
+                g.setColor(GameTheme.contrastColor(GameTheme.BORDER));
                 g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
             }
             if (isFocusOwner()) {
-                g.setColor(primary ? Color.WHITE : GameTheme.BLUE);
+                g.setColor(primary ? GameTheme.foregroundOn(fill, Color.WHITE)
+                        : (GameTheme.highContrast() ? Color.BLACK : GameTheme.displayColor(GameTheme.BLUE)));
                 g.drawRoundRect(5, 5, w - 11, h - 13, 8, 8);
             }
             g.setFont(getFont());
-            g.setColor(getForeground());
+            g.setColor(GameTheme.contrastColor(primary
+                    ? GameTheme.foregroundOn(fill, getForeground()) : getForeground()));
             FontMetrics fm = g.getFontMetrics();
             g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
                     (h - 4 - fm.getHeight()) / 2 + fm.getAscent());

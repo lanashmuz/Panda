@@ -9,7 +9,8 @@ import java.security.GeneralSecurityException;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-
+import View.AccessibilitySettings;
+import java.util.prefs.BackingStoreException;
 import Model.EncryptedQuestionRepository;
 import Model.QuestionBankFactory;
 import Model.AdminAuthenticationService;
@@ -24,6 +25,17 @@ public class Main {
 
 	public static void main(String[] args) {
 		SwingUtilities.invokeLater(() -> {
+			// Reset accessibility settings on application startup.
+			try {
+			    new AccessibilitySettings(
+			            false,
+			            false,
+			            false,
+			            AccessibilitySettings.TextSize.STANDARD
+			    ).save();
+			} catch (BackingStoreException e) {
+			    System.err.println("Could not reset accessibility settings.");
+			}
 			StartScreenFrame startFrame = new StartScreenFrame();
 			AdminAuthenticationService authentication = loadAdminAuthentication();
 

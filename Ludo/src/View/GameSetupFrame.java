@@ -70,7 +70,7 @@ public class GameSetupFrame extends JFrame {
             }
         }, (title, message) -> ExitConfirmation.showWarning(this, title, message));
 
-        setContentPane(content);
+        setContentPane(TextSizeSupport.designContent(content));
         pack();
         setMinimumSize(new Dimension(800, 520));
         WindowManager.prepare(this);
@@ -103,6 +103,7 @@ public class GameSetupFrame extends JFrame {
         private final JLabel warning = new JLabel("", SwingConstants.LEFT);
         private final ActionButton backButton = new ActionButton("Back to Main Menu", false);
         private final ActionButton startButton = new ActionButton("START GAME", true);
+        private final JButton accessibilityButton = new AccessibilityButton();
         private final JLabel environmentLabel = new JLabel("Board design:");
         private final JComboBox<GameEnvironment> environmentBox = new JComboBox<>(GameEnvironment.values());
         private int numberOfPlayers = 2;
@@ -120,6 +121,7 @@ public class GameSetupFrame extends JFrame {
             startButton.addActionListener(e -> handleStartGame());
             add(backButton);
             add(startButton);
+            add(accessibilityButton);
             ButtonGroup countGroup = new ButtonGroup();
             for (int i = 0; i < counts.length; i++) {
                 final int count = i + 2;
@@ -150,7 +152,7 @@ public class GameSetupFrame extends JFrame {
                 add(difficulties[i]);
             }
             difficulties[0].setSelected(true);
-            environmentLabel.setForeground(GameTheme.TEXT);
+            GameTheme.applyDarkForeground(environmentLabel, GameTheme.TEXT);
             environmentLabel.setLabelFor(environmentBox);
 
             environmentBox.setName("setup.environment");
@@ -159,7 +161,7 @@ public class GameSetupFrame extends JFrame {
 
             add(environmentLabel);
             add(environmentBox);
-            warning.setForeground(GameTheme.RED);
+            GameTheme.applyDarkForeground(warning, GameTheme.RED);
             add(warning);
             updatePlayerCount(2);
         }
@@ -260,12 +262,13 @@ public class GameSetupFrame extends JFrame {
             c.setBounds((int) Math.round(12 + (x - 36) * sx), (int) Math.round(y * sy),
                     Math.max(1, (int) Math.round(w * sx)), Math.max(1, (int) Math.round(h * sy)));
             if (fontSize > 0)
-                c.setFont(GameTheme.font(Font.BOLD, Math.max(12, fontSize * (float) Math.min(sx, sy))));
+                c.setFont(GameTheme.designFont(Font.BOLD, Math.max(12, fontSize * (float) Math.min(sx, sy))));
         }
 
         @Override
         public void doLayout() {
             place(backButton, 54, 28, 202, 34, 14);
+            place(accessibilityButton, 992, 28, 36, 36, 0);
 
             for (int i = 0; i < counts.length; i++)
                 place(counts[i], 480 + i * 64, 166, 56, 37, 17);
@@ -290,15 +293,15 @@ public class GameSetupFrame extends JFrame {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
-            g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6), getWidth(), getHeight(), GameTheme.BACKGROUND));
+            g.setPaint(new GradientPaint(0, 0, GameTheme.darkSurface(new Color(0xE9EFF6)), getWidth(), getHeight(), GameTheme.darkSurface(GameTheme.BACKGROUND)));
             g.fillRect(0, 0, getWidth(), getHeight());
             g.translate(12 - 36 * scaleX(), 0);
             g.scale(scaleX(), scaleY());
-            g.setColor(GameTheme.NAVY);
+            g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
             g.fillRoundRect(36, 19, 1008, 56, 16, 16);
             g.fillRect(36, 48, 1008, 27);
             String brand = "PANDA LUDO";
-            g.setFont(GameTheme.font(Font.BOLD, 23));
+            g.setFont(GameTheme.designFont(Font.BOLD, 23));
             int textWidth = (int) Math.round(g.getFontMetrics().stringWidth(brand) * textScaleX(g));
             int iconSpace = pandaIcon == null ? 0 : 44;
             int brandX = (DESIGN_W - textWidth - iconSpace) / 2;
@@ -306,7 +309,7 @@ public class GameSetupFrame extends JFrame {
                 g.drawImage(pandaIcon, brandX, 28, 33, 33, this);
             draw(g, brand, brandX + iconSpace, 53, 23, Font.BOLD, Color.WHITE);
             for (int i = 0; i < 4; i++) {
-                g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                 g.fillRect(36 + i * 252, 70, 252, 5);
             }
             draw(g, "Game Setup", 36, 109, 26, Font.BOLD, GameTheme.TEXT);
@@ -327,9 +330,9 @@ public class GameSetupFrame extends JFrame {
     private static void surface(Graphics2D g, int x, int y, int w, int h) {
         g.setColor(new Color(20, 44, 76, 14));
         g.fillRoundRect(x + 1, y + 3, w, h, 24, 24);
-        g.setColor(GameTheme.SURFACE);
+        g.setColor(GameTheme.darkSurface(GameTheme.SURFACE));
         g.fillRoundRect(x, y, w, h, 24, 24);
-        g.setColor(GameTheme.BORDER);
+        g.setColor(GameTheme.darkBorder(GameTheme.BORDER));
         g.drawRoundRect(x, y, w, h, 24, 24);
     }
 
@@ -351,21 +354,13 @@ public class GameSetupFrame extends JFrame {
                 java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         textGraphics.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS,
                 java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-        textGraphics.setFont(GameTheme.font(style, size));
-        textGraphics.setColor(color);
+        textGraphics.setFont(GameTheme.designFont(style, size));
+        textGraphics.setColor(GameTheme.darkText(color));
         textGraphics.drawString(text, 0, 0);
         textGraphics.dispose();
     }
 
-    private static Color playerColor(String name) {
-        if ("Red".equals(name))
-            return GameTheme.RED;
-        if ("Blue".equals(name))
-            return GameTheme.BLUE;
-        if ("Green".equals(name))
-            return GameTheme.GREEN;
-        return GameTheme.YELLOW;
-    }
+
 
     private static Color tint(Color c) {
         return new Color((c.getRed() + 255 * 9) / 10, (c.getGreen() + 255 * 9) / 10, (c.getBlue() + 255 * 9) / 10);
@@ -384,13 +379,15 @@ public class GameSetupFrame extends JFrame {
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
-                g.setColor(getModel().isRollover() ? GameTheme.NAVY_LIGHT : GameTheme.PRIMARY);
+                g.setColor(GameTheme.contrastColor(getModel().isRollover() ? GameTheme.NAVY_LIGHT : GameTheme.PRIMARY));
                 g.fillRoundRect(0, 0, getWidth(), getHeight(), 9, 9);
-                if (hasFocus()) {
-                    g.setColor(GameTheme.GOLD);
+                if (hasFocus() || GameTheme.highContrast()) {
+                    g.setColor(GameTheme.focusColor(GameTheme.GOLD));
                     g.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 9, 9);
                 }
-                g.setFont(GameTheme.font(Font.BOLD, Math.max(10, Math.min(12, getHeight() * .43f))));
+                g.setFont(TextSizeSupport.fitFont(g,
+                        GameTheme.designFont(Font.BOLD, Math.max(10, Math.min(12, getHeight() * .43f))),
+                        getText(), getWidth() - 10, getHeight() - 4));
                 g.setColor(Color.WHITE);
                 FontMetrics fm = g.getFontMetrics();
                 g.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2,
@@ -406,8 +403,10 @@ public class GameSetupFrame extends JFrame {
                 double scale = Math.min(getWidth(), getHeight()) / 28.0;
                 g.translate(getWidth() / 2.0, getHeight() / 2.0);
                 g.scale(scale, scale);
-                g.setColor(Boolean.TRUE.equals(getClientProperty("minimumPlayers")) ? new Color(0xA0AAB8)
-                        : getModel().isRollover() ? GameTheme.RED : GameTheme.MUTED);
+                g.setColor(GameTheme.highContrast()
+                        ? GameTheme.darkText(GameTheme.MUTED)
+                        : Boolean.TRUE.equals(getClientProperty("minimumPlayers")) ? new Color(0xA0AAB8)
+                        : getModel().isRollover() ? GameTheme.displayColor(GameTheme.RED) : GameTheme.MUTED);
                 g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawLine(-8, -6, 8, -6);
                 g.drawRoundRect(-6, -4, 12, 13, 3, 3);
@@ -440,7 +439,7 @@ public class GameSetupFrame extends JFrame {
                 if (name.isEmpty())
                     name = "Player " + (index + 1);
                 setAppearance(PandaCustomizationDialog.showDialog(this, name,
-                        playerColor((String) colorBox.getSelectedItem()), appearance));
+                        GameTheme.playerColor((String) colorBox.getSelectedItem(), GameTheme.YELLOW), appearance));
             });
             add(customizeButton);
             ButtonGroup group = new ButtonGroup();
@@ -453,17 +452,32 @@ public class GameSetupFrame extends JFrame {
                         GameTheme.configure(g);
                         int d = Math.max(1, Math.min(getWidth(), getHeight()) - 6);
                         int x = (getWidth() - d) / 2, y = (getHeight() - d) / 2;
-                        g.setColor(playerColor(colors[choice]));
+                        Color fill = GameTheme.displayColor(GameTheme.playerColor(colors[choice], GameTheme.YELLOW));
+                        g.setColor(fill);
                         g.fillOval(x, y, d, d);
-                        if (isSelected()) {
-                            g.setColor(choice == 3 ? GameTheme.NAVY : Color.WHITE);
+                        if (PlayerColorMarker.enabled()) {
+                            PlayerColorMarker.drawBadge(g, colors[choice],
+                                    x + d * .16, y + d * .16, d * .68);
+                            if (isSelected()) {
+                                g.setColor(GameTheme.focusColor(GameTheme.NAVY));
+                                g.setStroke(new BasicStroke(2.2f));
+                                g.drawOval(x - 2, y - 2, d + 4, d + 4);
+                            }
+                        } else if (isSelected()) {
+                            g.setColor(GameTheme.foregroundOn(fill,
+                                    GameTheme.contrastColor(choice == 3 ? GameTheme.NAVY : Color.WHITE)));
                             g.setStroke(new BasicStroke(2f));
                             g.drawLine(x + d / 4, y + d / 2, x + d * 2 / 5, y + d * 2 / 3);
                             g.drawLine(x + d * 2 / 5, y + d * 2 / 3, x + d * 3 / 4, y + d / 3);
+                            if (GameTheme.highContrast()) {
+                                g.setColor(GameTheme.focusColor(GameTheme.NAVY));
+                                g.drawOval(x - 2, y - 2, d + 4, d + 4);
+                            }
                         }
                         if (hasFocus()) {
-                            g.setColor(GameTheme.NAVY);
-                            g.drawOval(x - 2, y - 2, d + 4, d + 4);
+                            g.setColor(GameTheme.focusColor(GameTheme.NAVY));
+                            int focusPad = (PlayerColorMarker.enabled() || GameTheme.highContrast()) && isSelected() ? 4 : 2;
+                            g.drawOval(x - focusPad, y - focusPad, d + focusPad * 2, d + focusPad * 2);
                         }
                         g.dispose();
                     }
@@ -530,7 +544,7 @@ public class GameSetupFrame extends JFrame {
         public void doLayout() {
             double sx = getWidth() / 302.0, sy = getHeight() / 145.0;
             nameField.setBounds((int) (15 * sx), (int) (55 * sy), (int) (272 * sx), (int) (36 * sy));
-            nameField.setFont(GameTheme.font(Font.PLAIN, Math.max(11, 14 * (float) Math.min(sx, sy))));
+            nameField.setFont(GameTheme.designFont(Font.PLAIN, Math.max(11, 14 * (float) Math.min(sx, sy))));
             for (int i = 0; i < 4; i++)
                 dots[i].setBounds((int) ((24 + i * 72) * sx), (int) (99 * sy), (int) (38 * sx), (int) (38 * sy));
             customizeButton.setBounds((int) (160 * sx), (int) (17 * sy), (int) (91 * sx), (int) (30 * sy));
@@ -544,8 +558,8 @@ public class GameSetupFrame extends JFrame {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             g.scale(getWidth() / 302.0, getHeight() / 145.0);
-            Color c = playerColor((String) colorBox.getSelectedItem());
-            g.setColor(active ? tint(c) : new Color(0xF7F9FC));
+            Color c = GameTheme.displayColor(GameTheme.playerColor((String) colorBox.getSelectedItem(), GameTheme.YELLOW));
+            g.setColor(GameTheme.darkSurface(active ? tint(c) : new Color(0xF7F9FC)));
             g.fillRoundRect(1, 1, 300, 143, 18, 18);
             if (active) {
                 Graphics2D stripe = (Graphics2D) g.create();
@@ -553,15 +567,25 @@ public class GameSetupFrame extends JFrame {
                 stripe.setColor(c);
                 stripe.fillRect(1, 1, 300, 6);
                 stripe.dispose();
+                if (GameTheme.highContrast()) {
+                    g.setColor(GameTheme.darkBorder(GameTheme.BORDER));
+                    g.drawRoundRect(1, 1, 300, 143, 18, 18);
+                }
                 PandaTokenRenderer.draw(g, c, 12, 11, 42, 0, 0, false, appearance);
-                draw(g, "Player " + (index + 1), 59, 37, 18, Font.BOLD, GameTheme.TEXT);
+                String playerLabel = "Player " + (index + 1);
+                Graphics2D titleGraphics = (Graphics2D) g.create();
+                titleGraphics.setFont(TextSizeSupport.fitFont(titleGraphics,
+                        GameTheme.designFont(Font.BOLD, 18), playerLabel, 97, 39));
+                titleGraphics.setColor(GameTheme.darkText(GameTheme.TEXT));
+                titleGraphics.drawString(playerLabel, 59, 37);
+                titleGraphics.dispose();
             } else {
-                g.setColor(GameTheme.BORDER);
+                g.setColor(GameTheme.darkBorder(GameTheme.BORDER));
                 g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1,
                         new float[] { 5, 5 }, 0));
                 g.drawRoundRect(1, 1, 300, 143, 18, 18);
                 g.setStroke(new BasicStroke(2f));
-                g.setColor(GameTheme.MUTED);
+                g.setColor(GameTheme.darkText(GameTheme.MUTED));
                 g.drawOval(140, 38, 22, 22);
                 g.drawLine(145, 49, 157, 49);
                 g.drawLine(151, 43, 151, 55);
@@ -572,15 +596,15 @@ public class GameSetupFrame extends JFrame {
     }
 
     private static void pawn(Graphics2D g, int x, int y, Color color) {
-        g.setColor(color);
+        g.setColor(GameTheme.contrastColor(color));
         g.fillOval(x - 5, y - 11, 10, 10);
         g.fillRoundRect(x - 6, y - 1, 12, 10, 5, 5);
         g.fillRoundRect(x - 10, y + 7, 20, 4, 3, 3);
     }
 
     private static void centered(Graphics2D g, String text, int x, int baseline, int size, int style, Color color) {
-        g.setFont(GameTheme.font(style, size));
-        g.setColor(color);
+        g.setFont(GameTheme.designFont(style, size));
+        g.setColor(GameTheme.contrastColor(color));
         draw(g, text, x - (int) Math.round(g.getFontMetrics().stringWidth(text) * textScaleX(g) / 2), baseline, size,
                 style, color);
     }
@@ -613,7 +637,7 @@ public class GameSetupFrame extends JFrame {
 
         private void updateBorder() {
             setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(hasFocus() ? GameTheme.BLUE : GameTheme.BORDER, 1, true),
+                    GameTheme.lineBorder(hasFocus() ? GameTheme.displayColor(GameTheme.BLUE) : GameTheme.BORDER, 1, true),
                     BorderFactory.createEmptyBorder(2, 8, 2, 7)));
         }
 
@@ -623,7 +647,7 @@ public class GameSetupFrame extends JFrame {
             if (getText().isEmpty() && !hasFocus()) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
-                g.setColor(GameTheme.MUTED);
+                g.setColor(GameTheme.contrastColor(GameTheme.MUTED));
                 g.setFont(getFont());
                 FontMetrics fm = g.getFontMetrics();
                 Insets insets = getInsets();
@@ -654,7 +678,7 @@ public class GameSetupFrame extends JFrame {
         public void paintIcon(Component c, Graphics graphics, int x, int y) {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
-            g.setColor(color);
+            g.setColor(GameTheme.contrastColor(color));
             g.fillOval(x, y, 12, 12);
             g.dispose();
         }
@@ -683,44 +707,48 @@ public class GameSetupFrame extends JFrame {
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
             boolean selected = isSelected();
+            Color accent = GameTheme.displayColor(this.accent);
             if (level != null) {
-                g.setColor(selected ? tint(accent) : new Color(0xF7F9FC));
+                g.setColor(GameTheme.darkSurface(selected ? tint(accent) : new Color(0xF7F9FC)));
                 g.fillRoundRect(2, 2, w - 5, h - 5, 18, 18);
-                g.setColor(selected ? accent : GameTheme.BORDER);
+                g.setColor(selected ? GameTheme.focusColor(accent) : GameTheme.darkBorder(GameTheme.BORDER));
                 g.setStroke(new BasicStroke(selected ? 2.5f : 1f));
                 g.drawRoundRect(2, 2, w - 5, h - 5, 18, 18);
                 int x = Math.max(12, h / 5), cy = h / 2;
                 int bars = level.equals("Easy") ? 1 : level.equals("Medium") ? 2 : 3;
-                g.setColor(accent);
+                g.setColor(GameTheme.focusColor(accent));
                 for (int i = 0; i < bars; i++)
                     g.fillRoundRect(x + i * 6, cy + 8 - (i + 1) * 7, 4, (i + 1) * 7, 3, 3);
                 g.setFont(getFont());
+                g.setColor(GameTheme.darkText(GameTheme.accentText(this.accent)));
                 g.drawString(level, x + 30, cy - 3);
                 g.setFont(getFont().deriveFont(Font.PLAIN, Math.max(10f, getFont().getSize2D() * .65f)));
-                g.setColor(GameTheme.MUTED);
+                g.setColor(GameTheme.darkText(GameTheme.MUTED));
                 g.drawString(level.equals("Easy") ? "Classic Ludo"
                         : level.equals("Medium") ? "More challenges" : "Ultimate challenge", x + 30, cy + 18);
                 int r = Math.max(13, h / 5), rx = w - r - 16, ry = cy - r / 2;
-                g.setColor(selected ? accent : GameTheme.MUTED);
+                g.setColor(selected ? GameTheme.focusColor(accent) : GameTheme.darkText(GameTheme.MUTED));
                 g.drawOval(rx, ry, r, r);
                 if (selected) {
                     g.drawLine(rx + r / 4, ry + r / 2, rx + r * 2 / 5, ry + r * 3 / 4);
                     g.drawLine(rx + r * 2 / 5, ry + r * 3 / 4, rx + r * 3 / 4, ry + r / 4);
                 }
                 if (hasFocus() && !selected) {
-                    g.setColor(accent);
+                    g.setColor(GameTheme.focusColor(accent));
                     g.drawRoundRect(6, 6, w - 13, h - 13, 14, 14);
                 }
                 g.dispose();
                 return;
             }
-            g.setColor(selected ? accent : getModel().isRollover() ? new Color(0xEAF0F8) : new Color(0xF7F9FC));
+            Color choiceFill = selected ? GameTheme.focusColor(accent)
+                    : GameTheme.darkSurface(getModel().isRollover() ? new Color(0xEAF0F8) : new Color(0xF7F9FC));
+            g.setColor(choiceFill);
             g.fillRoundRect(1, 1, w - 3, h - 3, 12, 12);
-            g.setColor(selected ? GameTheme.shade(accent, .80) : GameTheme.BORDER);
+            g.setColor(GameTheme.darkBorder(selected ? GameTheme.shade(accent, .80) : GameTheme.BORDER));
             g.drawRoundRect(1, 1, w - 3, h - 3, 12, 12);
             g.setFont(getFont());
-            Color textColor = selected ? Color.WHITE : GameTheme.TEXT;
-            g.setColor(textColor);
+            Color textColor = selected ? GameTheme.foregroundOn(choiceFill, Color.WHITE) : GameTheme.darkText(GameTheme.TEXT);
+            g.setColor(GameTheme.contrastColor(textColor));
             FontMetrics fm = g.getFontMetrics();
             int baseline = (h + fm.getAscent() - fm.getDescent()) / 2;
             if (level == null) {
@@ -738,18 +766,18 @@ public class GameSetupFrame extends JFrame {
                     g.fillRoundRect(x + iconSize / 5 + i * (barW + 2), y + iconSize - iconSize / 6 - barH,
                             barW, barH, 2, 2);
                 }
-                g.setColor(textColor);
+                g.setColor(GameTheme.contrastColor(textColor));
                 g.drawString(getText(), x + iconSize + Math.max(10, h / 6), baseline);
                 int r = Math.max(13, h / 4);
                 int rx = w - Math.max(12, h / 5) - r, ry = (h - r) / 2;
                 g.setStroke(new BasicStroke(1.7f));
-                g.setColor(selected ? Color.WHITE : GameTheme.MUTED);
+                g.setColor(GameTheme.contrastColor(selected ? Color.WHITE : GameTheme.MUTED));
                 g.drawOval(rx, ry, r, r);
                 if (selected)
                     g.fillOval(rx + 4, ry + 4, Math.max(4, r - 7), Math.max(4, r - 7));
             }
             if (hasFocus()) {
-                g.setColor(selected ? Color.WHITE : GameTheme.BLUE);
+                g.setColor(selected ? GameTheme.foregroundOn(choiceFill, Color.WHITE) : GameTheme.focusColor(GameTheme.displayColor(GameTheme.BLUE)));
                 g.setStroke(new BasicStroke(1.7f));
                 g.drawRoundRect(4, 4, w - 9, h - 9, 9, 9);
             }
@@ -776,20 +804,22 @@ public class GameSetupFrame extends JFrame {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
+            Color base = GameTheme.actionColor(GameTheme.displayColor(GameTheme.GREEN));
+            Color fill = getModel().isPressed() ? GameTheme.shade(base, .84)
+                    : getModel().isRollover() ? GameTheme.shade(base, 1.12) : base;
             if (primary) {
-                g.setColor(GameTheme.shade(GameTheme.GREEN, .68));
+                g.setColor(GameTheme.shade(base, .68));
                 g.fillRoundRect(0, 3, w, h - 3, 12, 12);
-                g.setColor(getModel().isPressed() ? GameTheme.shade(GameTheme.GREEN, .84)
-                        : getModel().isRollover() ? GameTheme.shade(GameTheme.GREEN, 1.12) : GameTheme.GREEN);
+                g.setColor(GameTheme.contrastColor(fill));
                 g.fillRoundRect(0, 0, w, h - 4, 12, 12);
             } else if (getModel().isRollover()) {
                 g.setColor(new Color(0x315780));
                 g.fillRoundRect(0, 0, w - 1, h - 1, 10, 10);
             }
-            g.setColor(Color.WHITE);
-            g.setFont(getFont());
-            FontMetrics fm = g.getFontMetrics();
+            g.setColor(primary ? GameTheme.foregroundOn(fill, Color.WHITE) : Color.WHITE);
             String text = getText();
+            g.setFont(TextSizeSupport.fitFont(g, getFont(), text, w - 35, h - 6));
+            FontMetrics fm = g.getFontMetrics();
             int baseline = (h + fm.getAscent() - fm.getDescent()) / 2 - (primary ? 2 : 0);
             int x = (w - fm.stringWidth(text)) / 2 + 9;
             g.drawString(text, x, baseline);
@@ -809,7 +839,7 @@ public class GameSetupFrame extends JFrame {
                 g.drawLine(ax - 5, cy, ax, cy + 5);
             }
             if (primary && hasFocus()) {
-                g.setColor(Color.WHITE);
+                g.setColor(GameTheme.foregroundOn(fill, Color.WHITE));
                 g.setStroke(new BasicStroke(1.5f));
                 g.drawRoundRect(3, 3, w - 7, h - (primary ? 11 : 7), 8, 8);
             }

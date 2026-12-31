@@ -83,11 +83,6 @@ public class BoardPanel extends JPanel implements GameObserver {
     // Sides are ordered: left, top, right, bottom.
     private static final int[] HOME_ARROW_INDICES = { 50, 11, 24, 37 };
     private static final String[] ARROW_SYMBOLS = { "→", "↓", "←", "↑" };
-    private static final Map<String, Color> PLAYER_COLORS = Map.of(
-            "Green", GameTheme.GREEN,
-            "Yellow", GameTheme.YELLOW,
-            "Blue", GameTheme.BLUE,
-            "Red", GameTheme.RED);
     private static final Map<SquareType, Color> SQUARE_BACKGROUNDS = Map.of(
             SquareType.SAFE, new Color(0xFFE9AA),
             SquareType.QUESTION_EASY, new Color(0xBCE8CB),
@@ -374,6 +369,16 @@ public class BoardPanel extends JPanel implements GameObserver {
             onFinished.run();
             return;
         }
+        if (AccessibilitySettings.isReducedMotionEnabled()) {
+            // The model already contains the final position, including captures.
+            // Keep a single sound cue, without playing a sound for every skipped hop.
+            boolean capture = legs.stream().anyMatch(leg ->
+                    leg.destination().zone() == PieceZone.CASTLE);
+            GameSoundEffects.play(capture
+                    ? GameSoundEffects.Effect.CAPTURE : GameSoundEffects.Effect.HOP);
+            finishMovement(onFinished);
+            return;
+        }
         animationPositions = new LinkedHashMap<>(previousPositions);
         setCursor(Cursor.getDefaultCursor());
         activeLeg = legs.get(0);
@@ -384,6 +389,12 @@ public class BoardPanel extends JPanel implements GameObserver {
         Timer timer = new Timer(FRAME_DELAY_MS, null);
         timer.setCoalesce(true);
         timer.addActionListener(event -> {
+            if (!timer.isRunning()) return;
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                timer.stop();
+                finishMovement(onFinished);
+                return;
+            }
             double elapsed = (System.nanoTime() - started[0]) / 1_000_000.0;
             hopProgress = Math.min(1.0, elapsed / activeLeg.durationMs());
             if (hopProgress >= 1.0) {
@@ -396,14 +407,7 @@ public class BoardPanel extends JPanel implements GameObserver {
                     started[0] = System.nanoTime();
                 } else {
                     timer.stop();
-                    activeLeg = null;
-                    animationPositions = null;
-                    hopProgress = 0;
-                    repaint();
-                    if (isShowing()) {
-                        paintImmediately(0, 0, getWidth(), getHeight());
-                    }
-                    onFinished.run();
+                    finishMovement(onFinished);
                     return;
                 }
             }
@@ -411,6 +415,19 @@ public class BoardPanel extends JPanel implements GameObserver {
         });
         repaint();
         timer.start();
+    }
+
+    // Finish presentation using the accepted model state, exactly as in normal mode.
+    private void finishMovement(Runnable onFinished) {
+        activeLeg = null;
+        animationPositions = null;
+        hopProgress = 0;
+        setCursor(Cursor.getDefaultCursor());
+        repaint();
+        if (isShowing()) {
+            paintImmediately(0, 0, getWidth(), getHeight());
+        }
+        onFinished.run();
     }
 
     private int legDuration(MovementStep from, MovementStep to, int stepDuration) {
@@ -451,11 +468,9 @@ public class BoardPanel extends JPanel implements GameObserver {
             int boardSize = gridSize * cellSize;
             // The navy playing surface is visible between raised tiles.
             // Its extent is exactly the same grid used for mouse hit testing.
-            g2.setColor(new Color(0x10263F));
+            g2.setColor(GameTheme.contrastColor(new Color(0x10263F)));
             g2.fillRoundRect(0, 0, boardSize, boardSize, Math.max(6, cellSize / 2), Math.max(6, cellSize / 2));
-            g2.setFont(new Font(
-                    Font.DIALOG,
-                    Font.BOLD,
+            g2.setFont(GameTheme.font(Font.BOLD,
                     Math.max(12, cellSize / 2)));
             drawCastles(g2, cellSize);
             for (Map.Entry<BoardPathId, List<Square>> entry : board.getPaths().entrySet()) {
@@ -529,7 +544,7 @@ public class BoardPanel extends JPanel implements GameObserver {
         float stroke = Math.max(1.5f, size * (target ? .09f : .055f));
         g.setStroke(new BasicStroke(stroke + Math.max(1f, size * .045f),
                 BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(GameTheme.NAVY);
+        g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
         g.drawRoundRect(x, y, width, width, radius, radius);
         g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.setColor(accent);
@@ -541,7 +556,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             Polygon diamond = new Polygon(
                     new int[] { cx, cx + r, cx, cx - r },
                     new int[] { cy - r, cy, cy + r, cy }, 4);
-            g.setColor(GameTheme.NAVY);
+            g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
             g.fillPolygon(diamond);
             g.setColor(PREVIEW_TARGET);
             g.setStroke(new BasicStroke(Math.max(1f, size / 26f)));
@@ -556,17 +571,15 @@ public class BoardPanel extends JPanel implements GameObserver {
         Color background = switch (square.getType()) {
             case START -> colorFor(square.getPlayerColor());
             case ARROW -> mix(colorFor(square.getPlayerColor()), Color.WHITE, .83);
-            default -> SQUARE_BACKGROUNDS.getOrDefault(square.getType(), new Color(0xF5F8FC));
+            default -> GameTheme.displayColor(SQUARE_BACKGROUNDS.getOrDefault(square.getType(), new Color(0xF5F8FC)));
         };
         drawTile(g2, x, y, size, background);
         String symbol = switch (square.getType()) {
             case START -> "#";
             case SAFE -> "★";
             case ARROW -> arrowFor(square.getPlayerColor());
-            case QUESTION_EASY,
-                    QUESTION_MEDIUM,
-                    QUESTION_HARD ->
-                "?";
+            case QUESTION_EASY, QUESTION_MEDIUM, QUESTION_HARD ->
+                questionSymbol(square.getType());
             case SURPRISE -> "!";
             default -> "";
         };
@@ -578,13 +591,29 @@ public class BoardPanel extends JPanel implements GameObserver {
                 && !"Yellow".equals(square.getPlayerColor())) {
             symbolColor = Color.WHITE;
         }
-        g2.setFont(GameTheme.font(Font.BOLD, Math.max(11, size * .46f)));
-        g2.setColor(symbolColor);
+        if (square.getType() == SquareType.START) {
+            symbolColor = GameTheme.playerLabelColor(square.getPlayerColor(), symbolColor);
+        }
+        g2.setFont(GameTheme.font(Font.BOLD, symbol.length() > 1
+                ? Math.max(8, size * .36f) : Math.max(11, size * .46f)));
+        if (AccessibilitySettings.isHighContrastModeEnabled() && square.getType() != SquareType.START)
+            symbolColor = GameTheme.foregroundOn(background, Color.BLACK);
+        g2.setColor(GameTheme.contrastColor(symbolColor));
         FontMetrics metrics = g2.getFontMetrics();
+        while ((metrics.stringWidth(symbol) > size - 4 || metrics.getHeight() > size - 2)
+                && g2.getFont().getSize() > 8) {
+            g2.setFont(g2.getFont().deriveFont(g2.getFont().getSize2D() - 1f));
+            metrics = g2.getFontMetrics();
+        }
         int textX = x + (size - metrics.stringWidth(symbol)) / 2;
         int textY = y + (size - metrics.getHeight()) / 2
                 + metrics.getAscent();
         g2.drawString(symbol, textX, textY);
+        if (square.getType() == SquareType.START || square.getType() == SquareType.ARROW) {
+            double badge = size * .34;
+            PlayerColorMarker.drawBadge(g2, square.getPlayerColor(),
+                    x + size - badge - 1, y + size - badge - 1, badge);
+        }
     }
 
     /**
@@ -592,8 +621,18 @@ public class BoardPanel extends JPanel implements GameObserver {
      * cell's hit area.
      */
     private void drawTile(Graphics2D g, int x, int y, int size, Color color) {
+        if (AccessibilitySettings.isHighContrastModeEnabled() && size >= 9) {
+            g.setColor(GameTheme.contrastColor(color));
+            g.fillRect(x + 1, y + 1, size - 2, size - 2);
+            Graphics2D edge = (Graphics2D) g.create();
+            edge.setColor(Color.BLACK);
+            edge.setStroke(new BasicStroke(2f));
+            edge.drawRect(x + 1, y + 1, size - 3, size - 3);
+            edge.dispose();
+            return;
+        }
         if (size < 9) {
-            g.setColor(color);
+            g.setColor(GameTheme.contrastColor(color));
             g.fillRect(x, y, size, size);
             return;
         }
@@ -642,6 +681,18 @@ public class BoardPanel extends JPanel implements GameObserver {
         return SQUARE_BACKGROUNDS.getOrDefault(type, Color.WHITE);
     }
 
+    /** Identical symbols for question tiles and the board legend. */
+    static String questionSymbol(SquareType type) {
+        if (!AccessibilitySettings.isColorblindModeEnabled()
+                && !AccessibilitySettings.isHighContrastModeEnabled()) return "?";
+        return switch (type) {
+            case QUESTION_EASY -> "E?";
+            case QUESTION_MEDIUM -> "M?";
+            case QUESTION_HARD -> "H?";
+            default -> "?";
+        };
+    }
+
     boolean hasSquareType(SquareType type) {
         return board.getPaths().values().stream()
                 .flatMap(List::stream)
@@ -649,8 +700,7 @@ public class BoardPanel extends JPanel implements GameObserver {
     }
 
     private Color colorFor(String playerColor) {
-        return PLAYER_COLORS.getOrDefault(
-                playerColor, Color.GRAY);
+        return GameTheme.displayColor(GameTheme.playerColor(playerColor, Color.GRAY));
     }
 
     private String arrowFor(String playerColor) {
@@ -673,9 +723,14 @@ public class BoardPanel extends JPanel implements GameObserver {
                     x + size, y + size, GameTheme.shade(colorBase, .84)));
             g2.fillRoundRect(x + pad, y + pad, size - 2 * pad, size - 3 * pad, radius, radius);
             // Colored name strip, then four independent recessed sockets.
-            g2.setColor("Yellow".equals(color) ? GameTheme.NAVY : Color.WHITE);
-            fitCastleLabel(g2, castleName(color), x + size / 2, y + (int) (cellSize * .82),
-                    size - cellSize, Math.max(10, (int) (cellSize * .42)));
+            g2.setColor(GameTheme.contrastColor(GameTheme.playerLabelColor(color,
+                    "Yellow".equals(color) ? GameTheme.NAVY : Color.WHITE)));
+            boolean symbols = PlayerColorMarker.enabled();
+            fitCastleLabel(g2, castleName(color), x + size / 2 + (symbols ? cellSize / 3 : 0),
+                    y + (int) (cellSize * .82), size - cellSize - (symbols ? cellSize : 0),
+                    Math.max(10, (int) (cellSize * .42)));
+            PlayerColorMarker.drawBadge(g2, color, x + cellSize * .28,
+                    y + cellSize * .20, cellSize * .68);
             int innerX = x + (int) (cellSize * .65), innerY = y + (int) (cellSize * 1.10);
             int innerW = size - 2 * (int) (cellSize * .65);
             int innerH = size - (int) (cellSize * 1.65);
@@ -733,6 +788,8 @@ public class BoardPanel extends JPanel implements GameObserver {
                 int x = position[1] * cellSize;
                 int y = position[0] * cellSize;
                 drawTile(g2, x, y, cellSize, colorFor(color));
+                PlayerColorMarker.drawBadge(g2, color, x + cellSize * .28,
+                        y + cellSize * .28, cellSize * .44);
             }
             drawFinishTriangle(g2, color, cellSize);
         }
@@ -769,10 +826,14 @@ public class BoardPanel extends JPanel implements GameObserver {
         g2.setPaint(new GradientPaint(low, low, mix(color, Color.WHITE, .10),
                 high, high, GameTheme.shade(color, .82)));
         g2.fillPolygon(triangle);
-        g2.setColor(new Color(0x10263F));
+        g2.setColor(GameTheme.contrastColor(new Color(0x10263F)));
         g2.setStroke(new BasicStroke(Math.max(1f, cellSize / 20f)));
         g2.drawPolygon(triangle);
         g2.setStroke(new BasicStroke(1f));
+        double cx = (triangle.xpoints[0] + triangle.xpoints[1] + triangle.xpoints[2]) / 3.0;
+        double cy = (triangle.ypoints[0] + triangle.ypoints[1] + triangle.ypoints[2]) / 3.0;
+        double badge = cellSize * .58;
+        PlayerColorMarker.drawBadge(g2, playerColor, cx - badge / 2, cy - badge / 2, badge);
     }
 
     /** Draws a standing panda with a player-colored silhouette outline. */
@@ -795,6 +856,7 @@ public class BoardPanel extends JPanel implements GameObserver {
             double x, double y, double size, double lift, double stride, boolean sad) {
         PandaTokenRenderer.draw(g2, colorFor(playerColor), x, y, size, lift, stride, sad,
                 appearanceForColor(playerColor));
+        // The shared renderer draws the player badge with the animated panda.
     }
 
     private void drawMovementTrail(Graphics2D graphics, int cellSize) {

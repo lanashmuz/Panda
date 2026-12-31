@@ -21,6 +21,8 @@ final class PandaTokenRenderer {
             double x, double y, double size, double lift, double stride, boolean sad,
             PandaAppearance appearance) {
         if (size <= 0) return;
+        String playerIdentity = GameTheme.colorIdentity(playerColorOutline);
+        Color displayColor = GameTheme.displayColor(playerColorOutline);
         Graphics2D panda = (Graphics2D) g2.create();
         try {
             GameTheme.configure(panda);
@@ -39,7 +41,8 @@ final class PandaTokenRenderer {
             Color fur = new Color(0xFFFEFC);
             // Leave room for the colored border while keeping the token inside its hit area.
             panda.translate(50, 50);
-            panda.scale(.95, .95);
+            double outlineScale = GameTheme.highContrast() ? .90 : .95;
+            panda.scale(outlineScale, outlineScale);
             panda.translate(-50, -50);
             // A single connected silhouette follows the moving limbs and ears.
             Area outline = new Area();
@@ -51,7 +54,16 @@ final class PandaTokenRenderer {
             addPandaOutline(outline, 12, 4, 25, 25, sad ? -25 : 0);
             addPandaOutline(outline, 63, 4, 25, 25, sad ? 25 : 0);
             addPandaOutline(outline, 10, 10, 80, 53, 0);
-            panda.setColor(playerColorOutline);
+            if (GameTheme.highContrast()) {
+                // White outer edge for dark surfaces, black inner edge for light ones.
+                panda.setColor(Color.WHITE);
+                panda.setStroke(new BasicStroke(19.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                panda.draw(outline);
+                panda.setColor(Color.BLACK);
+                panda.setStroke(new BasicStroke(15.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                panda.draw(outline);
+            }
+            panda.setColor(displayColor);
             panda.setStroke(new BasicStroke(11.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             panda.fill(outline);
             panda.draw(outline);
@@ -60,7 +72,7 @@ final class PandaTokenRenderer {
             pandaOval(panda, 65, 53, 23, 28, dark, -25 + stride * 2);
             pandaOval(panda, 25, 49, 50, 42, dark, 0);
             pandaOval(panda, 32, 62, 36, 24, fur, 0);
-            PandaWardrobeRenderer.drawOutfit(panda, appearance.outfit(), playerColorOutline);
+            PandaWardrobeRenderer.drawOutfit(panda, appearance.outfit(), displayColor);
             pandaOval(panda, 27, 80 + stride * 1.3, 22, 14, dark, -8);
             pandaOval(panda, 51, 80 - stride * 1.3, 22, 14, dark, 8);
             // Friendly oversized head and black ears.
@@ -85,7 +97,11 @@ final class PandaTokenRenderer {
                 pandaOval(panda, 43, 47, 14, 10, dark, 0);
                 pandaOval(panda, 46, 52, 8, 4, new Color(0xF17F96), 0);
             }
-            PandaWardrobeRenderer.drawAccessories(panda, appearance, playerColorOutline);
+            PandaWardrobeRenderer.drawAccessories(panda, appearance, displayColor);
+            // Draw exactly one badge after the accessories, using the same hop transform.
+            if (size >= 15) {
+                PlayerColorMarker.drawBadge(panda, playerIdentity, 62, 63, 35);
+            }
         } finally {
             panda.dispose();
         }

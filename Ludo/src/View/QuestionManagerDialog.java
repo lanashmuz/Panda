@@ -55,7 +55,7 @@ public final class QuestionManagerDialog {
                 (owner, selected) -> AdminMessageDialog.confirmDelete(
                         owner, selected.getQuestionId(), selected.getQuestionText()),
                 dialog::setTitle, dialog::dispose);
-        dialog.setContentPane(content.root());
+        dialog.setContentPane(TextSizeSupport.content(content.root()));
 
         Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment()
                 .getMaximumWindowBounds();
@@ -110,8 +110,8 @@ public final class QuestionManagerDialog {
             @Override protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
-                g.setPaint(new GradientPaint(0, 0, new Color(0xE9EFF6),
-                        getWidth(), getHeight(), GameTheme.BACKGROUND));
+                g.setPaint(new GradientPaint(0, 0, GameTheme.darkSurface(new Color(0xE9EFF6)),
+                        getWidth(), getHeight(), GameTheme.darkSurface(GameTheme.BACKGROUND)));
                 g.fillRect(0, 0, getWidth(), getHeight());
                 g.dispose();
             }
@@ -141,11 +141,11 @@ public final class QuestionManagerDialog {
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
                 int w = getWidth(), h = getHeight();
-                g.setPaint(new GradientPaint(0, 0, NAVY, w, h, GameTheme.NAVY_LIGHT));
+                g.setPaint(new GradientPaint(0, 0, GameTheme.contrastColor(NAVY), w, h, GameTheme.contrastColor(GameTheme.NAVY_LIGHT)));
                 g.fillRoundRect(0, 0, w, h, 20, 20);
                 g.clip(new RoundRectangle2D.Double(0, 0, w, h, 20, 20));
                 for (int i = 0; i < 4; i++) {
-                    g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                    g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                     int start = i * w / 4;
                     g.fillRect(start, h - 5, (i + 1) * w / 4 - start, 5);
                 }
@@ -198,10 +198,13 @@ public final class QuestionManagerDialog {
         heading.add(identity, BorderLayout.CENTER);
 
         JPanel addArea = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 0, 8));
+                new FlowLayout(FlowLayout.RIGHT, 10, 8));
 
         addArea.setOpaque(false);
         addArea.add(addButton);
+        JButton accessibility = new AccessibilityButton();
+        accessibility.setPreferredSize(new Dimension(36, 36));
+        addArea.add(accessibility);
 
         heading.add(addArea, BorderLayout.EAST);
 
@@ -247,7 +250,7 @@ public final class QuestionManagerDialog {
         searchField.setForeground(NAVY);
         searchField.setCaretColor(NAVY);
         searchField.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER, 1, true),
+                GameTheme.lineBorder(BORDER, 1, true),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)));
         searchField.getAccessibleContext().setAccessibleName("Search by ID or text");
 
@@ -375,7 +378,7 @@ public final class QuestionManagerDialog {
         split.setBorder(
                 BorderFactory.createEmptyBorder());
 
-        split.setBackground(GameTheme.BACKGROUND);
+        GameTheme.applyDarkBackground(split, GameTheme.BACKGROUND);
         split.setDividerSize(12);
         split.setResizeWeight(0.32);
         split.setContinuousLayout(true);
@@ -391,11 +394,11 @@ public final class QuestionManagerDialog {
 
         footer.setOpaque(false);
 
-        footer.add(label(
+        JLabel sessionLabel = label(
                 "\u25CF  Administrator session active",
-                GameTheme.font(Font.PLAIN, 12),
-                EASY),
-                BorderLayout.WEST);
+                GameTheme.font(Font.PLAIN, 12), EASY);
+        GameTheme.applyDarkForeground(sessionLabel, EASY);
+        footer.add(sessionLabel, BorderLayout.WEST);
 
         footer.add(closeButton, BorderLayout.EAST);
 
@@ -426,6 +429,18 @@ public final class QuestionManagerDialog {
         });
 
         // ============================
+        // The details pane contains HTML colors, so rebuild it when the palette changes.
+        if (owner instanceof javax.swing.RootPaneContainer window) {
+            java.beans.PropertyChangeListener refreshDetails = e -> {
+                Question selected = questionList.getSelectedValue();
+                details.setText(selected == null
+                        ? emptyDetails("Select a question to view its details.") : formatQuestion(selected));
+                details.setCaretPosition(0);
+            };
+            window.getRootPane().addPropertyChangeListener(GameTheme.PALETTE_PROPERTY, refreshDetails);
+            window.getRootPane().addPropertyChangeListener(TextSizeSupport.PROPERTY, refreshDetails);
+        }
+
         // Search and filtering logic
         // ============================
 
@@ -657,7 +672,7 @@ public final class QuestionManagerDialog {
         JLabel label = new JLabel(text);
 
         label.setFont(font);
-        label.setForeground(color);
+        GameTheme.applyForeground(label, color);
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         label.putClientProperty(
@@ -684,7 +699,7 @@ public final class QuestionManagerDialog {
                 super.paintComponent(graphics);
                 Graphics2D g = (Graphics2D) graphics.create();
                 GameTheme.configure(g);
-                g.setColor(accent);
+                g.setColor(GameTheme.displayColor(accent));
                 g.fillRoundRect(12, 13, 5, Math.max(1, getHeight() - 26), 5, 5);
                 g.dispose();
             }
@@ -770,23 +785,24 @@ public final class QuestionManagerDialog {
             Graphics2D g = (Graphics2D) graphics.create();
             GameTheme.configure(g);
             int w = getWidth(), h = getHeight();
-            Color fill = base == null ? Color.WHITE : base;
+            Color fill = base == null ? Color.WHITE : GameTheme.BLUE.equals(base)
+                    ? GameTheme.actionColor(GameTheme.displayColor(base)) : GameTheme.displayColor(base);
             if (!isEnabled()) fill = new Color(0xE1E7EF);
             else if (getModel().isPressed()) fill = GameTheme.shade(fill, .85);
             else if (getModel().isRollover()) fill = GameTheme.shade(fill, .95);
-            g.setColor(isEnabled() && base != null ? GameTheme.shade(base, .78) : BORDER);
+            g.setColor(GameTheme.contrastColor(isEnabled() && base != null ? GameTheme.shade(GameTheme.displayColor(base), .78) : BORDER));
             g.fillRoundRect(1, 4, w - 2, h - 4, 12, 12);
-            g.setColor(fill);
+            g.setColor(GameTheme.contrastColor(fill));
             g.fillRoundRect(1, 1, w - 2, h - 5, 12, 12);
             if (base == null) {
-                g.setColor(BORDER);
+                g.setColor(GameTheme.contrastColor(BORDER));
                 g.drawRoundRect(1, 1, w - 3, h - 6, 12, 12);
             }
             if (isFocusOwner()) {
-                g.setColor(base == null ? GameTheme.BLUE : Color.WHITE);
+                g.setColor(base == null ? GameTheme.displayColor(GameTheme.BLUE) : GameTheme.foregroundOn(fill, Color.WHITE));
                 g.drawRoundRect(5, 5, w - 11, h - 13, 8, 8);
             }
-            g.setColor(isEnabled() ? getForeground() : MUTED);
+            g.setColor(GameTheme.contrastColor(isEnabled() ? (base == null ? getForeground() : GameTheme.foregroundOn(fill, Color.WHITE)) : MUTED));
             g.setFont(getFont());
             FontMetrics fm = g.getFontMetrics();
             g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
@@ -826,32 +842,33 @@ public final class QuestionManagerDialog {
             int w = getWidth(), h = getHeight();
             g.setColor(Color.WHITE);
             g.fillRect(0, 0, w, h);
-            g.setColor(selected ? SELECTED : FIELD);
+            g.setColor(GameTheme.contrastColor(selected ? SELECTED : FIELD));
             g.fillRoundRect(2, 3, w - 5, h - 7, 12, 12);
-            g.setColor(selected || focused ? GameTheme.BLUE : BORDER);
+            g.setColor(GameTheme.contrastColor(selected || focused ? GameTheme.displayColor(GameTheme.BLUE) : BORDER));
             g.drawRoundRect(2, 3, w - 6, h - 8, 12, 12);
             if (selected) {
-                g.setColor(GameTheme.BLUE);
+                g.setColor(GameTheme.displayColor(GameTheme.BLUE));
                 g.fillRoundRect(3, 9, 4, h - 19, 4, 4);
             }
 
             String level = safe(question.getDifficulty());
-            g.setFont(GameTheme.font(Font.BOLD, 12));
-            FontMetrics badgeMetrics = g.getFontMetrics();
+            g.setFont(GameTheme.designFont(Font.BOLD, 12));
+            FontMetrics badgeMetrics = g.getFontMetrics(new Font(Font.SANS_SERIF, Font.BOLD, 12));
             int badgeWidth = Math.min(Math.max(1, w - 65),
                     badgeMetrics.stringWidth(level) + 18);
             int badgeX = w - badgeWidth - 13;
-            g.setColor(levelFill(level));
+            g.setColor(GameTheme.displayColor(levelFill(level)));
             g.fillRoundRect(badgeX, 11, badgeWidth, 21, 8, 8);
-            g.setColor(levelColor(level));
-            drawClipped(g, level, badgeX + 8, 25, badgeWidth - 14);
+            g.setColor(GameTheme.displayColor(levelColor(level)));
+            g.setFont(TextSizeSupport.fitFont(g, g.getFont(), level, badgeWidth - 8, 20));
+            drawClipped(g, level, badgeX + 4, 25, badgeWidth - 8);
 
-            g.setFont(GameTheme.font(Font.BOLD, 14));
-            g.setColor(NAVY);
+            g.setFont(GameTheme.designFont(Font.BOLD, 14));
+            g.setColor(GameTheme.contrastColor(NAVY));
             drawClipped(g, safe(question.getQuestionId()), 13, 26, badgeX - 22);
 
-            g.setFont(GameTheme.font(Font.PLAIN, 13));
-            g.setColor(NAVY);
+            g.setFont(GameTheme.designFont(Font.PLAIN, 13));
+            g.setColor(GameTheme.contrastColor(NAVY));
             String snippet = safe(question.getQuestionText()).replaceAll("\\s+", " ");
             drawClipped(g, snippet, 13, 48, w - 27);
             g.dispose();
@@ -911,7 +928,7 @@ public final class QuestionManagerDialog {
                     RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON);
 
-            g2.setColor(fill);
+            g2.setColor(GameTheme.contrastColor(fill));
 
             g2.fillRoundRect(
                     0, 0,
@@ -919,7 +936,7 @@ public final class QuestionManagerDialog {
                     getHeight() - 1,
                     16, 16);
 
-            g2.setColor(outline);
+            g2.setColor(GameTheme.contrastColor(outline));
 
             g2.drawRoundRect(
                     0, 0,
@@ -954,6 +971,7 @@ public final class QuestionManagerDialog {
     }
 
     private static String hex(Color color) {
+        color = GameTheme.displayColor(color);
 
         return String.format(
                 "#%06X",
@@ -964,7 +982,7 @@ public final class QuestionManagerDialog {
 
         return "<html><body style='"
                 + "font-family:sans-serif;"
-                + "font-size:14pt;"
+                + "font-size:" + TextSizeSupport.textPixels(14) + "pt;"
                 + "color:" + hex(NAVY) + ";"
                 + "background-color:"
                 + hex(Color.WHITE)
@@ -989,7 +1007,7 @@ public final class QuestionManagerDialog {
                 new StringBuilder(htmlStart());
 
         // Question ID and difficulty
-        out.append("<p style='font-size:12pt; color:")
+        out.append("<p style='font-size:" + TextSizeSupport.textPixels(12) + "pt; color:")
                 .append(hex(GameTheme.BLUE))
                 .append(";'><b>QUESTION ")
                 .append(html(q.getQuestionId()))
@@ -1001,12 +1019,12 @@ public final class QuestionManagerDialog {
                 .append("</b></p>");
 
         // Question title
-        out.append("<h2 style='font-size:19pt; margin-top:5px; margin-bottom:8px;'>")
+        out.append("<h2 style='font-size:" + TextSizeSupport.textPixels(19) + "pt; margin-top:5px; margin-bottom:8px;'>")
                 .append(html(q.getQuestionText()))
                 .append("</h2>");
 
         out.append(
-                "<p style='font-size:12pt; margin-top:4px; margin-bottom:4px;'>"
+                "<p style='font-size:" + TextSizeSupport.textPixels(12) + "pt; margin-top:4px; margin-bottom:4px;'>"
                 + "<b>ANSWER OPTIONS</b></p>");
 
         // Individual answer cards
@@ -1056,19 +1074,19 @@ public final class QuestionManagerDialog {
                     .append(
                             "<p style='margin-top:0;"
                             + "margin-bottom:2px;"
-                            + "font-size:3pt;'>"
+                            + "font-size:" + TextSizeSupport.textPixels(3) + "pt;'>"
                             + "&nbsp;</p>");
         }
 
         // Explanation
-        out.append("<p style='font-size:12pt; margin-top:8px; margin-bottom:4px;'><b>EXPLANATION</b></p>")
+        out.append("<p style='font-size:" + TextSizeSupport.textPixels(12) + "pt; margin-top:8px; margin-bottom:4px;'><b>EXPLANATION</b></p>")
                 .append("<table width='100%' cellpadding='10' cellspacing='0' border='0'><tr><td bgcolor='#F1F5FA'>")
                 .append(html(q.getExplanation()))
                 .append("</td></tr></table>");
 
         // Topic and source
         out.append("<hr>")
-                .append("<p style='font-size:12pt;'>")
+                .append("<p style='font-size:" + TextSizeSupport.textPixels(12) + "pt;'>")
                 .append("<b>Topic:</b> ")
                 .append(html(q.getTopic()))
                 .append("<br><b>Source:</b> ")

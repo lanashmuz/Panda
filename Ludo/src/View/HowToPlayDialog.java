@@ -26,7 +26,7 @@ public final class HowToPlayDialog {
         JDialog dialog = new JDialog(owner, "Panda Ludo - How to Play", Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         GuidePanel guide = new GuidePanel(dialog::dispose);
-        dialog.setContentPane(guide);
+        dialog.setContentPane(TextSizeSupport.content(guide));
         dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke("ESCAPE"),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
@@ -75,13 +75,13 @@ public final class HowToPlayDialog {
                     @Override protected void paintComponent(Graphics graphics) {
                         Graphics2D g = (Graphics2D) graphics.create();
                         GameTheme.configure(g);
-                        g.setColor(isSelected() ? GOLD : getModel().isRollover() ? new Color(0x34516F) : new Color(0x203955));
+                        g.setColor(isSelected() ? GameTheme.actionColor(GOLD) : GameTheme.darkSurface(getModel().isRollover() ? new Color(0x34516F) : new Color(0x203955)));
                         g.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                        g.setColor(isSelected() ? DARK : WHITE);
+                        g.setColor(GameTheme.contrastColor(isSelected() ? DARK : WHITE));
                         g.setFont(GameTheme.font(Font.BOLD, 14));
                         g.drawString(getText(), 13, (getHeight()+g.getFontMetrics().getAscent()-g.getFontMetrics().getDescent())/2);
                         if (hasFocus()) {
-                            g.setColor(isSelected() ? NAVY : GOLD);
+                            g.setColor(GameTheme.contrastColor(isSelected() ? NAVY : GOLD));
                             g.drawRoundRect(1, 1, getWidth()-3, getHeight()-3, 12, 12);
                         }
                         g.dispose();
@@ -109,8 +109,16 @@ public final class HowToPlayDialog {
             JLabel guideTitle = new JLabel("HOW TO PLAY");
             guideTitle.setFont(GameTheme.font(Font.BOLD, 12));
             guideTitle.setForeground(GameTheme.MUTED);
-            header.add(guideTitle, BorderLayout.NORTH);
-            header.add(pageName, BorderLayout.CENTER);
+            JPanel headerText = transparent(new BorderLayout());
+            headerText.add(guideTitle, BorderLayout.NORTH);
+            headerText.add(pageName, BorderLayout.CENTER);
+            header.add(headerText, BorderLayout.CENTER);
+
+            JPanel headerActions = transparent(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            JButton accessibility = new AccessibilityButton();
+            accessibility.setPreferredSize(new Dimension(36, 36));
+            headerActions.add(accessibility);
+            header.add(headerActions, BorderLayout.EAST);
             right.add(header, BorderLayout.NORTH);
 
             main.setOpaque(false);
@@ -145,6 +153,7 @@ public final class HowToPlayDialog {
                 case CUSTOMIZE -> customizePage();
                 case WINNING -> winningPage();
             };
+            TextSizeSupport.refresh(activePage);
             JScrollPane scroll = new JScrollPane(activePage);
             scroll.setBorder(null);
             scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -192,7 +201,7 @@ public final class HowToPlayDialog {
                 int left=castleEnd+30+i*(w-castleEnd-104)/5;
                 g.setColor(i==4 ? GOLD : new Color(0xDCE9F5));
                 g.fillRoundRect(left,h/2-22,38,44,9,9);
-                g.setColor(NAVY);
+                g.setColor(GameTheme.contrastColor(NAVY));
                 centered(g, i==4 ? "HOME" : Integer.toString(i+1), left+19,h/2+4, i==4?9:12,NAVY);
             }
             arrow(g,castleEnd+5,h/2,castleEnd+28,h/2);
@@ -281,6 +290,10 @@ public final class HowToPlayDialog {
             pending = result;
             frames = 0;
             roll.setEnabled(false);
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                finishRoll();
+                return;
+            }
             outcome.setText("Rolling the dice...");
             detail.setText("Wait for the result, then watch the panda move.");
             dice.setRolling(true);
@@ -289,11 +302,15 @@ public final class HowToPlayDialog {
         }
         void advanceRollFrame() {
             if (pending == null) return;
-            if (++frames < 12) {
+            if (!AccessibilitySettings.isReducedMotionEnabled() && ++frames < 12) {
                 dice.display(pending.level, 1 + random.nextInt(6),
                         pending.level.multiplierFaces == 0 ? 0 : 1 + random.nextInt(pending.level.multiplierFaces));
                 return;
             }
+            finishRoll();
+        }
+        private void finishRoll() {
+            if (pending == null) return;
             rolling.stop();
             DemoRoll result = pending;
             pending = null;
@@ -385,12 +402,18 @@ public final class HowToPlayDialog {
         void animate(int steps) {
             stop(); position=0; frame=0;
             target=Math.max(0, Math.min(30,steps));
-            if (target>0) timer.start(); else onFinished.run();
+            if (target > 0 && !AccessibilitySettings.isReducedMotionEnabled()) {
+                timer.start();
+            } else {
+                position = target;
+                onFinished.run();
+            }
             repaint();
         }
         void advanceFrame() {
             if (position >= target) return;
-            position = Math.min(target, ++frame / 5.0);
+            position = AccessibilitySettings.isReducedMotionEnabled()
+                    ? target : Math.min(target, ++frame / 5.0);
             if (position >= target) { stop(); onFinished.run(); }
             repaint();
         }
@@ -404,8 +427,9 @@ public final class HowToPlayDialog {
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g=(Graphics2D) graphics.create();
             GameTheme.configure(g);
-            int cell=Math.max(8,Math.min(46,Math.min((getWidth()-16)/11,(getHeight()-10)/3)));
-            int start=(getWidth()-cell*11)/2;
+            int width = getWidth(), height = getHeight();
+            int cell=Math.max(8,Math.min(46,Math.min((width-16)/11,(height-10)/3)));
+            int start=(width-cell*11)/2;
             for(int i=0;i<=30;i++){
                 int x=start+col(i)*cell,y=5+i/11*cell;
                 g.setColor(i==target && target>0?GOLD:i>0&&i<=target?new Color(0xC2E9F7):new Color(0xDDE5ED));
@@ -468,7 +492,7 @@ public final class HowToPlayDialog {
             resetScenario();
             attempted=true; reset.setEnabled(true);
             Scenario scenario=(Scenario)scenarios.getSelectedItem();
-            if(scenario==Scenario.BLOCK){
+            if(scenario==Scenario.BLOCK || AccessibilitySettings.isReducedMotionEnabled()){
                 finishScenario();
             } else {
                 tryMove.setEnabled(false);
@@ -479,6 +503,10 @@ public final class HowToPlayDialog {
         }
         void advanceFrame(){
             if(!attempted || finished)return;
+            if (AccessibilitySettings.isReducedMotionEnabled()) {
+                finishScenario();
+                return;
+            }
             Scenario scenario=(Scenario)scenarios.getSelectedItem();
             if(blueProgress<3){
                 blueProgress=Math.min(3,blueProgress+.2);
@@ -492,7 +520,9 @@ public final class HowToPlayDialog {
         void finishScenario(){
             stop(); finished=true; tryMove.setEnabled(true);
             Scenario scenario=(Scenario)scenarios.getSelectedItem();
-            feedback.setForeground(scenario==Scenario.BLOCK?new Color(0xAC3040):new Color(0x147347));
+            if (scenario != Scenario.BLOCK) blueProgress = 3;
+            if (scenario == Scenario.CAPTURE) captureProgress = 1;
+            GameTheme.applyForeground(feedback, scenario==Scenario.BLOCK?new Color(0xAC3040):new Color(0x147347));
             feedback.setText(scenarioOutcome(scenario));
             art.repaint();
         }
@@ -508,27 +538,30 @@ public final class HowToPlayDialog {
             double size=cell-10;
             for(int i=0;i<5;i++){
                 Color fill=i==3&&scenario==Scenario.SAFE?GOLD
-                        :i==3&&attempted&&scenario==Scenario.BLOCK?new Color(0xF4B7BE)
+                        :i==3&&attempted&&scenario==Scenario.BLOCK?GameTheme.displayColor(new Color(0xF4B7BE))
                         :attempted&&i>0&&i<=3?new Color(0xB7E5F4):new Color(0xDCE5EF);
-                g.setColor(fill);g.fillRoundRect(x+i*cell,y,cell-5,cell-5,8,8);
+                g.setColor(GameTheme.contrastColor(fill));g.fillRoundRect(x+i*cell,y,cell-5,cell-5,8,8);
                 if(i==3&&scenario==Scenario.SAFE)centered(g,"★",x+i*cell+cell/2,y+cell-8,15,NAVY);
             }
             // The castle occupies a separate, fixed area, never a path square.
-            g.setColor(new Color(0x583544));g.fillRoundRect(castleX,y,cell-5,cell-5,9,9);
-            g.setColor(new Color(0xE89BA6));g.drawRoundRect(castleX,y,cell-5,cell-5,9,9);
+            g.setColor(GameTheme.displayColor(new Color(0x583544)));
+            g.fillRoundRect(castleX,y,cell-5,cell-5,9,9);
+            g.setColor(GameTheme.displayColor(new Color(0xE89BA6)));
+            g.drawRoundRect(castleX,y,cell-5,cell-5,9,9);
+            PlayerColorMarker.drawBadge(g, "Red", castleX+3, y+3, Math.max(9,cell*.23));
             centered(g,"RED CASTLE",castleX+(cell-5)/2,y+cell+15,10,WHITE);
             centered(g,"START",x+(cell-5)/2,y+cell+15,10,WHITE);
             centered(g,"TARGET",x+3*cell+(cell-5)/2,y+cell+15,10,WHITE);
 
             if(attempted){
                 int from=x+(cell-5)/2,to=x+3*cell+(cell-5)/2;
-                g.setColor(scenario==Scenario.BLOCK?new Color(0xF6C1C7):GOLD);
+                g.setColor(GameTheme.displayColor(scenario==Scenario.BLOCK?new Color(0xF6C1C7):GOLD));
                 g.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,1,new float[]{6,5},0));
                 g.drawLine(from,24,to-5,24);
                 g.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
                 g.drawLine(to-12,19,to-4,24);g.drawLine(to-12,29,to-4,24);
                 if(scenario==Scenario.BLOCK){
-                    g.setColor(new Color(0xDB4F60));g.fillOval(to-10,14,20,20);
+                    g.setColor(GameTheme.displayColor(new Color(0xDB4F60)));g.fillOval(to-10,14,20,20);
                     g.setColor(WHITE);g.drawLine(to-4,20,to+4,28);g.drawLine(to+4,20,to-4,28);
                 }
             }
@@ -567,9 +600,9 @@ public final class HowToPlayDialog {
         legend.add(tile("★ Safe","Protected",new Color(0xFFE9AA)));
         legend.add(tile("# Start","Protected",new Color(0xBFD5F6)));
         legend.add(tile("→ Arrow","Follow your color",new Color(0xBFD5F6)));
-        legend.add(tile("? Easy","Question",new Color(0xBCE8CB)));
-        legend.add(tile("? Medium","Question",new Color(0xFFD985)));
-        legend.add(tile("? Hard","Question",new Color(0xF4B5C0)));
+        legend.add(questionTile("Easy", SquareType.QUESTION_EASY));
+        legend.add(questionTile("Medium", SquareType.QUESTION_MEDIUM));
+        legend.add(questionTile("Hard", SquareType.QUESTION_HARD));
         legend.add(tile("! Surprise","Protected",new Color(0xDCC6F6)));
         add(p,legend);
         add(p,paragraph("Home-path squares are protected too. Question squares are not protected. Two pandas of the same color on one square form a double block and prevent opponents from landing on or crossing it."));
@@ -578,9 +611,23 @@ public final class HowToPlayDialog {
         return p;
     }
 
+    private static JPanel questionTile(String title, SquareType type) {
+        // Read the current setting when painting, without resetting a running demo.
+        JLabel heading = new JLabel("? " + title, SwingConstants.CENTER) {
+            @Override public String getText() {
+                return type == null ? super.getText() : BoardPanel.questionSymbol(type) + " " + title;
+            }
+        };
+        return tile(heading, "Question", BoardPanel.squareBackground(type));
+    }
+
     private static JPanel tile(String title,String subtitle,Color background){
-        JPanel p=new JPanel(new BorderLayout(0,4));p.setBackground(background);p.setBorder(new EmptyBorder(9,8,9,8));
-        JLabel h=new JLabel(title,SwingConstants.CENTER);h.setFont(GameTheme.font(Font.BOLD,14));
+        return tile(new JLabel(title,SwingConstants.CENTER),subtitle,background);
+    }
+
+    private static JPanel tile(JLabel h,String subtitle,Color background){
+        JPanel p=new JPanel(new BorderLayout(0,4));GameTheme.applyBackground(p, background);p.setBorder(new EmptyBorder(9,8,9,8));
+        h.setFont(GameTheme.font(Font.BOLD,14));
         JLabel s=new JLabel(subtitle,SwingConstants.CENTER);s.setFont(GameTheme.font(Font.PLAIN,11));
         p.add(h,BorderLayout.NORTH);p.add(s,BorderLayout.CENTER);return p;
     }
@@ -629,7 +676,7 @@ public final class HowToPlayDialog {
                 if(selected<0||submitted)return;
                 submitted=true;
                 feedback.setText(questionFeedback(selected));
-                feedback.setForeground(PRACTICE_QUESTION.isCorrectAnswer(selected)?new Color(0x147347):new Color(0xAC3040));
+                GameTheme.applyForeground(feedback, PRACTICE_QUESTION.isCorrectAnswer(selected)?new Color(0x147347):new Color(0xAC3040));
                 for(int j=0;j<answers.length;j++){
                     answers[j].putClientProperty("guide.answer.result",PRACTICE_QUESTION.isCorrectAnswer(j)?"correct":j==selected?"incorrect":null);
                     answers[j].setEnabled(false);answers[j].repaint();
@@ -773,15 +820,15 @@ public final class HowToPlayDialog {
         JPanel p=new JPanel(){
             @Override protected void paintComponent(Graphics graphics){
                 Graphics2D g=(Graphics2D)graphics.create();GameTheme.configure(g);
-                g.setColor(NAVY);g.fillRoundRect(0,0,getWidth(),getHeight(),18,18);
-                painter.paint(g,getWidth(),getHeight());g.dispose();
+                g.setColor(GameTheme.contrastColor(NAVY));g.fillRoundRect(0,0,getWidth(),getHeight(),18,18);
+                painter.paint(g, getWidth(), getHeight());g.dispose();
             }
         };
         p.setOpaque(false);p.setPreferredSize(new Dimension(680,height));
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));p.setAlignmentX(Component.LEFT_ALIGNMENT);return p;
     }
     private static void centered(Graphics2D g,String s,int x,int y,int size,Color color){
-        g.setFont(GameTheme.font(Font.BOLD,size));g.setColor(color);
+        g.setFont(GameTheme.designFont(Font.BOLD,size));g.setColor(GameTheme.contrastColor(color));
         g.drawString(s,x-g.getFontMetrics().stringWidth(s)/2,y);
     }
     private static void arrow(Graphics2D g,int x,int y,int x2,int y2){
@@ -792,9 +839,9 @@ public final class HowToPlayDialog {
         @Override public Dimension getPreferredScrollableViewportSize(){return getPreferredSize();}
         @Override public int getScrollableUnitIncrement(Rectangle visible,int orientation,int direction){return 18;}
         @Override public int getScrollableBlockIncrement(Rectangle visible,int orientation,int direction){return Math.max(18,(orientation==SwingConstants.VERTICAL?visible.height:visible.width)-18);}
-        @Override public boolean getScrollableTracksViewportWidth(){return getParent()!=null && getParent().getWidth()>=700;}
+        @Override public boolean getScrollableTracksViewportWidth(){return getParent()!=null && getParent().getWidth()>=(700);}
         @Override public boolean getScrollableTracksViewportHeight(){return false;}
-        @Override public Dimension getPreferredSize(){Dimension d=super.getPreferredSize();return new Dimension(700,d.height);}
+        @Override public Dimension getPreferredSize(){Dimension d=super.getPreferredSize();return new Dimension((700),d.height);}
     }
     private static JPanel page(){
         JPanel p=new GuidePage();p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS));p.setBackground(PALE);
@@ -842,9 +889,25 @@ public final class HowToPlayDialog {
                 if(isSelected() && isEnabled()){base=new Color(0xFFF1CC);outline=new Color(0xBD912A);}
                 if("correct".equals(result)){base=new Color(0xDFF4E8);outline=new Color(0x29975C);}
                 if("incorrect".equals(result)){base=new Color(0xFBE4E4);outline=new Color(0xCF4444);}
-                g.setColor(base);g.fillRoundRect(0,0,getWidth(),getHeight(),10,10);
-                g.setColor(outline);g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,10,10);
-                centered(g,getText(),getWidth()/2,(getHeight()+g.getFontMetrics(GameTheme.font(Font.BOLD,13)).getAscent()-g.getFontMetrics(GameTheme.font(Font.BOLD,13)).getDescent())/2,13,primary&&isEnabled()?WHITE:INK);
+                g.setColor(GameTheme.displayColor(base));g.fillRoundRect(0,0,getWidth(),getHeight(),10,10);
+                g.setColor(GameTheme.displayColor(outline));g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,10,10);
+                String displayText = getText();
+                boolean showFeedbackMarkers = AccessibilitySettings.isColorblindModeEnabled()
+                        || AccessibilitySettings.isHighContrastModeEnabled();
+                if (showFeedbackMarkers) {
+                    if ("correct".equals(result)) displayText = "✓ " + displayText;
+                    else if ("incorrect".equals(result)) displayText = "× " + displayText;
+                    else if (isSelected() && isEnabled()) displayText = "✓ " + displayText;
+                }
+                int textSize = 13;
+                g.setFont(GameTheme.font(Font.BOLD, textSize));
+                while (showFeedbackMarkers && g.getFontMetrics().stringWidth(displayText) > getWidth()-10 && textSize > 10) {
+                    g.setFont(GameTheme.font(Font.BOLD, --textSize));
+                }
+                FontMetrics metrics = g.getFontMetrics();
+                g.setColor(GameTheme.contrastColor(primary&&isEnabled()?WHITE:INK));
+                g.drawString(displayText,(getWidth()-metrics.stringWidth(displayText))/2,
+                        (getHeight()+metrics.getAscent()-metrics.getDescent())/2);
                 g.dispose();
             }
         };

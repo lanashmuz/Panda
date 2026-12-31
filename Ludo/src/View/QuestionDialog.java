@@ -37,9 +37,6 @@ public class QuestionDialog extends JDialog {
     private static final Color INCORRECT_FILL = new Color(0x593341);
     private static final Color CORRECT_ACCENT = new Color(0x83DEAA);
     private static final Color INCORRECT_ACCENT = new Color(0xFFAFB8);
-    private static final Font QUESTION_FONT = GameTheme.font(Font.BOLD, 22);
-    private static final Font ANSWER_FONT = GameTheme.font(Font.PLAIN, 16);
-    private static final Font ANSWER_BOLD = GameTheme.font(Font.BOLD, 16);
     private static final FontRenderContext TEXT_CONTEXT = new FontRenderContext(null, true, true);
 
     private final QuestionPanel questionPanel;
@@ -79,6 +76,7 @@ public class QuestionDialog extends JDialog {
             }
         });
 
+        TextSizeSupport.refresh(questionPanel);
         setContentPane(questionPanel);
         getRootPane().setDefaultButton(null);
 
@@ -143,7 +141,7 @@ public class QuestionDialog extends JDialog {
         Insets frame = getInsets();
         int frameWidth = frame.left + frame.right;
         int frameHeight = frame.top + frame.bottom;
-        int width = Math.min(maxWidth, Math.max(900, getWidth()));
+        int width = Math.min(maxWidth, Math.max((900), getWidth()));
         int height = questionPanel.requiredHeightForWidth(width - frameWidth) + frameHeight;
         if (height > maxHeight && width < maxWidth) {
             width = maxWidth;
@@ -313,11 +311,11 @@ public class QuestionDialog extends JDialog {
             status.setOpaque(false);
             feedback.setName("question.feedback");
             // Reserve space for every status so the longer result text never clips.
-            FontMetrics statusMetrics = feedback.getFontMetrics(feedback.getFont());
+            FontMetrics statusMetrics = feedback.getFontMetrics(GameTheme.designFont(Font.BOLD, 17));
             int statusWidth = 0;
             for (String text : List.of("Choose one answer", "Answer selected", "Correct answer!", "Incorrect answer"))
                 statusWidth = Math.max(statusWidth, statusMetrics.stringWidth(text));
-            Dimension statusSize = new Dimension(statusWidth + 8, feedback.getPreferredSize().height);
+            Dimension statusSize = new Dimension(statusWidth + 8, statusMetrics.getHeight());
             feedback.setPreferredSize(statusSize);
             feedback.setMinimumSize(statusSize);
             feedback.setMaximumSize(statusSize);
@@ -392,7 +390,7 @@ public class QuestionDialog extends JDialog {
             // BasicTextUI computes the wrapped height after the text area receives its width.
             explanationText.setSize(width, Short.MAX_VALUE);
             int textHeight = explanationText.getPreferredSize().height + 3;
-            int height = Math.min(110, Math.max(20, textHeight));
+            int height = Math.min((110), Math.max((20), textHeight));
             if (explanationScroll.getPreferredSize().height != height)
                 explanationScroll.setPreferredSize(new Dimension(0, height));
         }
@@ -409,6 +407,7 @@ public class QuestionDialog extends JDialog {
 
         @Override public Dimension getPreferredSize() {
             int width = getWidth() > 0 ? getWidth() : CONTENT_WIDTH + 32;
+            
             return new Dimension(width, requiredHeightForWidth(width));
         }
 
@@ -430,7 +429,7 @@ public class QuestionDialog extends JDialog {
                 answerButtons[i].showResult(i == correctIndex, i == selectedAnswerIndex);
             }
             feedback.setText(correct ? "Correct answer!" : "Incorrect answer");
-            feedback.setForeground(correct ? CORRECT_ACCENT : INCORRECT_ACCENT);
+            GameTheme.applyForeground(feedback, correct ? CORRECT_ACCENT : INCORRECT_ACCENT);
             detail.setText("Correct answer: " + (char) ('A' + correctIndex));
             explanationCard.setVisible(true);
             continueButton.setEnabled(true);
@@ -467,31 +466,32 @@ public class QuestionDialog extends JDialog {
             int w = getWidth();
             // The same four-color accent as the game results screen.
             for (int i = 0; i < 4; i++) {
-                g.setColor(GameTheme.PLAYER_COLORS.get(i));
+                g.setColor(GameTheme.displayColor(GameTheme.PLAYER_COLORS.get(i)));
                 g.fillRoundRect(w / 2 - 66 + i * 34, 2, 30, 5, 5, 5);
             }
 
-            Font titleFont = GameTheme.font(Font.BOLD, 26);
-            Font badgeFont = GameTheme.font(Font.BOLD, 14);
+            Font titleFont = TextSizeSupport.fitFont(g, GameTheme.designFont(Font.BOLD, 26), "QUESTION TIME", Math.max(1,w-155), 38);
+            Font badgeFont = TextSizeSupport.fitFont(g, GameTheme.designFont(Font.BOLD, 14), difficulty, 120, 24);
             int titleW = g.getFontMetrics(titleFont).stringWidth("QUESTION TIME");
             int badgeW = g.getFontMetrics(badgeFont).stringWidth(difficulty) + 26;
             int startX = (w - titleW - badgeW - 16) / 2;
-            g.setColor(LIGHT_TEXT);
+            g.setColor(GameTheme.contrastColor(LIGHT_TEXT));
             drawCentered(g, "QUESTION TIME", new Rectangle(startX, 8, titleW, 28), titleFont);
             int badgeX = startX + titleW + 16;
-            g.setColor(difficultyColor);
+            Color badge = GameTheme.difficultyAccent(difficulty, difficultyColor);
+            g.setColor(badge);
             g.fillRoundRect(badgeX, 9, badgeW, 26, 10, 10);
-            g.setColor("MEDIUM".equals(difficulty) ? GameTheme.NAVY : Color.WHITE);
+            g.setColor(GameTheme.contrastColor(GameTheme.foregroundOn(badge, "MEDIUM".equals(difficulty) ? GameTheme.NAVY : Color.WHITE)));
             drawCentered(g, difficulty, new Rectangle(badgeX, 9, badgeW, 26), badgeFont);
             if (playerName != null && !playerName.isBlank()) {
-                Font nameFont = GameTheme.font(Font.PLAIN, 14);
+                Font nameFont = TextSizeSupport.fitFont(g, GameTheme.designFont(Font.PLAIN, 14), playerName + "'s turn", w - 22, 18);
                 String subtitle = playerName + "'s turn";
                 FontMetrics fm = g.getFontMetrics(nameFont);
                 while (subtitle.length() > 1 && fm.stringWidth(subtitle + "…") > w - 22) {
                     subtitle = subtitle.substring(0, subtitle.length() - 1);
                 }
                 if (!subtitle.equals(playerName + "'s turn")) subtitle += "…";
-                g.setColor(MUTED_TEXT);
+                g.setColor(GameTheme.contrastColor(MUTED_TEXT));
                 drawCentered(g, subtitle, new Rectangle(0, 36, w, 17), nameFont);
             }
             g.dispose();
@@ -580,7 +580,7 @@ public class QuestionDialog extends JDialog {
         }
 
         int heightFor(int width) {
-            int textHeight = linesHeight(wrap(text, QUESTION_FONT, textWidth(width)));
+            int textHeight = linesHeight(wrap(text, GameTheme.font(Font.BOLD, 22), textWidth(width)));
             return Math.max(mascotSize(width) + 8, textHeight + 40);
         }
 
@@ -617,8 +617,8 @@ public class QuestionDialog extends JDialog {
                 cloud.add(new Area(new Ellipse2D.Double(cx - radius, bh - 56, 2 * radius, lobeHeight)));
             }
             g.fill(cloud);
-            List<TextLayout> lines = wrap(text, QUESTION_FONT, textWidth(w));
-            g.setColor(GameTheme.NAVY);
+            List<TextLayout> lines = wrap(text, GameTheme.font(Font.BOLD, 22), textWidth(w));
+            g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
             drawLines(g, lines, bx + BUBBLE_PADDING, Math.max(17, (bh - linesHeight(lines)) / 2));
             g.dispose();
         }
@@ -648,7 +648,7 @@ public class QuestionDialog extends JDialog {
 
         int heightFor(int width) {
             // Measure bold even before selection; feedback cannot change the layout height.
-            int textHeight = linesHeight(wrap(answer, ANSWER_BOLD, width - TEXT_LEFT - TEXT_RIGHT));
+            int textHeight = linesHeight(wrap(answer, GameTheme.font(Font.BOLD, 16), width - TEXT_LEFT - TEXT_RIGHT));
             return Math.max(48, textHeight + 16);
         }
 
@@ -674,10 +674,10 @@ public class QuestionDialog extends JDialog {
 
             g.setColor(new Color(20, 44, 76, 16));
             g.fillRoundRect(1, 3, w - 2, h - 3, 14, 14);
-            g.setColor(fill);
+            g.setColor(GameTheme.displayColor(fill));
             g.fillRoundRect(0, 0, w - 1, h - 4, 14, 14);
             g.setStroke(new BasicStroke(result != 0 || hover || pending ? 2f : 1f));
-            g.setColor(accent);
+            g.setColor(GameTheme.displayColor(accent));
             g.drawRoundRect(0, 0, w - 1, h - 4, 14, 14);
 
             int cy = (h - 4) / 2;
@@ -685,22 +685,22 @@ public class QuestionDialog extends JDialog {
                 g.fillRoundRect(1, 6, 5, h - 16, 5, 5);
             }
             Color letterColor = result == 1 ? CORRECT_ACCENT : result == -1 ? INCORRECT_ACCENT : QUIZ_GOLD;
-            g.setColor(letterColor);
+            g.setColor(GameTheme.displayColor(letterColor));
             g.fillOval(16, cy - 18, 36, 36);
-            g.setColor(GameTheme.NAVY);
+            g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
             drawCentered(g, String.valueOf((char) ('A' + index)), new Rectangle(16, cy - 18, 36, 36),
                     GameTheme.font(Font.BOLD, 17));
 
-            Font font = result != 0 || pending ? ANSWER_BOLD : ANSWER_FONT;
+            Font font = result != 0 || pending ? GameTheme.font(Font.BOLD, 16) : GameTheme.font(Font.PLAIN, 16);
             List<TextLayout> lines = wrap(answer, font, w - TEXT_LEFT - TEXT_RIGHT);
-            g.setColor(LIGHT_TEXT);
+            g.setColor(GameTheme.contrastColor(LIGHT_TEXT));
             drawLines(g, lines, TEXT_LEFT, Math.max(6, (h - 4 - linesHeight(lines)) / 2));
 
             int cx = w - 24;
             if (result != 0) {
-                g.setColor(letterColor);
+                g.setColor(GameTheme.displayColor(letterColor));
                 g.fillOval(cx - 9, cy - 9, 18, 18);
-                g.setColor(GameTheme.NAVY);
+                g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
                 g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 if (result == 1) {
                     g.drawLine(cx - 4, cy, cx - 1, cy + 3);
@@ -710,7 +710,7 @@ public class QuestionDialog extends JDialog {
                     g.drawLine(cx + 3, cy - 3, cx - 3, cy + 3);
                 }
             } else if (!submitted) {
-                g.setColor(pending || hover ? QUIZ_GOLD : ANSWER_BORDER);
+                g.setColor(GameTheme.contrastColor(pending || hover ? QUIZ_GOLD : ANSWER_BORDER));
                 g.setStroke(new BasicStroke(1.7f));
                 g.drawOval(cx - 8, cy - 8, 16, 16);
                 if (pending) g.fillOval(cx - 4, cy - 4, 8, 8);
@@ -737,7 +737,7 @@ public class QuestionDialog extends JDialog {
             int w = getWidth(), h = getHeight();
             g.setColor(new Color(20, 44, 76, 14));
             g.fillRoundRect(0, 3, w, h - 3, 14, 14);
-            g.setColor(color);
+            g.setColor(GameTheme.contrastColor(color));
             g.fillRoundRect(0, 0, w - 1, h - 3, 14, 14);
             g.setColor(new Color(0x456584));
             g.drawRoundRect(0, 0, w - 1, h - 3, 14, 14);
@@ -770,9 +770,9 @@ public class QuestionDialog extends JDialog {
                     ? GameTheme.shade(QUIZ_GOLD, 1.08) : QUIZ_GOLD;
             g.setColor(GameTheme.shade(color, .78));
             g.fillRoundRect(0, 3, w, h - 3, 12, 12);
-            g.setColor(color);
+            g.setColor(GameTheme.contrastColor(color));
             g.fillRoundRect(0, 0, w, h - 4, 12, 12);
-            g.setColor(GameTheme.NAVY);
+            g.setColor(GameTheme.contrastColor(GameTheme.NAVY));
             drawCentered(g, getText(), new Rectangle(0, 0, w, h - 4), getFont());
             g.dispose();
         }
