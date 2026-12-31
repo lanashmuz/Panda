@@ -162,10 +162,38 @@ public final class GameSoundEffects {
 
         SoundButton() {
             setName("game.sound");
-            setPreferredSize(new Dimension(135, 30));
+            setPreferredSize(new Dimension(135, 32));
+            setOpaque(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setRolloverEnabled(true);
+            setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
             setFont(GameTheme.font(java.awt.Font.BOLD, 12));
             refresh();
             addActionListener(event -> setMuted(isSelected()));
+        }
+
+        @Override protected void paintComponent(java.awt.Graphics graphics) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+            GameTheme.configure(g);
+            int w = getWidth(), h = getHeight();
+            boolean muted = isSelected();
+            java.awt.Color fill = muted
+                    ? GameTheme.darkSurface(getModel().isRollover() ? new java.awt.Color(0xE3EAF2) : GameTheme.SURFACE)
+                    : GameTheme.darkSurface(getModel().isRollover() ? new java.awt.Color(0x28517D) : GameTheme.PRIMARY);
+            g.setColor(fill);
+            g.fillRoundRect(1, 1, w - 2, h - 2, 12, 12);
+            g.setColor(hasFocus() ? GameTheme.focusColor(GameTheme.BLUE)
+                    : GameTheme.darkBorder(muted ? GameTheme.BORDER : new java.awt.Color(0x7599BC)));
+            g.setStroke(new java.awt.BasicStroke(hasFocus() ? 2f : 1.2f));
+            g.drawRoundRect(1, 1, w - 3, h - 3, 12, 12);
+            g.setFont(TextSizeSupport.fitFont(g, getFont(), getText(), w - 14, h - 8));
+            g.setColor(GameTheme.darkText(muted ? GameTheme.TEXT : java.awt.Color.WHITE));
+            java.awt.FontMetrics fm = g.getFontMetrics();
+            g.drawString(getText(), (w - fm.stringWidth(getText())) / 2,
+                    (h + fm.getAscent() - fm.getDescent()) / 2);
+            g.dispose();
         }
 
         private void refresh() {

@@ -32,7 +32,7 @@ public final class PandaCompanionPanel extends JPanel {
     public PandaCompanionPanel() {
         setOpaque(false);
         setFocusable(false);
-        setPreferredSize(new Dimension(220, 165));
+        setPreferredSize(new Dimension(220, 145));
         setName("game.pandaCompanion");
 
         getAccessibleContext()
@@ -41,6 +41,11 @@ public final class PandaCompanionPanel extends JPanel {
         setVisible(false);
         animation.setCoalesce(true);
 
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                updateAnimation();
+            }
+        });
         addHierarchyListener(event -> {
             if ((event.getChangeFlags()
                     & HierarchyEvent.SHOWING_CHANGED) != 0) {
@@ -142,7 +147,7 @@ public final class PandaCompanionPanel extends JPanel {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
 
-        if (environment == GameEnvironment.CLASSIC) return;
+        if (environment == GameEnvironment.CLASSIC || getWidth() <= 0 || getHeight() <= 0) return;
 
         Graphics2D g = (Graphics2D) graphics.create();
 
