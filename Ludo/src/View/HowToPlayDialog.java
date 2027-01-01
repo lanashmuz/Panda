@@ -796,7 +796,7 @@ public final class HowToPlayDialog {
     }
 
     /**
-     * Interactive All or Nothing practice.
+     * Interactive Double Trouble practice.
      * Allows players to select their risk level
      * before revealing the practice question.
      */
@@ -873,10 +873,10 @@ public final class HowToPlayDialog {
                 new GridLayout(1, 2, 12, 0));
 
         JButton safeButton = makeButton(
-                "Play Safe ×1", false);
+                "Play It Safe ×1", false);
 
         JButton doubleButton = makeButton(
-                "Double the Risk ×2", true);
+                "Double It! ×2", true);
 
         safeButton.setName("guide.risk.safe");
         doubleButton.setName("guide.risk.double");
@@ -925,7 +925,7 @@ public final class HowToPlayDialog {
             practice.multiplier = 1;
 
             riskLabel.setText(
-                    "PLAY SAFE ×1  |  +2 / −2 steps");
+                    "PLAY IT SAFE ×1  |  +2 / −2 steps");
 
             riskLabel.setBackground(
                     new Color(0xE3F6EB));
@@ -944,7 +944,7 @@ public final class HowToPlayDialog {
             practice.multiplier = 2;
 
             riskLabel.setText(
-                    "DOUBLE THE RISK ×2  |  +4 / −4 steps");
+                    "DOUBLE IT! ×2  |  +4 / −4 steps");
 
             riskLabel.setBackground(
                     new Color(0xFFF0D6));
@@ -982,9 +982,9 @@ public final class HowToPlayDialog {
                 + "square triggers a multiple-choice question "
                 + "based on the square's difficulty."));
 
-        // All or Nothing feature
+        // Double Trouble feature
         add(p, rule(
-                "All or Nothing",
+                "Double Trouble",
                 "Before seeing the question, choose your risk level. "
                 + "Your choice is final and applies only to the "
                 + "current question."));
@@ -994,12 +994,12 @@ public final class HowToPlayDialog {
                 new GridLayout(1, 2, 8, 8));
 
         riskOptions.add(tile(
-                "Play Safe ×1",
+                "Play It Safe ×1",
                 "Regular rewards and penalties",
                 new Color(0xE3F6EB)));
 
         riskOptions.add(tile(
-                "Double the Risk ×2",
+                "Double It! ×2",
                 "Double rewards and penalties",
                 new Color(0xFFF0D6)));
 

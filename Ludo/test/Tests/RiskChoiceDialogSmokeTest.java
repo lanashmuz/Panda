@@ -5,7 +5,7 @@ import javax.swing.SwingUtilities;
 import View.RiskChoiceDialog;
 
 /**
- * Visual smoke test for the All or Nothing dialog.
+ * Visual smoke test for the Double Trouble dialog.
  * Verifies risk selection for all question difficulties.
  */
 public class RiskChoiceDialogSmokeTest {
