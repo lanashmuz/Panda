@@ -1,15 +1,26 @@
 package ModelTests;
 
-import Model.*;
-import Model.GameState.BoardPathId;
-import Model.GameState.PieceZone;
-import Model.PieceMovement.MovementStep;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.Test;
-import static org.junit.Assert.*;
+
+import Model.BoardCreator;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameObserver;
+import Model.GameState;
+import Model.GameState.BoardPathId;
+import Model.GameState.PieceZone;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.PieceMovement.MovementStep;
+import Model.Player;
 
 /** A preview must match the real movement engine without changing its state. */
 public class MovePreviewTest {

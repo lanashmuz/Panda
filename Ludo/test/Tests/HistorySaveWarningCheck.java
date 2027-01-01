@@ -1,20 +1,41 @@
 package Tests;
 
-import Controller.GameController;
-import Model.*;
-import View.*;
-import java.awt.*;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Window;
 import java.io.File;
-import java.lang.reflect.*;
-import java.nio.file.*;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
-import javax.swing.*;
+
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
+
+import Controller.GameController;
+import Model.BoardCreator;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.GameTimer;
+import Model.Piece;
+import Model.Player;
+import View.BoardPanel;
+import View.DicePanel;
+import View.GameFrame;
+import View.GameSetupFrame;
+import View.GameSidebarPanel;
 
 // Checks the game-end dialog when history saving succeeds or fails.
 public class HistorySaveWarningCheck {
+
+    private static final String WARNING =
+            "Warning: Game results could not be saved to game history.";
 
     public static void main(String[] args) throws Exception {
 
@@ -229,8 +250,7 @@ public class HistorySaveWarningCheck {
                         "Missing dialog text: " + line);
             }
 
-            check(labels.contains(
-                    "Warning: Game results could not be saved to game history.")
+            check(labels.contains(WARNING)
                     == expectWarning,
                     "Unexpected warning state");
 
@@ -248,7 +268,9 @@ public class HistorySaveWarningCheck {
     private static void collectLabels(
             Component component, List<String> labels) {
 
-        if (component instanceof JLabel label) {
+        // A hidden warning is not a warning shown to the user.
+        if (component instanceof JLabel label
+                && (!WARNING.equals(label.getText()) || label.isShowing())) {
             labels.add(label.getText());
         }
 

@@ -19,9 +19,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -29,16 +29,14 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
-import javax.swing.plaf.basic.BasicComboBoxUI;
+
 import Model.GameConfiguration;
-import Model.Player;
-import View.GameSetupFrame.SetupPanel;
 import Model.PandaAppearance;
+import Model.Player;
 
 /** Panda Ludo Club game setup; existing Controller callbacks are unchanged. */
 public class GameSetupFrame extends JFrame {

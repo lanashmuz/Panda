@@ -6,6 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
+
 import Model.PandaAppearance;
 
 /** Single drawing implementation shared by the board and the results podium. */

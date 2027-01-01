@@ -2,9 +2,9 @@
 package Model;
 
 import java.util.List;
-import java.util.Random;
 import java.util.Locale;
 // Handles question selection based on difficulty.
+import java.util.Random;
 
 public class QuestionService {
 

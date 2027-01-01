@@ -1,22 +1,54 @@
 package Tests;
 
-import Controller.GameController;
-import Controller.QuestionController;
-import Controller.TurnManager;
-import Model.*;
-import Model.GameState.BoardPathId;
-import Model.GameState.PieceZone;
-import View.*;
 import java.awt.Window;
 import java.io.File;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
-import javax.swing.*;
+
+import javax.swing.JButton;
+import javax.swing.SwingUtilities;
+
+import Controller.QuestionController;
+import Controller.TurnManager;
+import Model.BoardCreator;
+import Model.EasyBoardCreator;
+import Model.ExcelQuestionAdapter;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameObserver;
+import Model.GameResult;
+import Model.GameResultCsvWriter;
+import Model.GameState;
+import Model.GameState.BoardPathId;
+import Model.GameState.PieceZone;
+import Model.MediumBoardCreator;
+import Model.ObserverSupport;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.Question;
+import Model.QuestionRepository;
+import Model.QuestionService;
+import Model.Square;
+import Model.SquareType;
+import Model.SurpriseManager;
+import Model.SurpriseStrategy;
+import View.BoardPanel;
+import View.DicePanel;
+import View.GameSidebarPanel;
+import View.QuestionDialog;
 
 /**
  * Iteration 2 acceptance and regression suite (US06-US11 and design patterns).

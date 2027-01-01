@@ -1,9 +1,19 @@
 package Tests;
 
 import java.util.List;
-import Model.*;
-import Model.GameState.BoardPathId;
+
 import Controller.TurnManager;
+import Model.EasyBoard;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.GameState.BoardPathId;
+import Model.MediumBoard;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.Square;
+import Model.SquareType;
 
 /** Regression checks for breaking a Double Block (US-06). */
 public class DoubleBlockBreakCheck {

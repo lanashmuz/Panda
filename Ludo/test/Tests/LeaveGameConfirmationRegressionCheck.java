@@ -1,19 +1,13 @@
 package Tests;
 
-import Controller.GameController;
-import Controller.TurnManager;
-import Model.*;
-import Model.PieceMovement.MovementStep;
-import View.*;
-
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
-import java.awt.event.KeyEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -25,12 +19,35 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
-import javax.swing.*;
+
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JRootPane;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+
+import Controller.GameController;
+import Controller.TurnManager;
+import Model.BoostDie;
+import Model.GameConfiguration;
+import Model.GameResultCsvReader;
+import Model.GameState;
+import Model.GameTimer;
+import Model.Piece;
+import Model.PieceMovement.MovementStep;
+import Model.Player;
+import Model.StepsDie;
+import Model.UltraBoostDie;
+import View.BoardPanel;
+import View.DicePanel;
+import View.ExitConfirmation;
+import View.GameFrame;
+import View.GameSetupFrame;
 
 // NAV-09 / UX-08: genuine game-setup navigation, modal dialog,
 // real animations, preserved game state on cancel and no history on leave.

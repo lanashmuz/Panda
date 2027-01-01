@@ -8,11 +8,18 @@ import java.util.concurrent.TimeUnit;
 
 import javax.swing.SwingUtilities;
 
-import Model.*;
+import Model.EasyBoard;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameEvent;
 import Model.GameEvent.Type;
+import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.GameState.PieceZone;
+import Model.MediumBoard;
+import Model.Piece;
 import Model.PieceMovement.MovementStep;
+import Model.Player;
 import View.BoardPanel;
 
 public class BoardObserverCheck {
@@ -70,11 +77,11 @@ public class BoardObserverCheck {
             check(panel.repaintCount == 1 && state.isInCastle(opponent),
                     "Capture repaint");
 
-            // Test 4: Ignore events unrelated to the board.
+            // Test 4: Turn changes refresh the board to invalidate move previews.
             panel.repaintCount = 0;
             panel.update(new GameEvent(Type.TURN_CHANGED, green));
 
-            check(panel.repaintCount == 0, "Ignore unrelated event");
+            check(panel.repaintCount == 1, "Turn change refreshes board");
 
             // Test 5: Unregistered boards receive no notifications.
             state.removeObserver(panel);

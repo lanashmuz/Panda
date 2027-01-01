@@ -1,11 +1,13 @@
 package View;
 
 import java.util.List;
+
 import javax.swing.SwingUtilities;
-import Model.Player;
+
 import Model.PandaAppearance;
-import Model.PandaAppearance.Outfit;
 import Model.PandaAppearance.Headwear;
+import Model.PandaAppearance.Outfit;
+import Model.Player;
 
 public class GameResultsPodiumPreview {
 

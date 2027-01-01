@@ -1,12 +1,35 @@
 package View;
 
-import java.awt.*;
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GraphicsConfiguration;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingConstants;
 
 /**
  * Displays the risk selection dialog before presenting a question.
@@ -24,7 +47,7 @@ public final class RiskChoiceDialog extends JDialog {
                              int baseSteps) {
 
         super(owner,
-              "Panda Ludo - All or Nothing",
+              "Panda Ludo - Double Trouble",
               ModalityType.APPLICATION_MODAL);
 
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
@@ -38,7 +61,7 @@ public final class RiskChoiceDialog extends JDialog {
                 ExitConfirmation.showWarning(
                         RiskChoiceDialog.this,
                         "Choice Required",
-                        "Choose Play Safe or Double the Risk "
+                        "Choose \"Play It Safe\" or \"Double It!\" "
                         + "before continuing.");
             }
         });
@@ -196,7 +219,7 @@ public final class RiskChoiceDialog extends JDialog {
         header.add(Box.createVerticalStrut(4));
 
         header.add(label(
-                "ALL OR NOTHING",
+                "DOUBLE TROUBLE",
                 24,
                 Color.WHITE));
         header.add(Box.createVerticalStrut(6));
@@ -264,7 +287,7 @@ public final class RiskChoiceDialog extends JDialog {
                 GameTheme.NAVY));
 
         body.add(label(
-                "Choose your risk before seeing the question.",
+                "Choose regular or double steps before seeing the question.",
                 14,
                 GameTheme.MUTED));
 
@@ -317,8 +340,8 @@ public final class RiskChoiceDialog extends JDialog {
         ChoiceButton(int factor, int steps) {
 
             super(factor == 1
-                    ? "Play Safe"
-                    : "Double the Risk");
+                    ? "Play It Safe"
+                    : "Double It!");
 
             this.factor = factor;
             this.steps = steps;
@@ -496,7 +519,7 @@ public final class RiskChoiceDialog extends JDialog {
                     18);
 
             center(g,
-                    safe ? "Play Safe" : "Double It!",
+                    safe ? "Play It Safe" : "Double It!",
                     16,
                     h - 31,
                     Color.WHITE);

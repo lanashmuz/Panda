@@ -2,7 +2,16 @@
 package Tests;
 
 import java.util.List;
-import Model.*;
+
+import Model.EasyBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.HomePath;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.Square;
+import Model.SquareType;
 
 public class PieceMovementSmokeTest {
 

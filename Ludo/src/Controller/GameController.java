@@ -17,7 +17,7 @@ import java.util.Optional;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-import View.SurpriseDialog;
+
 import Model.BoardCreator;
 import Model.BoostDie;
 import Model.DiceRollOutcome;
@@ -31,8 +31,8 @@ import Model.GameState.PiecePosition;
 import Model.GameTimer;
 import Model.Piece;
 import Model.PieceMovement;
-import Model.PieceMovement.MovementStep;
 import Model.PieceMovement.MoveRejection;
+import Model.PieceMovement.MovementStep;
 import Model.Player;
 import Model.QuestionRepository;
 import Model.QuestionService;
@@ -42,9 +42,8 @@ import Model.StepsDie;
 import Model.SurpriseContext;
 import Model.SurpriseManager;
 import Model.SurpriseOutcome;
-import Model.UltraBoostDie;
 import Model.SurpriseStrategy;
-
+import Model.UltraBoostDie;
 import View.BoardPanel;
 import View.DicePanel;
 import View.ExitConfirmation;
@@ -53,6 +52,7 @@ import View.GameResultsDialog;
 import View.GameSetupFrame;
 import View.GameSidebarPanel;
 import View.MoveFeedback;
+import View.SurpriseDialog;
 import View.WindowManager;
 
 public class GameController {

@@ -1,9 +1,9 @@
 
 package Tools;
 
+import java.awt.GridLayout;
 import java.nio.file.FileAlreadyExistsException;
 import java.util.Arrays;
-import java.awt.GridLayout;
 
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;

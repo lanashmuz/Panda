@@ -1,17 +1,23 @@
 package View;
 
-import Model.Question;
-import Model.QuestionService;
-import org.junit.Test;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
-import javax.swing.*;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.Assert.*;
+import javax.swing.JButton;
+import javax.swing.SwingUtilities;
+
+import org.junit.Test;
+
+import Model.Question;
+import Model.QuestionService;
 
 /** Tests the real question panel without opening a window or accessing the database. */
 public class QuestionSubmissionTest {

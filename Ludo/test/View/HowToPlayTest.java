@@ -1,17 +1,28 @@
 package View;
 
-import Model.SurpriseManager;
-import org.junit.Test;
-import org.junit.Before;
-import org.junit.After;
-import javax.swing.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertTrue;
+
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.Assert.*;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import Model.SurpriseManager;
 
 public class HowToPlayTest {
     private AccessibilitySettings previous;

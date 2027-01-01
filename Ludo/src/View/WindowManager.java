@@ -2,6 +2,7 @@ package View;
 
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+
 import javax.swing.JFrame;
 
 public final class WindowManager {

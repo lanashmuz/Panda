@@ -2,9 +2,17 @@
 package Tests;
 
 import java.util.List;
-import Model.*;
+
+import Model.EasyBoard;
+import Model.GameConfiguration;
+import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.GameState.PieceZone;
+import Model.MediumBoard;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.SquareType;
 
 public class BackwardMovementCheck {
 

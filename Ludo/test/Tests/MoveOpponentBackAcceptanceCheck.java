@@ -5,8 +5,18 @@ import java.util.List;
 import java.util.Optional;
 
 import Controller.TurnManager;
-import Model.*;
+import Model.Die;
+import Model.GameConfiguration;
+import Model.GameEvent;
+import Model.GameState;
 import Model.GameState.BoardPathId;
+import Model.MediumBoard;
+import Model.MoveOpponentBackStrategy;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.SurpriseContext;
+import Model.SurpriseOutcome;
 
 public class MoveOpponentBackAcceptanceCheck {
 

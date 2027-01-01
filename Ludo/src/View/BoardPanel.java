@@ -6,18 +6,16 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.Graphics;
 import java.awt.GradientPaint;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Polygon;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Path2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
+import java.awt.geom.Path2D;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -26,22 +24,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import javax.swing.Timer;
-import Model.GameState.PieceZone;
-import Model.PieceMovement.MovementStep;
+
 import javax.swing.JPanel;
+import javax.swing.Timer;
+
 import Model.Castle;
 import Model.GameBoard;
-import Model.GameState;
-import Model.GameState.BoardPathId;
-import Model.HomePath;
-import Model.Piece;
-import Model.Player;
-import Model.PandaAppearance;
-import Model.Square;
-import Model.SquareType;
 import Model.GameEvent;
 import Model.GameObserver;
+import Model.GameState;
+import Model.GameState.BoardPathId;
+import Model.GameState.PieceZone;
+import Model.HomePath;
+import Model.PandaAppearance;
+import Model.Piece;
+import Model.PieceMovement.MovementStep;
+import Model.Player;
+import Model.Square;
+import Model.SquareType;
 
 /**
  * Shared board display for Easy, Medium and Hard difficulty.

@@ -1,16 +1,35 @@
 package View;
 
-import Model.*;
-import Model.PandaAppearance.Outfit;
-import Model.PandaAppearance.Headwear;
-import org.junit.Test;
-import javax.swing.*;
-import java.awt.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-import static org.junit.Assert.*;
+
+import javax.swing.JButton;
+import javax.swing.JTextField;
+import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
+
+import org.junit.Test;
+
+import Model.BoardCreator;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.PandaAppearance;
+import Model.PandaAppearance.Headwear;
+import Model.PandaAppearance.Outfit;
+import Model.Piece;
+import Model.Player;
 
 public class PandaCustomizationTest {
     private static final PandaAppearance LOOK = new PandaAppearance(Outfit.DENIM, Headwear.CROWN, true, true);

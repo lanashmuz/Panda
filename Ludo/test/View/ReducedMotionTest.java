@@ -1,5 +1,23 @@
 package View;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.swing.JButton;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
 import Model.BoardCreator;
 import Model.GameBoard;
 import Model.GameConfiguration;
@@ -7,18 +25,6 @@ import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.Piece;
 import Model.Player;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import javax.swing.JButton;
-import javax.swing.SwingUtilities;
-import java.awt.Component;
-import java.awt.Container;
-import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
-import static org.junit.Assert.*;
 
 /** Presentation-only accessibility checks; leave gameplay rules unchanged. */
 public class ReducedMotionTest {

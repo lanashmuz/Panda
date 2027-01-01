@@ -1,14 +1,40 @@
 package Tests;
 
-import Controller.GameController;
-import Model.*;
-import View.*;
+import static Model.GameState.BoardPathId.PATH_52;
+import static Model.GameState.BoardPathId.PATH_64;
 
-import static Model.GameState.BoardPathId.*;
-
-import javax.swing.*;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.List;
-import java.lang.reflect.*;
+
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+
+import Controller.GameController;
+import Model.BoostDie;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.LoseNextTurnStrategy;
+import Model.MediumBoard;
+import Model.MoveBackwardThreeStrategy;
+import Model.MoveOpponentBackStrategy;
+import Model.MoveToFinishStrategy;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.ReturnToCastleStrategy;
+import Model.SpecialUltraBoostTurnStrategy;
+import Model.Square;
+import Model.SquareType;
+import Model.StepsDie;
+import Model.SurpriseManager;
+import Model.SurpriseStrategy;
+import View.BoardPanel;
+import View.DicePanel;
+import View.GameFrame;
+import View.GameSetupFrame;
+import View.GameSidebarPanel;
 
 /**
  * Manual visual test for all six surprise effects.
