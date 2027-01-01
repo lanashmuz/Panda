@@ -69,7 +69,10 @@ public final class AllTestsRunner {
         "Tests.EncryptionKeyFileSmokeTest",
         "Tests.EncryptionServiceSmokeTest",
         "Tests.ExcelInvalidDataTest",
-        "Tools.QuestionBankProcessCheck"
+        "Tools.QuestionBankProcessCheck",
+        "Tests.DoubleTroubleIntegrationTest",
+        "Tests.EnvironmentDialogIntegrationTest",
+        "Tests.NewGameResetIntegrationTest"
     };
 
     // Legacy data-import checks require the original Excel file.
