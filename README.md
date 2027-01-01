@@ -1,4 +1,3 @@
-
 # Panda – Ludo Game
 
 A Java-based Ludo game developed as part of the Software Engineering course at the University of Haifa.
@@ -13,7 +12,7 @@ A Java-based Ludo game developed as part of the Software Engineering course at t
 ### Option 1 – Runnable JAR
 
 1. Ensure that Java 25 is installed.
-2. Open the folder containing `Panda.jar`.
+2. Open the `Ludo` directory containing `Panda.jar`.
 3. Run the JAR file by double-clicking it or using:
 
    `java -jar Panda.jar`
@@ -33,7 +32,9 @@ The following configuration files must be available in the `local-config` direct
 - `questions.key` – Question bank encryption key.
 - `admin.properties` – Administrator authentication configuration.
 
-These files are excluded from version control for security reasons and are provided separately.
+The `local-config` and `data` directories must be located inside the `Ludo` directory, alongside `Panda.jar`.
+
+The configuration files are excluded from version control for security reasons.
 
 The encrypted question bank and game history are stored in the `data` directory.
 
@@ -42,14 +43,18 @@ The encrypted question bank and game history are stored in the `data` directory.
 - `src/Model` – Game logic, data models and persistence.
 - `src/View` – Graphical user interface and presentation components.
 - `src/Controller` – Game flow and interaction coordination.
-- `test` – Unit, integration, acceptance and regression tests.
+- `test` – Unit, integration, acceptance, regression and manual visual tests.
 - `lib` – External libraries.
+- `data` – Application data and persistent storage.
+- `local-config` – Local security configuration.
 
 ## Running Tests
 
-- Run JUnit test classes using Eclipse's JUnit runner.
-- Run `Tests.AllTestsRunner` as a Java Application to execute the selected automated regression tests.
-- Additional tests are available in the `test` directory and `src/View`.
+- Run individual JUnit test classes using Eclipse's JUnit runner.
+- Run `Tests.AllTestsRunner` as a Java Application to execute the combined automated test suite, including JUnit, integration, acceptance and regression tests.
+- Additional manual tests and visual previews are available in the `test` directory and can be executed individually as Java Applications.
+
+Manual visual tests are intentionally excluded from the automated test suite because they require user interaction.
 
 ## AI Assistance
 
