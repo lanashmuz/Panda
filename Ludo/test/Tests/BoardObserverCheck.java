@@ -77,11 +77,11 @@ public class BoardObserverCheck {
             check(panel.repaintCount == 1 && state.isInCastle(opponent),
                     "Capture repaint");
 
-            // Test 4: Ignore events unrelated to the board.
+            // Test 4: Turn changes refresh the board to invalidate move previews.
             panel.repaintCount = 0;
             panel.update(new GameEvent(Type.TURN_CHANGED, green));
 
-            check(panel.repaintCount == 0, "Ignore unrelated event");
+            check(panel.repaintCount == 1, "Turn change refreshes board");
 
             // Test 5: Unregistered boards receive no notifications.
             state.removeObserver(panel);

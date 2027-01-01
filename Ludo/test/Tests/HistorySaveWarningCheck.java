@@ -34,6 +34,9 @@ import View.GameSidebarPanel;
 // Checks the game-end dialog when history saving succeeds or fails.
 public class HistorySaveWarningCheck {
 
+    private static final String WARNING =
+            "Warning: Game results could not be saved to game history.";
+
     public static void main(String[] args) throws Exception {
 
         if (args.length > 0 && args[0].equals("child")) {
@@ -247,8 +250,7 @@ public class HistorySaveWarningCheck {
                         "Missing dialog text: " + line);
             }
 
-            check(labels.contains(
-                    "Warning: Game results could not be saved to game history.")
+            check(labels.contains(WARNING)
                     == expectWarning,
                     "Unexpected warning state");
 
@@ -266,7 +268,9 @@ public class HistorySaveWarningCheck {
     private static void collectLabels(
             Component component, List<String> labels) {
 
-        if (component instanceof JLabel label) {
+        // A hidden warning is not a warning shown to the user.
+        if (component instanceof JLabel label
+                && (!WARNING.equals(label.getText()) || label.isShowing())) {
             labels.add(label.getText());
         }
 

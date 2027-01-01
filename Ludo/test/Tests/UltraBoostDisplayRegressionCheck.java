@@ -24,6 +24,7 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 
 import Controller.GameController;
@@ -45,6 +46,7 @@ import View.BoardPanel;
 import View.DicePanel;
 import View.GameFrame;
 import View.GameSetupFrame;
+import View.SurpriseDialog;
 
 // Focused post-testing regression for DICE-13 and SUR-08.
 // Exercises the genuine controller, real Surprise strategy and dice animation.
@@ -353,18 +355,40 @@ public final class UltraBoostDisplayRegressionCheck {
                     if (!(w instanceof JDialog d) || !d.isShowing() || d.getOwner() != frame)
                         continue;
                     try {
+                        require(d instanceof SurpriseDialog,
+                                "Unexpected dialog: " + d.getTitle());
                         List<Component> all = components(d);
-                        require(all.stream().anyMatch(c -> c instanceof JLabel l
-                                && "Surprise! Special UltraBoost Turn".equals(l.getText())),
-                                "Unexpected dialog title");
-                        require(all.stream().anyMatch(c -> c instanceof JLabel l
-                                && l.getText() != null && l.getText().contains("special extra turn")),
+
+                        // A gift reveals the already selected outcome.
+                        var gift = all.stream()
+                                .filter(c -> c instanceof JButton b
+                                        && b.isShowing() && b.isEnabled()
+                                        && "Open blue surprise gift".equals(b.getToolTipText()))
+                                .map(c -> (JButton) c).findFirst();
+                        if (gift.isPresent()) {
+                            gift.get().doClick(0);
+                            continue;
+                        }
+
+                        // The reveal animation may still be running.
+                        var next = all.stream()
+                                .filter(c -> c instanceof JButton b
+                                        && b.isShowing() && b.isEnabled()
+                                        && "Continue Game".equals(b.getText()))
+                                .map(c -> (JButton) c).findFirst();
+                        if (next.isEmpty()) continue;
+
+                        String details = all.stream()
+                                .filter(c -> c instanceof JTextPane && c.isShowing())
+                                .map(c -> ((JTextPane) c).getText())
+                                .filter(t -> t.startsWith("Special UltraBoost Turn\n"))
+                                .findFirst().orElseThrow(() ->
+                                        new AssertionError("Unexpected surprise title"));
+                        require(details.contains(
+                                "You get an extra turn with the Steps and UltraBoost dice!"),
                                 "Unexpected Surprise message");
-                        JButton ok = all.stream().filter(c -> c instanceof JButton b
-                                && "OK".equals(b.getText())).map(c -> (JButton)c)
-                                .findFirst().orElseThrow();
                         dialogs.incrementAndGet();
-                        ok.doClick(0);
+                        next.get().doClick(0);
                     } catch (Throwable problem) {
                         failure = problem;
                         d.dispose();

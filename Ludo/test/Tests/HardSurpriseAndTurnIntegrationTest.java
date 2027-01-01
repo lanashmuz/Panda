@@ -1,5 +1,7 @@
 package Tests;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Window;
 import java.io.File;
 import java.lang.reflect.Field;
@@ -13,7 +15,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
+import javax.swing.JButton;
 import javax.swing.JDialog;
+import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
@@ -53,6 +57,8 @@ import View.GameFrame;
 import View.GameSetupFrame;
 import View.GameSidebarPanel;
 import View.QuestionDialog;
+import View.RiskChoiceDialog;
+import View.SurpriseDialog;
 
 /**
  * Verifies all six Surprise events in Hard mode as well as full end-to-end
@@ -274,20 +280,65 @@ public class HardSurpriseAndTurnIntegrationTest {
         controller.initializeGame(players);
         dice.setRollEnabled(true);
 
-        // Automatically answer question dialogs (index 0) and close informational popups
+        // Use the actual risk choice, answer submission and gift reveal controls.
+        boolean[] riskChosen = {false};
+        boolean[] answerCommitted = {false};
+        boolean[] surpriseRevealed = {false};
+        Throwable[] responderFailure = {null};
         Timer autoResponder = new Timer(30, e -> {
             for (Window w : Window.getWindows()) {
-                if (w instanceof QuestionDialog qd && qd.isShowing()) {
-                    try {
-                        Object qPanel = getField(qd, "questionPanel");
-                        javax.swing.JButton[] buttons = (javax.swing.JButton[]) getField(qPanel, "answerButtons");
+                if (!(w instanceof JDialog d) || !d.isShowing()) continue;
+                try {
+                    if (d instanceof RiskChoiceDialog) {
+                        // x1 preserves the original expected +3 movement.
+                        JButton safe = namedButton(d, "risk.1");
+                        check("Regular risk option is available",
+                                safe != null && safe.isShowing() && safe.isEnabled());
+                        riskChosen[0] = true;
+                        safe.doClick(0);
+                    } else if (d instanceof QuestionDialog qd) {
                         if (qd.getSelectedAnswerIndex() == -1) {
-                            buttons[0].doClick();
+                            JButton answer = namedButton(d, "question.answer.0");
+                            JButton submit = namedButton(d, "question.submit");
+                            check("Answer and Submit controls exist",
+                                    answer != null && submit != null);
+                            answer.doClick(0);
+                            check("Answer selection does not commit immediately",
+                                    qd.getSelectedAnswerIndex() == -1 && submit.isEnabled());
+                            submit.doClick(0);
+                            check("Correct answer submitted", qd.getSelectedAnswerIndex() == 0);
+                            answerCommitted[0] = true;
                         }
-                    } catch (Exception ignored) {
+                        JButton next = namedButton(d, "question.continue");
+                        if (next != null && next.isShowing() && next.isEnabled()) {
+                            next.doClick(0);
+                        }
+                    } else if (d instanceof SurpriseDialog) {
+                        JButton gift = findButton(d, b ->
+                                "Open blue surprise gift".equals(b.getToolTipText())
+                                        && b.isShowing() && b.isEnabled());
+                        if (gift != null) {
+                            gift.doClick(0);
+                        } else {
+                            JButton next = findButton(d, b ->
+                                    "Continue Game".equals(b.getText())
+                                            && b.isShowing() && b.isEnabled());
+                            if (next != null) {
+                                check("Instant Finish surprise revealed",
+                                        containsVisibleText(d, "Instant Finish"));
+                                surpriseRevealed[0] = true;
+                                next.doClick(0);
+                            }
+                        }
+                    } else {
+                        // Close informational and final-results dialogs, as before.
+                        d.dispose();
                     }
-                } else if (w instanceof JDialog d && d.isShowing()) {
+                } catch (Throwable failure) {
+                    responderFailure[0] = failure;
+                    ((Timer) e.getSource()).stop();
                     d.dispose();
+                    break;
                 }
             }
         });
@@ -301,7 +352,19 @@ public class HardSurpriseAndTurnIntegrationTest {
             Method attemptMove = GameController.class.getDeclaredMethod(
                     "attemptPieceMove", Piece.class, BoardPanel.class);
             attemptMove.setAccessible(true);
-            attemptMove.invoke(controller, finalRedPiece, boardPanel);
+            try {
+                attemptMove.invoke(controller, finalRedPiece, boardPanel);
+            } catch (Exception failure) {
+                if (responderFailure[0] != null) {
+                    throw new AssertionError("Dialog automation failed", responderFailure[0]);
+                }
+                throw failure;
+            }
+            if (responderFailure[0] != null) {
+                throw new AssertionError("Dialog automation failed", responderFailure[0]);
+            }
+            check("Risk selected, answer submitted and surprise revealed",
+                    riskChosen[0] && answerCommitted[0] && surpriseRevealed[0]);
 
             check("Hard E2E chain (UltraBoost -> Question -> Surprise -> Finish) completed Red",
                     red.hasFinishedGame()
@@ -356,10 +419,31 @@ public class HardSurpriseAndTurnIntegrationTest {
                 .getPieces().get(idx);
     }
 
-    private static Object getField(Object obj, String name) throws Exception {
-        Field f = obj.getClass().getDeclaredField(name);
-        f.setAccessible(true);
-        return f.get(obj);
+    private static JButton namedButton(Component root, String name) {
+        return findButton(root, button -> name.equals(button.getName()));
+    }
+
+    private static JButton findButton(Component root,
+            java.util.function.Predicate<JButton> predicate) {
+        if (root instanceof JButton button && predicate.test(button)) return button;
+        if (root instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                JButton found = findButton(child, predicate);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static boolean containsVisibleText(Component root, String text) {
+        if (root instanceof JTextPane pane && pane.isShowing()
+                && pane.getText().contains(text)) return true;
+        if (root instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                if (containsVisibleText(child, text)) return true;
+            }
+        }
+        return false;
     }
 
     private static void setField(Object obj, String name, Object val) throws Exception {

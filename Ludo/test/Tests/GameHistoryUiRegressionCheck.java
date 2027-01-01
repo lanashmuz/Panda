@@ -100,9 +100,9 @@ public class GameHistoryUiRegressionCheck {
         frame.setSize(1280, 720);
         frame.setVisible(true);
         JTable table = find(frame, JTable.class);
-        JScrollPane scroll = find(frame, JScrollPane.class);
+        JScrollPane scroll = tableScrollPane(table);
         JButton refresh = findButton(frame, "Refresh");
-        JButton back = findButton(frame, "Back to Main Menu");
+        JButton back = findButton(frame, "\u2190  Back to Main Menu");
 
         refresh.doClick();
         checkState(frame, 0, "No access to the history file.");
@@ -201,7 +201,7 @@ public class GameHistoryUiRegressionCheck {
                 new JLabel("Loaded 2 completed game(s)."),
                 (Runnable) backs::incrementAndGet, (Runnable) refreshes::incrementAndGet);
         JTable table = find(root, JTable.class);
-        JScrollPane scroll = find(root, JScrollPane.class);
+        JScrollPane scroll = tableScrollPane(table);
         root.setSize(new Dimension(1280, 720));
         layout(root);
         checkLayout(table, scroll, true);
@@ -209,7 +209,7 @@ public class GameHistoryUiRegressionCheck {
         root.setSize(new Dimension(780, 480));
         layout(root);
         checkLayout(table, scroll, false);
-        JButton back = findButton(root, "Back to Main Menu");
+        JButton back = findButton(root, "\u2190  Back to Main Menu");
         JButton refresh = findButton(root, "Refresh");
         checkButtonFits(back);
         checkButtonFits(refresh);
@@ -221,6 +221,16 @@ public class GameHistoryUiRegressionCheck {
         checkLayout(table, scroll, true);
         checkHeaderAfterFontChange(root, back, refresh);
         System.out.println("PASS: heading, controls, scrolling, resizing and tooltip");
+    }
+
+    // The history screen is wrapped in an additional accessibility scroll pane.
+    private static JScrollPane tableScrollPane(JTable table) {
+        check(table != null, "History table exists");
+        JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(
+                JScrollPane.class, table);
+        check(scroll != null && scroll.getViewport().getView() == table,
+                "History table has its own scroll pane");
+        return scroll;
     }
 
     private static void checkLayout(JTable table, JScrollPane scroll, boolean wide) {

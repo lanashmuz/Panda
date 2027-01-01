@@ -340,7 +340,10 @@ public final class HistoryCsvValidationRegressionCheck {
     }
 
     private static void collectLabels(Component component, List<String> labels) {
-        if (component instanceof JLabel label) labels.add(label.getText());
+        if (component instanceof JLabel label
+                && (!WARNING.equals(label.getText()) || label.isShowing())) {
+            labels.add(label.getText());
+        }
         if (component instanceof Container container)
             for (Component child : container.getComponents()) collectLabels(child, labels);
     }
