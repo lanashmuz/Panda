@@ -1,13 +1,32 @@
 package View;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
 import java.util.List;
-import javax.swing.*;
-import Model.*;
-import org.junit.*;
-import static org.junit.Assert.*;
+
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import Model.EasyBoard;
+import Model.GameConfiguration;
+import Model.HardBoard;
+import Model.MediumBoard;
+import Model.Player;
 
 /** Regression checks for the scrollbar-free gameplay column. */
 public class SidebarLayoutTest {

@@ -1,8 +1,5 @@
 package Tests;
 
-import Controller.GameController;
-import Model.*;
-import View.*;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
@@ -21,7 +18,28 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
-import javax.swing.*;
+
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
+
+import Controller.GameController;
+import Model.BoardCreator;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameResult;
+import Model.GameResultCsvReader;
+import Model.GameResultCsvWriter;
+import Model.GameState;
+import Model.GameTimer;
+import Model.Piece;
+import Model.Player;
+import View.BoardPanel;
+import View.DicePanel;
+import View.GameFrame;
+import View.GameHistoryFrame;
+import View.GameSetupFrame;
+import View.GameSidebarPanel;
 
 // Focused HIS-08 regression: invalid history must not be read, assigned a new
 // ID, or appended to. GUI checks use the original history error and warning UI.

@@ -1,7 +1,13 @@
 package View;
 
-import java.awt.*;
-import java.awt.geom.*;
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
 
 /** A short cosmetic trail driven by the existing hop progress. */
 public final class EnvironmentMovementTrail {

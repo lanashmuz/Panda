@@ -1,8 +1,17 @@
 package Tests;
 
 import java.util.List;
-import Model.*;
+
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
 import Model.GameState.BoardPathId;
+import Model.MediumBoard;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.Square;
+import Model.SquareType;
 
 // Verifies that opponents are captured when landing on question squares.
 public class QuestionCaptureSmokeTest {

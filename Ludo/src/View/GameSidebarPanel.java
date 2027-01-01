@@ -5,28 +5,26 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
-import java.awt.RenderingHints;
 import java.awt.Rectangle;
-import java.awt.geom.RoundRectangle2D;
+import java.awt.RenderingHints;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import javax.swing.BorderFactory;
-import javax.swing.JLabel;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
-import javax.swing.SwingConstants;
 import javax.swing.Scrollable;
+import javax.swing.SwingConstants;
 
-import Model.Player;
 import Model.GameEvent;
 import Model.GameObserver;
+import Model.Player;
 
 /** Rounded sidebar cards. No gameplay logic lives here. */
 public class GameSidebarPanel extends JPanel

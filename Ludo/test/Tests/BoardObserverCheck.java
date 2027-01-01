@@ -8,11 +8,18 @@ import java.util.concurrent.TimeUnit;
 
 import javax.swing.SwingUtilities;
 
-import Model.*;
+import Model.EasyBoard;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameEvent;
 import Model.GameEvent.Type;
+import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.GameState.PieceZone;
+import Model.MediumBoard;
+import Model.Piece;
 import Model.PieceMovement.MovementStep;
+import Model.Player;
 import View.BoardPanel;
 
 public class BoardObserverCheck {

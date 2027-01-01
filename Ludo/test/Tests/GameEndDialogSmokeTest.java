@@ -1,17 +1,35 @@
 package Tests;
 
-import Controller.GameController;
-import Model.*;
-import View.*;
-import java.awt.*;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Window;
 import java.io.File;
-import java.lang.reflect.*;
-import java.nio.file.*;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
-import javax.swing.*;
+
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
+
+import Controller.GameController;
+import Model.BoardCreator;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.GameTimer;
+import Model.Piece;
+import Model.Player;
+import View.BoardPanel;
+import View.DicePanel;
+import View.GameFrame;
+import View.GameSetupFrame;
+import View.GameSidebarPanel;
 
 /** Visual integration smoke test for the real game-end dialog (US-07). */
 public class GameEndDialogSmokeTest {

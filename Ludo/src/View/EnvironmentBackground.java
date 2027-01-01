@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.EnumMap;
 import java.util.Locale;
+
 import javax.imageio.ImageIO;
 
 /** Draws cosmetic scenery without changing the game state. */

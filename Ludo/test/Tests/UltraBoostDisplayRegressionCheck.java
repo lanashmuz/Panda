@@ -1,15 +1,5 @@
 package Tests;
 
-import Controller.GameController;
-import Controller.TurnManager;
-import Model.*;
-import Model.GameState.BoardPathId;
-import Model.GameState.PieceZone;
-import View.BoardPanel;
-import View.DicePanel;
-import View.GameFrame;
-import View.GameSetupFrame;
-
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -29,7 +19,32 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
-import javax.swing.*;
+
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+
+import Controller.GameController;
+import Controller.TurnManager;
+import Model.BoostDie;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.GameState.BoardPathId;
+import Model.GameState.PieceZone;
+import Model.Piece;
+import Model.Player;
+import Model.Square;
+import Model.SquareType;
+import Model.StepsDie;
+import Model.SurpriseManager;
+import Model.UltraBoostDie;
+import View.BoardPanel;
+import View.DicePanel;
+import View.GameFrame;
+import View.GameSetupFrame;
 
 // Focused post-testing regression for DICE-13 and SUR-08.
 // Exercises the genuine controller, real Surprise strategy and dice animation.

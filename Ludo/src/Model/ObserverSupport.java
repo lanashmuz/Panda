@@ -1,8 +1,8 @@
 package Model;
 
-import java.util.Set;
-import java.util.LinkedHashSet;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 // Manages observer registration, removal and notification.
 public class ObserverSupport {

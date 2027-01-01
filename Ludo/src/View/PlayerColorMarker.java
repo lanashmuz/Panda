@@ -8,6 +8,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.util.function.Supplier;
+
 import javax.swing.Icon;
 
 /** Shared color-independent player symbols for board and player controls. */

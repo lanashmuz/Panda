@@ -13,6 +13,7 @@ import java.awt.Graphics2D;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.util.prefs.BackingStoreException;
+
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -23,10 +24,10 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JToggleButton;
 import javax.swing.JSlider;
-import javax.swing.plaf.basic.BasicSliderUI;
+import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
+import javax.swing.plaf.basic.BasicSliderUI;
 
 /** Edits saved accessibility preferences and previews text size. */
 public final class AccessibilityDialog extends JDialog {

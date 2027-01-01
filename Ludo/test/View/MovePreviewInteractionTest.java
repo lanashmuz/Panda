@@ -1,12 +1,23 @@
 package View;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
 import java.awt.event.MouseEvent;
 import java.util.List;
+
 import javax.swing.SwingUtilities;
-import Model.*;
-import Model.GameState.BoardPathId;
+
 import org.junit.Test;
-import static org.junit.Assert.*;
+
+import Model.BoardCreator;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.GameState.BoardPathId;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
 
 /** Headless interaction checks for hover, exit and phase changes. */
 public class MovePreviewInteractionTest {

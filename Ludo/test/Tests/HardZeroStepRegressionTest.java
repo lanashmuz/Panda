@@ -2,15 +2,31 @@ package Tests;
 
 import java.lang.reflect.Field;
 import java.util.List;
+
 import javax.swing.SwingUtilities;
 
 import Controller.GameController;
 import Controller.QuestionController;
 import Controller.TurnManager;
-import Model.*;
+import Model.BoardCreator;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.GameState.PieceZone;
-import View.*;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.QuestionService;
+import Model.Square;
+import Model.SquareType;
+import Model.StepsDie;
+import Model.UltraBoostDie;
+import View.BoardPanel;
+import View.DicePanel;
+import View.GameFrame;
+import View.GameSetupFrame;
+import View.GameSidebarPanel;
 
 /**
  * Regression suite for FR 8.10 in Hard mode:

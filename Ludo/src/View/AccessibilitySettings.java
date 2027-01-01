@@ -1,14 +1,15 @@
 package View;
 
-import java.awt.Window;
+import java.awt.AWTEvent;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
-import java.awt.AWTEvent;
+import java.awt.Window;
 import java.awt.event.WindowEvent;
 import java.util.Objects;
 import java.util.prefs.Preferences;
-import javax.swing.RootPaneContainer;
+
 import javax.swing.JRootPane;
+import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
 
 /** Stores accessibility preferences independently of gameplay state. */

@@ -3,11 +3,12 @@ package View;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
-import java.util.Map;
-import javax.swing.JComponent;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.util.Map;
+
+import javax.swing.JComponent;
 
 /** Shared visual language for the Panda Ludo Club interface. */
 public final class GameTheme {

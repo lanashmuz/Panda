@@ -1,9 +1,19 @@
 package Tests;
 
 import java.util.List;
-import Model.*;
+
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.GameState.PieceZone;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.Question;
+import Model.QuestionService;
+import Model.Square;
+import Model.SquareType;
 
 // Verifies answer-based movement using controlled board positions.
 public class QuestionMovementSmokeTest {

@@ -2,10 +2,19 @@ package Tests;
 
 import java.util.ArrayList;
 import java.util.List;
+
 import Controller.TurnManager;
-import Model.*;
-import Model.GameState.PieceZone;
+import Model.BoardCreator;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
 import Model.GameState.BoardPathId;
+import Model.GameState.PieceZone;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.Square;
+import Model.SquareType;
 
 /** US-07: completion order and turn rotation for Easy and Medium games. */
 public class GameRankingCheck {

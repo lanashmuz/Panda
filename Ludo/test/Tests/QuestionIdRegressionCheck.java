@@ -1,13 +1,5 @@
 package Tests;
 
-import Controller.AdminController;
-import Model.AdminAuthenticationService;
-import Model.EncryptedQuestionRepository;
-import Model.EncryptedQuestionStore;
-import Model.EncryptionService;
-import Model.JsonQuestionAdapter;
-import Model.Question;
-
 import java.io.ByteArrayInputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -19,7 +11,16 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+
 import javax.crypto.SecretKey;
+
+import Controller.AdminController;
+import Model.AdminAuthenticationService;
+import Model.EncryptedQuestionRepository;
+import Model.EncryptedQuestionStore;
+import Model.EncryptionService;
+import Model.JsonQuestionAdapter;
+import Model.Question;
 
 // Checks the actual AdminController ID generator using an isolated encrypted bank.
 // Does not read, replace or use the production seed, database or encryption key.

@@ -1,21 +1,21 @@
 package Controller;
 
+import java.awt.Component;
 import java.io.IOException;
 import java.math.BigInteger;
+import java.security.GeneralSecurityException;
+import java.util.Locale;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
-import java.awt.Component;
-import java.security.GeneralSecurityException;
-import java.util.Locale;
 
 import Model.AdminAuthenticationService;
 import Model.EncryptedQuestionRepository;
 import Model.Question;
 import View.AdminLoginDialog;
-import View.QuestionManagerDialog;
-import View.QuestionFormDialog;
 import View.AdminMessageDialog;
+import View.QuestionFormDialog;
+import View.QuestionManagerDialog;
 
 /**
  * Coordinates administrator authentication

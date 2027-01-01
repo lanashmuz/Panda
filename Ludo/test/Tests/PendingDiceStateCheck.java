@@ -1,7 +1,12 @@
 package Tests;
 
 import java.util.List;
-import Model.*;
+
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.MediumBoard;
+import Model.PieceMovement;
+import Model.Player;
 
 public class PendingDiceStateCheck {
 

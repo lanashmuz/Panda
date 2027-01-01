@@ -2,9 +2,16 @@ package Tests;
 
 import java.util.ArrayList;
 import java.util.List;
-import Model.*;
+
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.GameState.PieceZone;
+import Model.MediumBoard;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
 
 public class MediumMovementCheck {
 

@@ -1,6 +1,8 @@
 package Model;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,8 +13,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
-import java.nio.ByteBuffer;
-import java.nio.channels.SeekableByteChannel;
 
 /**
  * Saves completed game results to a CSV file. Validates the official CSV schema

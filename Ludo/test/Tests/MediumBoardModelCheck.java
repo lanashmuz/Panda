@@ -5,12 +5,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import Model.BoardCreator;
 import Model.Castle;
+import Model.GameBoard;
 import Model.GameConfiguration;
 import Model.GameState.BoardPathId;
-import Model.MediumBoard;
-import Model.BoardCreator;
-import Model.GameBoard;
 import Model.Player;
 import Model.Square;
 import Model.SquareType;

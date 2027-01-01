@@ -1,6 +1,10 @@
 package View;
 
-import javax.swing.*;
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
+
 import Model.PandaAppearance;
 
 /** Run in Eclipse to check the wardrobe independently of the full game. */

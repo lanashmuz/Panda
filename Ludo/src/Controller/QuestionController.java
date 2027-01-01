@@ -6,8 +6,8 @@ import java.util.Objects;
 
 import Model.Question;
 import Model.QuestionService;
-import View.QuestionDialog;
 import Model.Square;
+import View.QuestionDialog;
 import View.RiskChoiceDialog;
 
 /**

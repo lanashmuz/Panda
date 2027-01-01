@@ -15,10 +15,27 @@ import javax.swing.Timer;
 
 import Controller.GameController;
 import Controller.TurnManager;
-import Model.*;
+import Model.BoostDie;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameEvent;
+import Model.GameState;
 import Model.GameState.BoardPathId;
 import Model.GameState.PieceZone;
-import View.*;
+import Model.MediumBoard;
+import Model.Piece;
+import Model.PieceMovement;
+import Model.Player;
+import Model.Square;
+import Model.SquareType;
+import Model.StepsDie;
+import Model.SurpriseManager;
+import Model.UltraBoostDie;
+import View.BoardPanel;
+import View.DicePanel;
+import View.GameFrame;
+import View.GameSetupFrame;
+import View.GameSidebarPanel;
 
 public class ChainedSurpriseIntegrationCheck {
 

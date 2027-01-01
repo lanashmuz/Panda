@@ -1,11 +1,11 @@
 package View;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Cursor;
-import java.awt.Font;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.BasicStroke;
+import java.awt.Cursor;
+import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -14,13 +14,22 @@ import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.geom.Ellipse2D;
 import java.net.URL;
-import javax.swing.plaf.basic.BasicButtonUI;
 
 import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.border.Border;
+import javax.swing.plaf.basic.BasicButtonUI;
 import javax.swing.text.JTextComponent;
-import javax.swing.*;
 
 public final class AdminTheme {
 

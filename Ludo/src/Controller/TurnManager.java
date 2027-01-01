@@ -7,12 +7,12 @@ import java.util.List;
 import java.util.Map;
 
 import Model.GameBoard;
-import Model.GameState;
-import Model.PieceMovement;
-import Model.Player;
 import Model.GameEvent;
 import Model.GameObserver;
+import Model.GameState;
 import Model.ObserverSupport;
+import Model.PieceMovement;
+import Model.Player;
 
 public class TurnManager {
 

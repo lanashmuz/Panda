@@ -1,9 +1,9 @@
 
 package Tests;
 
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.FileAlreadyExistsException;
 import java.util.Arrays;
 
 import javax.crypto.SecretKey;

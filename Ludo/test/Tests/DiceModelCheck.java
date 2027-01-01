@@ -2,8 +2,8 @@ package Tests;
 
 import Model.BoostDie;
 import Model.Die;
-import Model.StepsDie;
 import Model.PieceMovement;
+import Model.StepsDie;
 
 public class DiceModelCheck {
 

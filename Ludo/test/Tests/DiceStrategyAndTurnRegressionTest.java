@@ -3,7 +3,20 @@ package Tests;
 import java.util.List;
 
 import Controller.TurnManager;
-import Model.*;
+import Model.BoardCreator;
+import Model.BoostDie;
+import Model.DiceRollOutcome;
+import Model.DiceRollStrategy;
+import Model.EasyDiceRollStrategy;
+import Model.GameBoard;
+import Model.GameConfiguration;
+import Model.GameState;
+import Model.MediumDiceRollStrategy;
+import Model.PieceMovement;
+import Model.Player;
+import Model.StepsDie;
+import Model.UltraBoostDiceRollStrategy;
+import Model.UltraBoostDie;
 
 /**
  * Regression tests for DiceRollStrategy selection and TurnManager behavior

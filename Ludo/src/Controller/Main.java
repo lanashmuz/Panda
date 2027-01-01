@@ -6,15 +6,16 @@ import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.NoSuchFileException;
 import java.security.GeneralSecurityException;
+import java.util.prefs.BackingStoreException;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-import View.AccessibilitySettings;
-import java.util.prefs.BackingStoreException;
-import Model.EncryptedQuestionRepository;
-import Model.QuestionBankFactory;
+
 import Model.AdminAuthenticationService;
 import Model.AdminCredentialsFile;
+import Model.EncryptedQuestionRepository;
+import Model.QuestionBankFactory;
+import View.AccessibilitySettings;
 import View.ExitConfirmation;
 import View.GameHistoryFrame;
 import View.GameSetupFrame;
